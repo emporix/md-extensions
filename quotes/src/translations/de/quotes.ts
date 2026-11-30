@@ -12,6 +12,8 @@ export default {
     quoteNumber: 'Angebotsnummer',
     totalPrice: 'Gesamtpreis',
     netSuffix: 'netto',
+    priceMissing: 'Angebot unvollständig, Preis fehlt',
+    addressMissing: 'Angebot unvollständig, Firmenadresse fehlt',
     status: 'Status',
     versionNumber: 'Versionsnummer',
     creationDate: 'Erstelldatum',

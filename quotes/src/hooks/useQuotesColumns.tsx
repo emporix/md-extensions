@@ -5,6 +5,7 @@ import {
   Dropdown,
   FilterMatchMode,
   MoneyValue,
+  Tooltip,
   type DataTableColumnFilterElementOptions,
   type DataTableColumnProps,
 } from '@emporix/component-library'
@@ -12,6 +13,7 @@ import { Quote, QuoteStatus } from '../models/Quotes.model'
 import { numericColumn } from '../components/shared/NumericColumn'
 import NumberFilterTemplate from '../components/shared/NumberFilterTemplate'
 import { DateFilterTemplate } from '../components/shared/DateFilterTemplate'
+import { getQuoteOpenBlockers } from '../helpers/quotePricing.helpers'
 import QuoteStatusBadge from '../components/quotes/QuoteStatusBadge'
 import styles from './useQuotesColumns.module.scss'
 
@@ -100,17 +102,31 @@ const useQuotesColumns = () => {
           const isNetFallback =
             rowData.totalPrice?.grossValue === null ||
             rowData.totalPrice?.grossValue === undefined
+          // Why the quote is incomplete, shown on hover over the total.
+          const { unpricedItems, addressMissing } =
+            getQuoteOpenBlockers(rowData)
+          const incompleteReason = [
+            ...(unpricedItems > 0 ? [t(`${TABLE_NAME}.priceMissing`)] : []),
+            ...(addressMissing ? [t(`${TABLE_NAME}.addressMissing`)] : []),
+          ].join(', ')
           return (
-            <span className={styles.totalPrice}>
-              <MoneyValue
-                currency={rowData.totalPrice?.currency}
-                value={
-                  rowData.totalPrice?.grossValue ?? rowData.totalPrice?.netValue
-                }
-                locale={i18n.language}
-              />
-              {isNetFallback && <span>({t(`${TABLE_NAME}.netSuffix`)})</span>}
-            </span>
+            <Tooltip
+              content={incompleteReason}
+              disabled={!incompleteReason}
+              position="top"
+            >
+              <span className={styles.totalPrice}>
+                <MoneyValue
+                  currency={rowData.totalPrice?.currency}
+                  value={
+                    rowData.totalPrice?.grossValue ??
+                    rowData.totalPrice?.netValue
+                  }
+                  locale={i18n.language}
+                />
+                {isNetFallback && <span>({t(`${TABLE_NAME}.netSuffix`)})</span>}
+              </span>
+            </Tooltip>
           )
         },
       },

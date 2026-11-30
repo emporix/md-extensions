@@ -441,6 +441,22 @@ describe('QuotesTable', () => {
       expect(rows().join(' ')).not.toMatch(/NaN|undefined/)
     })
 
+    it('explains on hover over the total why the quote is incomplete', async () => {
+      quotesApi.getQuotes.mockResolvedValue({
+        data: [unpricedQuote(), quote('Q2', 'Beta')],
+        totalRecords: 2,
+      })
+      renderTable()
+      await waitFor(() => expect(screen.getByText(/of 2$/)).toBeTruthy())
+
+      const total = screen.getAllByText(/€10\.00/)[0].closest('span')
+      fireEvent.mouseEnter(total as HTMLElement)
+
+      expect(
+        await screen.findByText(/^Quote incomplete, price missing/)
+      ).toBeTruthy()
+    })
+
     it('marks an item without a price in the expanded row', async () => {
       quotesApi.getQuotes.mockResolvedValue({
         data: [
