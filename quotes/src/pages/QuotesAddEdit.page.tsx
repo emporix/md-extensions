@@ -134,8 +134,8 @@ const QuotesAddEditPage = () => {
     () => [
       ...TABS,
       ...(JSON.parse(mixinTabIds) as string[]),
-      ...(canViewAuditLog ? [AUDIT_LOG_TAB] : []),
       HISTORY_TAB,
+      ...(canViewAuditLog ? [AUDIT_LOG_TAB] : []),
     ],
     [mixinTabIds, canViewAuditLog]
   )
@@ -189,6 +189,12 @@ const QuotesAddEditPage = () => {
       content: <QuotesTabApproval />,
     },
     ...mixinsTabs,
+    {
+      id: HISTORY_TAB,
+      label: t('quotes.tabs.history.title'),
+      disabled: !quoteId,
+      content: quote ? <QuotesTabHistory quote={quote} /> : null,
+    },
     ...(canViewAuditLog
       ? [
           {
@@ -203,12 +209,6 @@ const QuotesAddEditPage = () => {
           },
         ]
       : []),
-    {
-      id: HISTORY_TAB,
-      label: t('quotes.tabs.history.title'),
-      disabled: !quoteId,
-      content: quote ? <QuotesTabHistory quote={quote} /> : null,
-    },
   ]
 
   return (

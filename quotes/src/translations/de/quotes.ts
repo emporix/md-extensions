@@ -12,7 +12,8 @@ export default {
     quoteNumber: 'Angebotsnummer',
     totalPrice: 'Gesamtpreis',
     priceMissing: 'Angebot unvollständig - Preise fehlen',
-    addressMissing: 'Angebot unvollständig - keine Adresse für die Steuerberechnung',
+    addressMissing:
+      'Angebot unvollständig - keine Adresse für die Steuerberechnung',
     status: 'Status',
     versionNumber: 'Versionsnummer',
     creationDate: 'Erstelldatum',
@@ -176,7 +177,7 @@ export default {
       },
     },
     history: {
-      title: 'Verlauf',
+      title: 'Kommunikationsverlauf',
       changeDate: 'Änderungsdatum',
       event: 'Ereignis',
       changedBy: 'Geändert von',

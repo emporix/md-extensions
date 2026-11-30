@@ -172,7 +172,7 @@ export default {
       },
     },
     history: {
-      title: 'History',
+      title: 'Communication History',
       changeDate: 'Change Date',
       event: 'Event',
       changedBy: 'Changed By',
