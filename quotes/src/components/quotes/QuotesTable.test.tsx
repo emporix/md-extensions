@@ -452,7 +452,7 @@ describe('QuotesTable', () => {
       fireEvent.mouseEnter(total as HTMLElement)
 
       expect(
-        await screen.findByText(/^Quote incomplete, price missing/)
+        await screen.findByText('Quote incomplete - prices missing')
       ).toBeTruthy()
     })
 

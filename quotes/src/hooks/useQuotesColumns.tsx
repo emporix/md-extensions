@@ -99,13 +99,16 @@ const useQuotesColumns = () => {
           // COP-7125: the gross is null while the tax is unknown (no address,
           // unpriced items); the net total is shown instead. Sorting and
           // filtering still use the gross.
-          // Why the quote is incomplete, shown on hover over the total.
+          // Why the quote is incomplete, shown on hover over the total: a
+          // missing price first, then the missing address (no tax).
           const { unpricedItems, addressMissing } =
             getQuoteOpenBlockers(rowData)
-          const incompleteReason = [
-            ...(unpricedItems > 0 ? [t(`${TABLE_NAME}.priceMissing`)] : []),
-            ...(addressMissing ? [t(`${TABLE_NAME}.addressMissing`)] : []),
-          ].join(', ')
+          const incompleteReason =
+            unpricedItems > 0
+              ? t(`${TABLE_NAME}.priceMissing`)
+              : addressMissing
+                ? t(`${TABLE_NAME}.addressMissing`)
+                : ''
           return (
             <Tooltip
               content={incompleteReason}
