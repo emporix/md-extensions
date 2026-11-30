@@ -12,9 +12,11 @@ export const useLocalizedValue = () => {
   const { contentLanguage } = useDashboardContext()
   const { i18n } = useTranslation()
 
-  // MD `useLocalizedValue` (COP-6374): the host passes the content language as
-  // the tenant configuration spells it (`de-at`) while the services store
-  // BCP-47 keys (`de-AT`), so the key is matched ignoring case.
+  // The value in the content language, or `--` (COP-7488): no other language
+  // stands in for it, so a list shows the language it filters and sorts by.
+  // The host passes the content language as the tenant configuration spells
+  // it (`de-at`) while the services store BCP-47 keys (`de-AT`), so the key is
+  // matched ignoring case (MD COP-6374).
   const getContentLangValue = useCallback(
     (val: LocalizedInput) => {
       if (!val) {
@@ -26,15 +28,7 @@ export const useLocalizedValue = () => {
       if (!contentLanguage) {
         return '--'
       }
-      const entry = findLocalizedEntry(val, contentLanguage)
-      if (entry && entry[1]) {
-        return entry[1]
-      }
-      const fallbackEntry = Object.entries(val).find(([, v]) => !!v)
-      if (fallbackEntry) {
-        return `${fallbackEntry[1]}(${fallbackEntry[0]})`
-      }
-      return '--'
+      return findLocalizedEntry(val, contentLanguage)?.[1] || '--'
     },
     [contentLanguage]
   )

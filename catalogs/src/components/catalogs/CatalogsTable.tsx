@@ -29,6 +29,7 @@ import BatchDeleteButton from '../shared/BatchDeleteButton'
 import TableExtensions from '../shared/TableExtensions'
 import { EmployeeDomains } from '../../configs/accessControls'
 import { catalogDetailPath } from '../../constants/paths'
+import { withContentLanguage } from '../../helpers/localized'
 import styles from './CatalogsTable.module.scss'
 
 /** Configuration key MD stored the column-visibility preference under. */
@@ -43,7 +44,7 @@ const CatalogsTable = () => {
   const { navigate } = useCustomNavigate()
   const { hasPermission } = usePermissions()
   const canManage = hasPermission(EmployeeDomains.CATALOGS_MANAGER)
-  const { tenant } = useDashboardContext()
+  const { tenant, contentLanguage } = useDashboardContext()
   const { fetchVisibleColumns } = useConfiguration()
   const { getCatalogsPage, deleteCatalog } = useCatalogsApi()
   const columns = useCatalogsTableColumns()
@@ -72,7 +73,9 @@ const CatalogsTable = () => {
     // latest request may fill the table.
     const isLatest = trackRequest()
     makeCall(
-      () => getCatalogsPage(paginationParams),
+      // The name is sorted and filtered in the content language.
+      () =>
+        getCatalogsPage(withContentLanguage(paginationParams, contentLanguage)),
       (loading: boolean) => {
         if (isLatest()) setIsLoading(loading)
       }
@@ -88,7 +91,10 @@ const CatalogsTable = () => {
         setTotalCount(0)
         showError(t('catalogs.toasts.errorFetch'), getApiErrorDetails(e))
       })
-    // Depend on the pagination values, not the paginationParams object.
+    // Depend on the pagination values, not the paginationParams object. A new
+    // content language needs no entry here: usePagination starts the list over
+    // (page 1, no filter or sort), and a request built before that reset would
+    // pair the old filter with the new language.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenant, refresh, currentPage, rows, sortField, sortOrder, filtersKey])
 

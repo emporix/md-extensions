@@ -29,7 +29,7 @@ import { useDashboardContext } from '../../context/Dashboard.context'
 import { useUIBlocker } from '../../context/UIBlcoker'
 import { StylableProps } from '../../helpers/props'
 import { parseTableColumns } from '../../helpers/tables'
-import { withLocalizedSort } from '../../helpers/localized'
+import { withContentLanguage } from '../../helpers/localized'
 import { toColumnVisibility } from '../../helpers/categoriesTable.helpers'
 import type { DisplayMixin } from '../../models/DisplayMixin'
 import { SchemaType } from '../../models/Schema.model'
@@ -91,9 +91,10 @@ const CategoriesTable = ({ className = '', treeRef }: CategoriesTableProps) => {
     setSelectedCategories([])
   }, [tenant])
 
-  // The query the service gets: a Name (or Slug) sort in the content language.
+  // The query the service gets: Name and Slug sorted and filtered in the
+  // content language.
   const listQuery = useMemo(
-    () => withLocalizedSort(paginationParams, contentLanguage),
+    () => withContentLanguage(paginationParams, contentLanguage),
     [paginationParams, contentLanguage]
   )
 

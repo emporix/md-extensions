@@ -206,12 +206,58 @@ describe('Catalogs list', () => {
       expect(await screen.findByText('Sommer AT')).toBeTruthy()
     })
 
-    // Scenario 2
-    it('falls back to another language with its code, and shows -- without a name', async () => {
+    // Scenario 2: no other language stands in for a missing name
+    it('shows -- for a catalog without a name in the content language', async () => {
       renderList('tenant-a', 'de-at')
       await screen.findByText('Sommer AT')
 
-      expect(catalogNames()).toEqual(['Sommer AT', 'Winter(en)', '--'])
+      expect(catalogNames()).toEqual(['Sommer AT', '--', '--'])
+    })
+
+    // Scenario 2: the name filter and sort follow the name the list shows
+    it('filters and sorts by the name in the content language', async () => {
+      renderList('tenant-a', 'de-at')
+      await screen.findByText('Sommer AT')
+
+      fireEvent.change(textFilters()[0], { target: { value: 'Som' } })
+      await waitFor(() =>
+        expect(lastQuery().filters?.['name.de-AT']?.value).toBe('Som')
+      )
+      expect(lastQuery().filters).not.toHaveProperty(['name.en'])
+      expect(lastQuery().filters).not.toHaveProperty(['name'])
+
+      const nameHeader = within(table())
+        .getAllByRole('columnheader')
+        .find((header) => header.textContent?.includes('Catalog name'))
+      if (!nameHeader) throw new Error('no name header')
+      fireEvent.click(nameHeader)
+      await waitFor(() => expect(lastQuery().sortField).toBe('name.de-AT'))
+    })
+
+    // Scenario 2: another content language starts the list over in that
+    // language; no request pairs the old filter with the new language
+    it('starts the list over when the content language changes', async () => {
+      const { switchContentLanguage } = renderList('tenant-a', 'en')
+      await screen.findByText('Summer')
+      fireEvent.change(textFilters()[0], { target: { value: 'Su' } })
+      await waitFor(() =>
+        expect(lastQuery().filters?.['name.en']?.value).toBe('Su')
+      )
+      const callsBefore = vi.mocked(fetchCatalogs).mock.calls.length
+
+      switchContentLanguage('de-at')
+
+      expect(await screen.findByText('Sommer AT')).toBeTruthy()
+      await waitFor(() =>
+        expect(vi.mocked(fetchCatalogs).mock.calls.length).toBeGreaterThan(
+          callsBefore
+        )
+      )
+      const queriesAfter = vi
+        .mocked(fetchCatalogs)
+        .mock.calls.slice(callsBefore)
+        .map(([, query]) => JSON.stringify(query))
+      expect(queriesAfter.filter((query) => query.includes('Su'))).toEqual([])
     })
   })
 
@@ -224,7 +270,7 @@ describe('Catalogs list', () => {
     expect(within(rowFor('Draft')).getByText('-')).toBeTruthy()
   })
 
-  it('reloads with the name filter in the UI language and the site filter', async () => {
+  it('reloads with the name filter and the site filter', async () => {
     renderList()
     await screen.findByText('Summer')
 
@@ -250,7 +296,8 @@ describe('Catalogs list', () => {
     if (!nameHeader) throw new Error('no name header')
     fireEvent.click(nameHeader)
 
-    await waitFor(() => expect(lastQuery().sortField).toBe('name'))
+    // The Catalog Service orders by one language, not by the whole name map
+    await waitFor(() => expect(lastQuery().sortField).toBe('name.en'))
     expect(lastQuery().sortOrder).toBe(1)
   })
 

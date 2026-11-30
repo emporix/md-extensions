@@ -26,7 +26,7 @@ import { usePermissions } from '../../context/PermissionsProvider'
 import { useDashboardContext } from '../../context/Dashboard.context'
 import { StylableProps } from '../../helpers/props'
 import { parseTableColumns } from '../../helpers/tables'
-import { withLocalizedSort } from '../../helpers/localized'
+import { withContentLanguage } from '../../helpers/localized'
 import { toColumnVisibility } from '../../helpers/classificationsTable.helpers'
 import { Category, CategoryType } from '../../models/Category.model'
 import { EmployeeDomains } from '../../configs/accessControls'
@@ -95,9 +95,10 @@ const ClassificationsTable = ({
     setSelectedClassifications([])
   }, [tenant])
 
-  // The query the service gets: a Name (or Slug) sort in the content language.
+  // The query the service gets: Name and Slug sorted and filtered in the
+  // content language.
   const listQuery = useMemo(
-    () => withLocalizedSort(paginationParams, contentLanguage),
+    () => withContentLanguage(paginationParams, contentLanguage),
     [paginationParams, contentLanguage]
   )
 
