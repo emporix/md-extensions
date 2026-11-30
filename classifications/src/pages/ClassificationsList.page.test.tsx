@@ -339,7 +339,9 @@ describe('Classifications list', () => {
 
       await waitFor(() =>
         expect(vi.mocked(getCategories).mock.lastCall?.[1]).toMatchObject({
-          filters: { localizedName: { value: 'sli', matchMode: 'contains' } },
+          filters: {
+            'localizedName.en': { value: 'sli', matchMode: 'contains' },
+          },
         })
       )
     })
@@ -473,13 +475,54 @@ describe('Classifications list', () => {
       expect(await screen.findByText('Werkstoff')).toBeTruthy()
     })
 
-    // Scenario 2
-    it('falls back to another language with its code, and shows -- without a name', async () => {
+    // Scenario 2: no other language stands in for a missing name
+    it('shows -- for a row without a name in the content language', async () => {
       renderList('/', { contentLanguage: 'de-at' })
       await screen.findByText('Schmal')
 
-      expect(nameCell(1).textContent).toBe('Wide(en)')
+      expect(nameCell(1).textContent).toBe('--')
       expect(nameCell(2).textContent).toBe('--')
+    })
+
+    // Scenario 2
+    it('labels a tree node without a name in the content language --', async () => {
+      vi.mocked(getCategoryTreesCall).mockResolvedValue([
+        {
+          ...treeNode('material', 0),
+          localizedName: { en: 'Material', 'de-AT': 'Werkstoff' },
+        },
+        { ...treeNode('colour', 1), localizedName: { en: 'Colour' } },
+      ] as never)
+      renderTreeView('/?view=tree', 'de-at')
+      await screen.findByText('Werkstoff')
+
+      const labels = [...document.querySelectorAll('.p-treenode-label')].map(
+        (label) => label.textContent?.trim()
+      )
+      expect(labels).toEqual(['Werkstoff', '--'])
+    })
+
+    // Scenario 2: the Name filter matches the name the list shows
+    it('filters by the name in the content language', async () => {
+      renderList('/', { contentLanguage: 'de-at' })
+      await screen.findByText('Schmal')
+      const nameFilter = within(table())
+        .getAllByRole('textbox')
+        .find((input) => input.closest('th'))
+      if (!nameFilter) throw new Error('no name filter')
+
+      fireEvent.change(nameFilter, { target: { value: 'sch' } })
+
+      await waitFor(() =>
+        expect(vi.mocked(getCategories).mock.lastCall?.[1]).toMatchObject({
+          filters: {
+            'localizedName.de-AT': { value: 'sch', matchMode: 'contains' },
+          },
+        })
+      )
+      expect(
+        vi.mocked(getCategories).mock.lastCall?.[1].filters
+      ).not.toHaveProperty('localizedName')
     })
 
     // Scenario 3

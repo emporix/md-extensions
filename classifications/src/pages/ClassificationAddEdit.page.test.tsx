@@ -172,11 +172,11 @@ const loaded = {
   ownClassificationMixins: [],
 }
 
-const appStateFor = (tenant: string): AppState => ({
+const appStateFor = (tenant: string, contentLanguage = 'en'): AppState => ({
   tenant,
   language: 'en',
   token: '',
-  contentLanguage: 'en',
+  contentLanguage,
   onError: () => {
     // NOOP
   },
@@ -193,7 +193,10 @@ const LocationDisplay = () => {
 }
 
 /** The remote's routes; `hashRouter` for code that reads the live hash (tabs). */
-const renderDetail = (path: string, { hashRouter = false } = {}) => {
+const renderDetail = (
+  path: string,
+  { hashRouter = false, contentLanguage = 'en' } = {}
+) => {
   if (hashRouter) window.location.hash = `#${path}`
   const Router = ({ children }: { children: ReactNode }) =>
     hashRouter ? (
@@ -202,7 +205,7 @@ const renderDetail = (path: string, { hashRouter = false } = {}) => {
       <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
     )
   const tree = (tenant: string) => (
-    <DashboardProvider appState={appStateFor(tenant)}>
+    <DashboardProvider appState={appStateFor(tenant, contentLanguage)}>
       <Router>
         <Routes>
           <Route path="/" element={<div>list</div>} />
@@ -815,6 +818,26 @@ describe('Classification add / edit', () => {
             },
           ],
         })
+      )
+    })
+
+    // COP-7488: an attribute of an own schema is named by its key, not by a
+    // localized name, so the content language does not hide it
+    it('lists the own schema attributes by their keys in any content language', async () => {
+      renderDetail('/add', { contentLanguage: 'de-at' })
+      fillRequiredDetails()
+      fireEvent.click(button('classification-schema-add'))
+      await screen.findByTestId('classification-schema-0-toggle')
+      fireEvent.click(screen.getByTestId('classification-schema-0-own-input'))
+      type(inputIn('classification-schema-0-key'), 'drill')
+      type(inputIn('classification-schema-0-url'), OWN_SCHEMA_URL)
+
+      await waitFor(() =>
+        expect(attributeRows(0).map(([name]) => name)).toEqual([
+          'chuck',
+          'torque',
+          'serial',
+        ])
       )
     })
 

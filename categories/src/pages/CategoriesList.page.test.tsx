@@ -222,7 +222,9 @@ describe('Categories list', () => {
 
     await waitFor(() =>
       expect(vi.mocked(getCategories).mock.lastCall?.[1]).toMatchObject({
-        filters: { localizedName: { value: 'sho', matchMode: 'contains' } },
+        filters: {
+          'localizedName.en': { value: 'sho', matchMode: 'contains' },
+        },
       })
     )
   })
@@ -489,13 +491,79 @@ describe('Categories list', () => {
       expect(await screen.findByText('Kleidung')).toBeTruthy()
     })
 
-    // Scenario 2
-    it('falls back to another language with its code, and shows -- without a name', async () => {
+    // The filter input of the column whose header reads `text`
+    const filterFor = (text: string) => {
+      const [titles, filterRow] = [...table().querySelectorAll('thead tr')]
+      const index = [...titles.querySelectorAll('th')].findIndex((th) =>
+        th.textContent?.includes(text)
+      )
+      const input = (filterRow ?? titles)
+        .querySelectorAll('th')
+        [index]?.querySelector('input')
+      if (!input) throw new Error(`no ${text} filter`)
+      return input
+    }
+
+    // Scenario 2: no other language stands in for a missing name
+    it('shows -- for a row without a name in the content language', async () => {
       renderList('/', { contentLanguage: 'de-at' })
       await screen.findByText('Schuhe')
 
-      expect(nameCell(1).textContent).toBe('Shirts(en)')
+      expect(nameCell(1).textContent).toBe('--')
       expect(nameCell(2).textContent).toBe('--')
+    })
+
+    // Scenario 2
+    it('labels a tree node without a name in the content language --', async () => {
+      vi.mocked(getCategoryTreesCall).mockResolvedValue([
+        {
+          id: 'clothes',
+          position: 0,
+          published: true,
+          localizedName: { en: 'Clothes', 'de-AT': 'Kleidung' },
+          subcategories: [],
+        },
+        {
+          id: 'food',
+          position: 1,
+          published: true,
+          localizedName: { en: 'Food' },
+          subcategories: [],
+        },
+      ] as never)
+      renderList('/?view=tree', { hashRouter: true, contentLanguage: 'de-at' })
+      await screen.findByText('Kleidung')
+
+      const labels = [...document.querySelectorAll('.p-treenode-label')].map(
+        (label) => label.textContent?.trim()
+      )
+      expect(labels).toEqual(['Kleidung', '--'])
+    })
+
+    // Scenario 2: the Name and Slug filters match the values the list shows
+    it('filters by the name and the slug in the content language', async () => {
+      renderList('/', { contentLanguage: 'de-at' })
+      await screen.findByText('Schuhe')
+
+      fireEvent.change(filterFor('Category Name'), { target: { value: 'sch' } })
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          filters: {
+            'localizedName.de-AT': { value: 'sch', matchMode: 'contains' },
+          },
+        })
+      )
+
+      fireEvent.change(filterFor('Slug'), { target: { value: 'schu' } })
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          filters: {
+            'localizedSlug.de-AT': { value: 'schu', matchMode: 'contains' },
+          },
+        })
+      )
+      expect(lastQuery()?.filters).not.toHaveProperty('localizedName')
+      expect(lastQuery()?.filters).not.toHaveProperty('localizedSlug')
     })
 
     // Scenario 4
