@@ -8,6 +8,7 @@ import {
   type DataTableColumnProps,
 } from '@emporix/component-library'
 import { Customer } from '../models/Customer.model'
+import { useIsSiteAccountScope } from './useCustomerAccountScope'
 import styles from './useQuoteCustomersColumns.module.scss'
 
 const COLUMN_PATH = 'segments.tables.customers.columns'
@@ -17,6 +18,8 @@ type ActiveOption = { label: string; value: boolean }
 /** Columns of the quote's customer dialog (MD `useQuoteCustomersColumns`). */
 const useQuoteCustomersTableColumns = () => {
   const { i18n, t } = useTranslation()
+  // The owning site exists only in SITE scope; a tenant-scoped customer has none.
+  const isSiteScope = useIsSiteAccountScope()
   const activeOptions = useMemo<ActiveOption[]>(() => {
     return [
       { label: t('global.active'), value: true },
@@ -25,6 +28,16 @@ const useQuoteCustomersTableColumns = () => {
   }, [t])
 
   const columns: DataTableColumnProps[] = useMemo(() => {
+    const siteCodeColumn: DataTableColumnProps = {
+      columnKey: 'siteCode',
+      header: t(`${COLUMN_PATH}.siteCode`),
+      field: 'siteCode',
+      filter: true,
+      filterMatchMode: FilterMatchMode.CONTAINS,
+      sortable: true,
+      showFilterMenu: false,
+      showClearButton: false,
+    }
     return [
       {
         columnKey: 'firstName',
@@ -56,16 +69,7 @@ const useQuoteCustomersTableColumns = () => {
         showFilterMenu: false,
         showClearButton: false,
       },
-      {
-        columnKey: 'siteCode',
-        header: t(`${COLUMN_PATH}.siteCode`),
-        field: 'siteCode',
-        filter: true,
-        filterMatchMode: FilterMatchMode.CONTAINS,
-        sortable: true,
-        showFilterMenu: false,
-        showClearButton: false,
-      },
+      ...(isSiteScope ? [siteCodeColumn] : []),
       {
         columnKey: 'status',
         header: t(`${COLUMN_PATH}.status`),
@@ -96,7 +100,7 @@ const useQuoteCustomersTableColumns = () => {
       },
     ]
     // eslint-disable-next-line react-hooks/exhaustive-deps -- MD parity
-  }, [i18n.language])
+  }, [i18n.language, isSiteScope])
 
   return { columns }
 }

@@ -66,6 +66,18 @@ describe('customerForm.helpers', () => {
     ).not.toHaveProperty('siteCode')
   })
 
+  it('leaves out the preferred site whenever the form has an owning site', () => {
+    const customer = { ...DEFAULT_CUSTOMER, preferredSite: 'main' }
+    expect(toCustomerPayload(customer, 'required')).not.toHaveProperty(
+      'preferredSite'
+    )
+    expect(toCustomerPayload(customer, 'readOnly')).not.toHaveProperty(
+      'preferredSite'
+    )
+    expect(toCustomerPayload(customer, 'hidden').preferredSite).toBe('main')
+    expect(toCustomerPayload(customer).preferredSite).toBe('main')
+  })
+
   it('adds missing mixin containers', () => {
     const customer = withMixinContainers({
       ...DEFAULT_CUSTOMER,

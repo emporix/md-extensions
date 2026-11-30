@@ -88,6 +88,9 @@ export const withMixinContainers = (customer: Customer): Customer => ({
  * empty password is left out. The owning site is sent only when the form
  * asks for it (a create in `SITE` scope): the customer service rejects it in
  * `TENANT` scope, and an update must neither change nor clear it.
+ *
+ * In `SITE` scope the preferred site is never sent: the customer service keeps
+ * it equal to the owning site and rejects any other value.
  */
 export const toCustomerPayload = (
   customer: Customer,
@@ -97,6 +100,9 @@ export const toCustomerPayload = (
   payload.restriction = payload.restriction || null
   if (payload.password === '') {
     payload.password = undefined
+  }
+  if (owningSiteMode !== 'hidden') {
+    delete payload.preferredSite
   }
   return owningSiteMode === 'required' && siteCode
     ? { ...payload, siteCode }

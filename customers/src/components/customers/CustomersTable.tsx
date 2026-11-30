@@ -13,6 +13,7 @@ import usePagination from '../../hooks/usePagination'
 import useCustomNavigate from '../../hooks/useCustomNavigate'
 import { useLocalizedValue } from '../../hooks/useLocalizedValue'
 import { useCustomerApi } from '../../hooks/api/customers'
+import { useIsSiteAccountScope } from '../../hooks/useCustomerAccountScope'
 import { useUIBlocker } from '../../context/UIBlocker'
 import { useConfiguration } from '../../context/ConfigurationProvider'
 import { useDashboardContext } from '../../context/Dashboard.context'
@@ -59,6 +60,16 @@ const TEXT_COLUMNS = [
   'siteCode',
 ] as const
 
+/**
+ * In `SITE` scope a customer is listed with its owning site (`siteCode`) and
+ * not its preferred site, which the customer service keeps equal to it; in
+ * `TENANT` scope with its preferred site and no owning site.
+ */
+export const getTextColumns = (isSiteScope: boolean) =>
+  TEXT_COLUMNS.filter((key) =>
+    isSiteScope ? key !== 'preferredSite' : key !== 'siteCode'
+  )
+
 /** Port of the table in MD `modules/Customers.module.tsx`. */
 const CustomersTable = ({ canManage, className = '' }: CustomersTableProps) => {
   const { i18n, t } = useTranslation()
@@ -86,6 +97,7 @@ const CustomersTable = ({ canManage, className = '' }: CustomersTableProps) => {
     getTableMixinColumns(TABLE_NAME_CONFIG_KEY)
   )
   const { syncCustomers, deleteCustomer } = useCustomerApi()
+  const isSiteScope = useIsSiteAccountScope()
   const [isLoading, setIsLoading] = useState(true)
   const { showSuccess, showError } = useToast()
   const trackRequest = useRef(createRequestTracker()).current
@@ -201,7 +213,7 @@ const CustomersTable = ({ canManage, className = '' }: CustomersTableProps) => {
 
   const baseColumns: DataTableColumnProps[] = useMemo(
     () =>
-      TEXT_COLUMNS.map((key) => ({
+      getTextColumns(isSiteScope).map((key) => ({
         columnKey: key,
         header: t(`${TABLE_NAME}.table.columns.${key}`),
         field: key,
@@ -212,7 +224,7 @@ const CustomersTable = ({ canManage, className = '' }: CustomersTableProps) => {
         showClearButton: false,
       })),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- headers follow the UI language
-    [i18n.language]
+    [i18n.language, isSiteScope]
   )
 
   const columns: DataTableColumnProps[] = useMemo(

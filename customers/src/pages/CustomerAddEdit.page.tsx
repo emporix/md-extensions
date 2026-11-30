@@ -751,6 +751,8 @@ const CustomerAddEdit = () => {
             </div>
           )}
 
+          {/* In SITE scope the owning site replaces the preferred site: the
+              customer service keeps the preferred site equal to it. */}
           {owningSiteMode === 'required' && (
             <Controller
               control={control}
@@ -758,7 +760,7 @@ const CustomerAddEdit = () => {
               rules={{ required: true }}
               render={({ field }) => (
                 <Dropdown
-                  className={`${styles.span4} ${styles.rowStart}`}
+                  className={`${styles.span6} ${styles.rowStart}`}
                   inputId="customer-owning-site"
                   data-testid="customer-owning-site"
                   label={t('customers.details.owningSite')}
@@ -767,57 +769,63 @@ const CustomerAddEdit = () => {
                   filter
                   options={siteOptions}
                   value={field.value ?? ''}
-                  onChange={(e) => field.onChange(e.value)}
+                  onChange={(e) => {
+                    field.onChange(e.value)
+                    // As the preferred site does in TENANT scope: with
+                    // restrictions synced to site codes, the site picks the
+                    // restriction.
+                    if (enableSync) {
+                      setValue('restriction', (e.value as string) || null)
+                    }
+                  }}
                 />
               )}
             />
           )}
           {owningSiteMode === 'readOnly' && (
             <InputText
-              className={`${styles.span4} ${styles.rowStart}`}
+              className={`${styles.span6} ${styles.rowStart}`}
               inputId="customer-owning-site"
               label={t('customers.details.owningSite')}
               readOnly
               value={customer?.siteCode ?? ''}
             />
           )}
-          <Controller
-            control={control}
-            name="preferredSite"
-            rules={{ required: isSiteRequired }}
-            render={({ field }) => (
-              <Dropdown
-                className={
-                  hasOwningSite
-                    ? styles.span4
-                    : `${styles.span6} ${styles.rowStart}`
-                }
-                inputId="customer-site"
-                data-testid="customer-site"
-                label={t('customers.details.preferredSite')}
-                required={isSiteRequired}
-                disabled={!canManage}
-                filter
-                options={siteOptions}
-                value={field.value ?? ''}
-                onChange={(e) => {
-                  field.onChange(e.value)
-                  // MD: with restrictions synced to site codes, the site
-                  // picks the restriction.
-                  if (enableSync) {
-                    setValue('restriction', (e.value as string) || null)
-                  }
-                }}
-              />
-            )}
-          />
+          {!hasOwningSite && (
+            <Controller
+              control={control}
+              name="preferredSite"
+              rules={{ required: isSiteRequired }}
+              render={({ field }) => (
+                <Dropdown
+                  className={`${styles.span6} ${styles.rowStart}`}
+                  inputId="customer-site"
+                  data-testid="customer-site"
+                  label={t('customers.details.preferredSite')}
+                  required={isSiteRequired}
+                  disabled={!canManage}
+                  filter
+                  options={siteOptions}
+                  value={field.value ?? ''}
+                  onChange={(e) => {
+                    field.onChange(e.value)
+                    // MD: with restrictions synced to site codes, the site
+                    // picks the restriction.
+                    if (enableSync) {
+                      setValue('restriction', (e.value as string) || null)
+                    }
+                  }}
+                />
+              )}
+            />
+          )}
           <Controller
             control={control}
             name="preferredCurrency"
             rules={{ required: true }}
             render={({ field }) => (
               <Dropdown
-                className={hasOwningSite ? styles.span4 : styles.span6}
+                className={styles.span6}
                 inputId="customer-currency"
                 data-testid="customer-currency"
                 label={t('customers.details.preferredCurrency')}

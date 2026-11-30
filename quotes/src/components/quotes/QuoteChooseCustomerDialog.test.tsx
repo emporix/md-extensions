@@ -23,6 +23,10 @@ const toast = vi.hoisted(() => ({
 vi.mock('../../hooks/api/customers', () => ({
   useCustomerApi: () => customersApi,
 }))
+const accountScope = vi.hoisted(() => ({ isSite: false }))
+vi.mock('../../hooks/useCustomerAccountScope', () => ({
+  useIsSiteAccountScope: () => accountScope.isSite,
+}))
 vi.mock('@emporix/component-library', async () => {
   const actual = await vi.importActual<
     typeof import('@emporix/component-library')
@@ -66,6 +70,7 @@ const addCustomer = () =>
 describe('QuoteChooseCustomerDialog', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en')
+    accountScope.isSite = false
     customersApi.syncCustomers.mockResolvedValue({
       values: [elle, tom],
       totalRecords: 2,
@@ -88,12 +93,21 @@ describe('QuoteChooseCustomerDialog', () => {
     expect(addCustomer().disabled).toBe(true)
   })
 
-  it('shows the owning site of each customer', async () => {
+  it('shows the owning site of each customer when the account scope is SITE', async () => {
+    accountScope.isSite = true
     renderDialog()
     await screen.findByText('elle@x.io')
 
     expect(screen.getByText('Owning site')).toBeTruthy()
     expect(screen.getByText('dealer_a')).toBeTruthy()
+  })
+
+  it('has no owning-site column when the account scope is TENANT', async () => {
+    renderDialog()
+    await screen.findByText('elle@x.io')
+
+    expect(screen.queryByText('Owning site')).toBeNull()
+    expect(screen.queryByText('dealer_a')).toBeNull()
   })
 
   it('keeps its height and scrolls only the customer rows', async () => {

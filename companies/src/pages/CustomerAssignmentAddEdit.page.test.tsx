@@ -43,6 +43,10 @@ vi.mock('../hooks/api/customerManagement', () => ({
 vi.mock('../hooks/api/customers', () => ({
   useCustomerApi: () => customersApi,
 }))
+const accountScope = vi.hoisted(() => ({ isSite: false }))
+vi.mock('../hooks/useCustomerAccountScope', () => ({
+  useIsSiteAccountScope: () => accountScope.isSite,
+}))
 vi.mock('../context/PermissionsProvider', () => ({
   usePermissions: () => ({
     hasPermission: (domain: string) => permissions.granted.includes(domain),
@@ -160,6 +164,7 @@ const waitForTable = () =>
 describe('Customer assignment add / edit', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en')
+    accountScope.isSite = false
     permissions.granted = [
       EmployeeDomains.COMPANIES_MANAGER,
       EmployeeDomains.CUSTOMERS_VIEWER,
@@ -232,7 +237,18 @@ describe('Customer assignment add / edit', () => {
     expect(screen.getByTestId('legalEntity').textContent).toBe('Acme')
   })
 
-  it('shows the owning site of each customer and filters on it', async () => {
+  it('has no owning-site column when the account scope is TENANT', async () => {
+    renderAt('/c1/assignments/customer')
+    await waitForTable()
+
+    expect(
+      screen.queryByText(i18n.t('customers.table.columns.siteCode'))
+    ).toBeNull()
+    expect(screen.queryByText('dealer_a')).toBeNull()
+  })
+
+  it('shows the owning site of each customer and filters on it when the account scope is SITE', async () => {
+    accountScope.isSite = true
     renderAt('/c1/assignments/customer')
     await waitForTable()
 

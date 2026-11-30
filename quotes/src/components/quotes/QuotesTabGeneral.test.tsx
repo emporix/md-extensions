@@ -53,8 +53,12 @@ vi.mock('../../hooks/api/customerManagement', () => ({
 vi.mock('../../hooks/api/customers', () => ({
   useCustomerApi: () => customersApi,
 }))
+const getSingleConfiguration = vi.hoisted(() => async () => ({
+  value: 'TENANT',
+}))
 vi.mock('../../hooks/api/configuration', () => ({
   useConfigurationApi: () => ({
+    getSingleConfiguration,
     getRestrictions: async () => ({ value: ['main'] }),
     getSyncBetweenRestrictionsAndSiteCodes: async () => ({ value: false }),
   }),

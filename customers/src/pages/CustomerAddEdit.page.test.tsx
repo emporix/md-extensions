@@ -676,6 +676,8 @@ describe('Customer add / edit', () => {
   describe('owning site', () => {
     const owningSiteDropdown = () =>
       screen.queryByTestId('customer-owning-site-control')
+    const preferredSiteDropdown = () =>
+      screen.queryByTestId('customer-site-control')
     const siteScope = () =>
       configurationApi.getCustomerAccountScope.mockResolvedValue({
         value: 'SITE',
@@ -693,6 +695,7 @@ describe('Customer add / edit', () => {
       await waitFor(() => expect(saveButton().disabled).toBe(false))
       expect(owningSiteDropdown()).toBeNull()
       expect(input('customer-owning-site')).toBeNull()
+      expect(preferredSiteDropdown()).not.toBeNull()
       fireEvent.click(saveButton())
 
       await waitFor(() => expect(api.createCustomer).toHaveBeenCalled())
@@ -710,6 +713,7 @@ describe('Customer add / edit', () => {
       typeInto('customer-email', 'cleo@example.com')
       await waitFor(() => expect(saveButton().disabled).toBe(false))
       expect(owningSiteDropdown()).toBeNull()
+      expect(preferredSiteDropdown()).not.toBeNull()
     })
 
     it('requires an owning site on create when the account scope is SITE', async () => {
@@ -724,13 +728,16 @@ describe('Customer add / edit', () => {
       ).toBeTruthy()
     })
 
-    it('creates the customer with the chosen owning site, apart from the preferred site', async () => {
+    it('creates the customer with the chosen owning site and no preferred site when the account scope is SITE', async () => {
       siteScope()
       renderPage('/add')
       await waitFor(() => expect(owningSiteDropdown()).not.toBeNull())
+      expect(preferredSiteDropdown()).toBeNull()
+      expect(
+        screen.queryByText(i18n.t('customers.details.preferredSite'))
+      ).toBeNull()
 
       typeInto('customer-email', 'cleo@example.com')
-      pickOption('customer-site', 0)
       pickOption('customer-owning-site', 1)
       await waitFor(() => expect(saveButton().disabled).toBe(false))
       fireEvent.click(saveButton())
@@ -738,8 +745,39 @@ describe('Customer add / edit', () => {
       await waitFor(() => expect(api.createCustomer).toHaveBeenCalled())
       expect(lastPayload(api.createCustomer)).toMatchObject({
         siteCode: 'outlet',
-        preferredSite: 'main',
       })
+      expect(lastPayload(api.createCustomer)).not.toHaveProperty(
+        'preferredSite'
+      )
+    })
+
+    it('lets the owning site pick the restriction when restrictions are synced', async () => {
+      siteScope()
+      permissions.userScopes = ['customer.customer_manage--outlet']
+      configurationApi.getSyncBetweenRestrictionsAndSiteCodes.mockResolvedValue(
+        { value: true }
+      )
+      renderPage('/add')
+      await waitFor(() =>
+        expect(optionLabels('customer-owning-site')).toEqual([
+          'Outlet - outlet',
+        ])
+      )
+
+      typeInto('customer-email', 'cleo@example.com')
+      pickOption('customer-owning-site', 0)
+      await waitFor(() => expect(saveButton().disabled).toBe(false))
+      fireEvent.click(saveButton())
+
+      await waitFor(() =>
+        expect(lastPayload(api.createCustomer)).toMatchObject({
+          siteCode: 'outlet',
+          restriction: 'outlet',
+        })
+      )
+      expect(lastPayload(api.createCustomer)).not.toHaveProperty(
+        'preferredSite'
+      )
     })
 
     it('offers every site as owning site without synced restrictions', async () => {
@@ -770,7 +808,7 @@ describe('Customer add / edit', () => {
       )
     })
 
-    it('shows the owning site read-only on an existing customer and keeps the preferred site editable', async () => {
+    it('shows the owning site read-only on an existing customer and hides the preferred site', async () => {
       siteScope()
       api.syncCustomer.mockResolvedValue({
         ...structuredClone(customer),
@@ -784,14 +822,13 @@ describe('Customer add / edit', () => {
       )
       expect(input('customer-owning-site').readOnly).toBe(true)
       expect(owningSiteDropdown()).toBeNull()
+      expect(preferredSiteDropdown()).toBeNull()
       expect(
-        screen
-          .getByTestId('customer-site-control')
-          .getAttribute('aria-disabled')
-      ).not.toBe('true')
+        screen.queryByText(i18n.t('customers.details.preferredSite'))
+      ).toBeNull()
     })
 
-    it('neither changes nor clears the owning site when an existing customer is saved', async () => {
+    it('sends neither the owning site nor the preferred site when an existing customer is saved', async () => {
       siteScope()
       api.syncCustomer.mockResolvedValue({
         ...structuredClone(customer),
@@ -804,16 +841,15 @@ describe('Customer add / edit', () => {
       )
 
       typeInto('customer-first-name', 'Anna')
-      pickOption('customer-site', 1)
       await waitFor(() => expect(saveButton().disabled).toBe(false))
       fireEvent.click(saveButton())
 
       await waitFor(() => expect(api.editCustomer).toHaveBeenCalled())
       expect(lastPayload(api.editCustomer)).toMatchObject({
         firstName: 'Anna',
-        preferredSite: 'outlet',
       })
       expect(lastPayload(api.editCustomer)).not.toHaveProperty('siteCode')
+      expect(lastPayload(api.editCustomer)).not.toHaveProperty('preferredSite')
     })
 
     it('hides the owning site of an existing customer when the account scope is TENANT', async () => {
@@ -826,6 +862,7 @@ describe('Customer add / edit', () => {
       await scopeLoaded()
 
       expect(input('customer-owning-site')).toBeNull()
+      expect(preferredSiteDropdown()).not.toBeNull()
     })
   })
 
