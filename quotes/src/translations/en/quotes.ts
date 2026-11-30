@@ -11,7 +11,6 @@ export default {
     company: 'Company',
     quoteNumber: 'Quote number',
     totalPrice: 'Total price',
-    netSuffix: 'net',
     priceMissing: 'Quote incomplete, price missing',
     addressMissing: 'Quote incomplete, company address missing',
     status: 'Status',

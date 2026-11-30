@@ -11,7 +11,6 @@ export default {
     company: 'Unternehmen',
     quoteNumber: 'Angebotsnummer',
     totalPrice: 'Gesamtpreis',
-    netSuffix: 'netto',
     priceMissing: 'Angebot unvollständig, Preis fehlt',
     addressMissing: 'Angebot unvollständig, Firmenadresse fehlt',
     status: 'Status',

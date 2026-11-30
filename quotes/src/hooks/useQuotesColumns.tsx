@@ -97,11 +97,8 @@ const useQuotesColumns = () => {
         ),
         body: (rowData: Quote) => {
           // COP-7125: the gross is null while the tax is unknown (no address,
-          // unpriced items); the net total is shown with a " (net)" suffix.
-          // Sorting and filtering still use the gross.
-          const isNetFallback =
-            rowData.totalPrice?.grossValue === null ||
-            rowData.totalPrice?.grossValue === undefined
+          // unpriced items); the net total is shown instead. Sorting and
+          // filtering still use the gross.
           // Why the quote is incomplete, shown on hover over the total.
           const { unpricedItems, addressMissing } =
             getQuoteOpenBlockers(rowData)
@@ -124,7 +121,6 @@ const useQuotesColumns = () => {
                   }
                   locale={i18n.language}
                 />
-                {isNetFallback && <span>({t(`${TABLE_NAME}.netSuffix`)})</span>}
               </span>
             </Tooltip>
           )

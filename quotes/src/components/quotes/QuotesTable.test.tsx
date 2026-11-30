@@ -419,7 +419,7 @@ describe('QuotesTable', () => {
   // management-dashboard#1707): totals while the tax is unknown and items
   // without a price.
   describe('quotes without tax or prices', () => {
-    it('shows the net total with a "(net)" suffix while the gross is unknown', async () => {
+    it('shows the net total while the gross is unknown', async () => {
       quotesApi.getQuotes.mockResolvedValue({
         data: [
           {
@@ -435,9 +435,8 @@ describe('QuotesTable', () => {
 
       const acme = rows().find((row) => row.includes('Q1')) ?? ''
       const beta = rows().find((row) => row.includes('Q2')) ?? ''
-      expect(acme).toContain('€8.00(net)')
+      expect(acme).toContain('€8.00')
       expect(beta).toContain('€10.00')
-      expect(beta).not.toContain('(net)')
       expect(rows().join(' ')).not.toMatch(/NaN|undefined/)
     })
 
@@ -507,7 +506,7 @@ describe('QuotesTable', () => {
 
       const row = rows().find((text) => text.includes('q1')) ?? ''
       expect(row).toContain('ACME')
-      expect(row).toContain('€10.00(net)')
+      expect(row).toContain('€10.00')
       expect(rows().join(' ')).not.toMatch(/NaN|undefined|null/)
     })
   })
