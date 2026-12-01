@@ -7,7 +7,7 @@ Management Dashboard (MD) Management → Catalogs as a Vite federated remote, ex
 
 ## Record
 
-`Catalog` (`catalogs/src/models/Catalog.model.ts`) is derived from the return type of `fetchCatalog`, because `@emporix/api-calls` does not export the model: `id`, `code`, localized `name` and `description`, `status` (`visible` / `not_visible`, set by the service), `publishedSites` (site codes), `categoryIds`, `visibility` (`visible`, `from`, `to`), `metadata`.
+`Catalog` (`catalogs/src/models/Catalog.model.ts`) is derived from the return type of `fetchCatalog`, as it was before `@emporix/api-calls` exported the model (`Catalog` since 1.6.0): `id`, `code`, localized `name` and `description`, `status` (`visible` / `not_visible`, set by the service), `publishedSites` (site codes), `categoryIds`, `visibility` (`visible`, `from`, `to`), `metadata`.
 
 - New form: empty id, name, description, categories and sites; no dates; `visible` false (`createCatalogForm`).
 - An empty stored date counts as no date; the form shows an empty picker.
@@ -18,7 +18,7 @@ Pinned by `catalogs/src/models/Catalog.model.test.ts`.
 
 ## API
 
-`useCatalogsApi` (`catalogs/src/hooks/api/catalogs.ts`) binds the five api-calls functions to the host tenant: `fetchCatalogs` (sort, `pageSize` / `pageNumber`, and every column filter value as a query param named after its filter field), `fetchCatalog`, `createNewCatalog` (resolves to the new id), `modifyCatalog` (builds the PUT path from the body's id and deletes `status` from the object it receives, so the hook passes a copy), `removeCatalog`. The api-calls functions put the id into the URL path as is, so the hook URL-encodes it for get and delete; update sends the id unencoded, as MD did, because encoding it would also change the id stored in the body. The hash route `/:id` is encoded (`catalogs/src/constants/paths.ts`). Pinned by `Catalog.page.test.tsx` and `CatalogsTable.test.tsx`.
+`useCatalogsApi` (`catalogs/src/hooks/api/catalogs.ts`) binds the five api-calls functions to the host tenant: `fetchCatalogs` (sort, `pageSize` / `pageNumber`, and every column filter value as a query param named after its filter field; the name sort and filter are narrowed to `name.<content language>` first, so the name filter goes as `name.de-AT=…`), `fetchCatalog`, `createNewCatalog` (resolves to the new id), `modifyCatalog` (builds the PUT path from the body's id and deletes `status` from the object it receives, so the hook passes a copy), `removeCatalog`. The api-calls functions put the id into the URL path as is, so the hook URL-encodes it for get and delete; update sends the id unencoded, as MD did, because encoding it would also change the id stored in the body. The hash route `/:id` is encoded (`catalogs/src/constants/paths.ts`). Pinned by `Catalog.page.test.tsx` and `CatalogsTable.test.tsx`.
 
 ## Routes
 
@@ -30,9 +30,9 @@ Hash routes (`catalogs/src/constants/paths.ts`, `catalogs/src/RemoteComponent.ts
 
 ## List
 
-`CatalogsTable` (`catalogs/src/components/catalogs/CatalogsTable.tsx`, columns in `catalogs/src/hooks/useCatalogsTableColumns.tsx`) is lazy, as MD was: every page, sort, filter or tenant change or refresh loads one page from the service.
+`CatalogsTable` (`catalogs/src/components/catalogs/CatalogsTable.tsx`, columns in `catalogs/src/hooks/useCatalogsTableColumns.tsx`) is lazy, as MD was: every page, sort, filter or tenant change or refresh loads one page from the service. A content-language change starts the list over (page 1, no filter or sort; `hooks/usePagination.tsx`), so no request pairs the old filter with the new language.
 
-- Columns Visible (component-library `DotIndicator`, green for `status` `visible`; sortable), Catalog name (content language; sortable; contains filter on `name.<UI language>`, as MD), Published to (one site code, "N site(s)" for several, `-` for none; sortable; filter `publishedSite`), Visibility start, Visibility end, Last published (date and time) with date filters `visibilityFrom`, `visibilityTo`, `metadataUpdatedAt` (`DateFilterTemplate`, value `[fromISO, toISO]`).
+- Columns Visible (component-library `DotIndicator`, green for `status` `visible`; sortable), Catalog name (content language, matched ignoring case: the host passes `de-at`, the Catalog Service stores `de-AT`; `--` without a value in that language, no other language stands in (`hooks/useLocalizedValue.tsx`, COP-7488); sorted and filtered (contains) by `name.<content language in canonical casing>`, `withContentLanguage` in `helpers/localized.ts` (COP-7488; MD filtered by the UI language): the Catalog Service does not order by the whole map, its language key is case-sensitive (`name.de-at` matches nothing), and it orders binary, upper case first and empty values first in ascending order; measured on dev on 2026-11-30), Published to (one site code, "N site(s)" for several, `-` for none; sortable; filter `publishedSite`), Visibility start, Visibility end, Last published (date and time) with date filters `visibilityFrom`, `visibilityTo`, `metadataUpdatedAt` (`DateFilterTemplate`, value `[fromISO, toISO]`, sent as plain query params by `fetchCatalogs`, so the api-calls 1.9.1 day bounds do not apply to them).
 - Column visibility is saved under the configuration key `ext_catalogs` with MD's column keys (`status`, `name`, `publishedTo`, `visibilityStart`, `visibilityEnd`, `lastPublished`). With no key saved as visible every column shows; otherwise only the visible ones (MD rule).
 - Row actions (edit, delete) are the component-library `TableActions` through `catalogs/src/components/shared/TableActions.tsx`. Row click and row edit open `/:id`. A failed load shows an error toast and an empty table.
 - Delete (row or batch) asks for confirmation, then deletes in parallel; a failed id gets an error toast naming it; the selection clears and the table reloads. A successful delete shows no toast (as MD).

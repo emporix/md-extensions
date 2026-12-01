@@ -219,14 +219,14 @@ describe('mapOwnSchemaToAttributes', () => {
 
     expect(result).toHaveLength(2)
     expect(result).toContainEqual({
-      name: { en: 'name' },
+      name: 'name',
       required: { value: true },
       readOnly: { value: false },
       localized: { value: false },
       nullable: { value: false },
     })
     expect(result).toContainEqual({
-      name: { en: 'count' },
+      name: 'count',
       required: { value: false },
       readOnly: { value: true },
       localized: { value: false },

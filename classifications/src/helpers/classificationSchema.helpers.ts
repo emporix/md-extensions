@@ -4,7 +4,8 @@ import type Localized from '../models/Localized.model'
 
 /** Ported from management-dashboard `modules/classifications/helpers/classificationSchema.helpers`. */
 export interface TableAttribute {
-  name: Localized
+  /** A schema attribute's localized name; an own schema's attribute key. */
+  name: Localized | string
   required: TableAttributeData
   nullable: TableAttributeData
   readOnly: TableAttributeData
@@ -47,7 +48,8 @@ const isNullableType = (type: MixinsSchema['properties'][string]['type']) =>
 export const mapOwnSchemaToAttributes = (schema: MixinsSchema) => {
   return Object.entries(schema.properties).map(([key, value]) => {
     return {
-      name: { en: key },
+      // The key, not a name map: the content language must not hide it
+      name: key,
       required: { value: schema.required?.includes(key) ?? false },
       readOnly: { value: !!value.readOnly },
       localized: { value: false },

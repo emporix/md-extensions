@@ -248,9 +248,12 @@ export const ReferenceSelector = (props: Props) => {
       if (item) {
         return item
       }
+      // The id as a plain name: no content language may hide it (COP-7488).
+      // Category labels read `localizedName`, the others `name`.
       return {
         id,
-        name: { en: id },
+        name: id,
+        localizedName: id,
         code: id,
       } as unknown as ReferenceItem
     })

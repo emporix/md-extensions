@@ -27,10 +27,10 @@ When the module is embedded in the Management Dashboard, the host passes an `app
 | Field | Type | Description |
 |-------|------|-------------|
 | `tenant` | `string` | Current tenant identifier. |
-| `language` | `string` | UI language from the dashboard (`en` or `de`); the name filter uses it, as in MD. |
+| `language` | `string` | UI language from the dashboard (`en` or `de`). |
 | `token` | `string` | JWT access token for Emporix API calls. |
 | `currency` | `Entry` | Active currency. |
-| `contentLanguage` | `string` | Content language selected in the dashboard; the name column shows it. |
+| `contentLanguage` | `string` | Content language selected in the dashboard; the name column shows, sorts and filters by it. |
 | `user` | `User` | Logged-in user. |
 | `onError` | `(error: unknown) => void` | Host error handler. |
 

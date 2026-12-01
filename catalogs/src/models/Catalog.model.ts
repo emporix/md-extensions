@@ -3,7 +3,8 @@ import type Localized from './Localized.model'
 
 /**
  * A catalog of the Catalog Service. The type comes from the api-calls
- * signature, which exports the call but not its model.
+ * signature of `fetchCatalog`; the package has exported a `Catalog` model as
+ * well since 1.6.0.
  */
 export type Catalog = Awaited<ReturnType<typeof fetchCatalog>>
 
