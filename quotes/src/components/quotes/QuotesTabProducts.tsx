@@ -47,13 +47,13 @@ const QuotesTabProducts = (props: StylableProps) => {
   const { className = '' } = props
   const { updateQuote } = useQuotesApi()
   const { t } = useTranslation()
-  const { quote, isQuoteCompleted, refreshData } = useQuoteData()
+  const { quote, isQuoteReadOnly, refreshData } = useQuoteData()
   const { getPriceForQuoteItems } = useQuotesMatchPrices()
   const toast = useToast()
   const { blockPanel } = useUIBlocker()
   const { hasPermission } = usePermissions()
   const canManage = hasPermission(EmployeeDomains.QUOTES_MANAGER)
-  const canPickProducts = canManage && !isQuoteCompleted
+  const canPickProducts = canManage && !isQuoteReadOnly
   const { getContentLangValue } = useLocalizedValue()
   const [isSelectDialogOpen, setIsSelectDialogOpen] = useState(false)
   const { reset, formState, handleSubmit, getValues, watch, setValue } =
@@ -149,7 +149,7 @@ const QuotesTabProducts = (props: StylableProps) => {
   )
 
   const removeProduct = (idToRemove: string) => {
-    if (isQuoteCompleted) return
+    if (isQuoteReadOnly) return
     const filteredProducts = getValues('products').filter(
       (product) => product.id !== idToRemove
     )
@@ -157,7 +157,7 @@ const QuotesTabProducts = (props: StylableProps) => {
   }
 
   const applySelection = (products: ProductRow[]) => {
-    if (isQuoteCompleted) return
+    if (isQuoteReadOnly) return
     setValue('products', products, { shouldDirty: true })
   }
 
@@ -186,7 +186,7 @@ const QuotesTabProducts = (props: StylableProps) => {
               // registered field, react-hook-form 7.91 left it false when the
               // tab opened with the quote loaded: `reset()` dropped the mount
               // validation and nothing validated again.
-              disabled={!formState.isDirty || isQuoteCompleted || !canManage}
+              disabled={!formState.isDirty || isQuoteReadOnly || !canManage}
               onClick={handleSubmit(onSubmit)}
             >
               {t('global.save')}
@@ -207,6 +207,7 @@ const QuotesTabProducts = (props: StylableProps) => {
             <QuotesTabProductsSelected
               products={products}
               removeProduct={removeProduct}
+              disabled={isQuoteReadOnly}
               unpricedProductIds={unpricedProductIds}
             />
           ) : (

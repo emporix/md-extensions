@@ -54,7 +54,7 @@ export interface QuotePreviewForm {
  */
 const QuotesTabPreview = (props: StylableProps) => {
   const { className = '' } = props
-  const { quote, isQuoteCompleted, refreshData } = useQuoteData()
+  const { quote, isQuoteReadOnly, refreshData } = useQuoteData()
   const { blockPanel } = useUIBlocker()
   const { t } = useTranslation()
   const toast = useToast()
@@ -64,7 +64,7 @@ const QuotesTabPreview = (props: StylableProps) => {
   const { taxClasses, loadFailed, loaded } = useQuoteTaxClasses(
     quote?.shippingAddress?.countryCode,
     canManage &&
-      !isQuoteCompleted &&
+      !isQuoteReadOnly &&
       (quote?.items ?? []).some(
         (item) => !item.price || isExternalPrice(item.price)
       )
@@ -195,7 +195,7 @@ const QuotesTabPreview = (props: StylableProps) => {
           !formState.isValid ||
           !formState.isDirty ||
           !hasSavableChange ||
-          isQuoteCompleted ||
+          isQuoteReadOnly ||
           !canManage
         }
         onClick={handleSubmit(onSubmit)}
@@ -263,7 +263,7 @@ const QuotesTabPreview = (props: StylableProps) => {
               <Calendar
                 inputId="quote-valid-to-input"
                 showTime
-                disabled={isQuoteCompleted || !canManage}
+                disabled={isQuoteReadOnly || !canManage}
                 hideOnDateTimeSelect
                 minDate={new Date()}
                 // MD's Prime locale date format of the UI language.
@@ -291,7 +291,7 @@ const QuotesTabPreview = (props: StylableProps) => {
                 textarea
                 rows={6}
                 value={field.value ?? ''}
-                readOnly={isQuoteCompleted || !canManage}
+                readOnly={isQuoteReadOnly || !canManage}
                 onChange={(ev) => field.onChange(ev.target.value || '')}
                 data-testid="quote-comment"
               />
@@ -316,7 +316,7 @@ const QuotesTabPreview = (props: StylableProps) => {
               <InputText
                 inputId="quote-customer-reference-input"
                 value={field.value}
-                readOnly={isQuoteCompleted || !canManage}
+                readOnly={isQuoteReadOnly || !canManage}
                 onChange={(ev) => field.onChange(ev.target.value || '')}
                 data-testid="quote-customer-reference"
               />

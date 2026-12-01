@@ -84,7 +84,7 @@ const QuotesTabGeneral = (props: StylableProps) => {
   const { getLegalEntities, getLegalEntity } = useCustomerManagementApi()
   const { createQuote, updateQuote } = useQuotesApi()
   const { navigate } = useCustomNavigate()
-  const { quote, isQuoteCompleted, refreshData, customer } = useQuoteData()
+  const { quote, isQuoteReadOnly, refreshData, customer } = useQuoteData()
   const toast = useToast()
   const { hasPermission } = usePermissions()
   const quoteRestrictions = useQuoteRestrictions()
@@ -489,7 +489,7 @@ const QuotesTabGeneral = (props: StylableProps) => {
                   // A new quote takes its site and currency from the selected
                   // site (MD let a draft go out before one was selected).
                   (!quote && !currentSite?.code) ||
-                  isQuoteCompleted ||
+                  isQuoteReadOnly ||
                   !canManage
                 }
                 onClick={handleSubmit(quote ? onSubmitEdit : onSubmitCreate)}
@@ -527,6 +527,7 @@ const QuotesTabGeneral = (props: StylableProps) => {
                             field.onChange('B2B')
                           }}
                           checked={field.value === 'B2B'}
+                          disabled={isQuoteReadOnly}
                         />
                       </div>
                       <div>
@@ -546,6 +547,7 @@ const QuotesTabGeneral = (props: StylableProps) => {
                             field.onChange('B2C')
                           }}
                           checked={field.value === 'B2C'}
+                          disabled={isQuoteReadOnly}
                         />
                       </div>
                     </div>
@@ -568,7 +570,7 @@ const QuotesTabGeneral = (props: StylableProps) => {
                         <CompaniesSelector
                           className={styles.fullWidth}
                           value={field.value?.id}
-                          disabled={isQuoteCompleted || !canManage}
+                          disabled={isQuoteReadOnly || !canManage}
                           canView={canViewCompanies}
                           onChange={async (value) => {
                             const id = Array.isArray(value) ? value[0] : value
@@ -600,9 +602,7 @@ const QuotesTabGeneral = (props: StylableProps) => {
                           <Dropdown<ContactOption>
                             className={styles.contactDropdown}
                             disabled={
-                              isQuoteCompleted ||
-                              !canManage ||
-                              !canViewCompanies
+                              isQuoteReadOnly || !canManage || !canViewCompanies
                             }
                             placeholder={
                               !canViewCompanies ? t('global.noPermissions') : ''
@@ -663,7 +663,7 @@ const QuotesTabGeneral = (props: StylableProps) => {
                           data-testid="quote-customer-name"
                         />
                         <PrimaryButton
-                          disabled={!canManage}
+                          disabled={isQuoteReadOnly || !canManage}
                           className={styles.customerButton}
                           onClick={() => setIsMembersDialogOpened(true)}
                         >
@@ -695,7 +695,7 @@ const QuotesTabGeneral = (props: StylableProps) => {
                   render={({ field }) => {
                     const isDisabled =
                       !canManage ||
-                      isQuoteCompleted ||
+                      isQuoteReadOnly ||
                       (!hasFullRestrictionAccess && enableSync)
 
                     return (
@@ -748,7 +748,7 @@ const QuotesTabGeneral = (props: StylableProps) => {
                 <QuotesTabGeneralAddresses
                   addresses={filterAddresses('shipping')}
                   control={control}
-                  disabled={isQuoteCompleted || !canManage}
+                  disabled={isQuoteReadOnly || !canManage}
                   name="shippingAddressId"
                 />
               </InputField>
@@ -766,7 +766,7 @@ const QuotesTabGeneral = (props: StylableProps) => {
                         checked={field.value}
                         onChange={(e) => field.onChange(e.checked)}
                         inputId="sameAddresses"
-                        disabled={isQuoteCompleted || !canManage}
+                        disabled={isQuoteReadOnly || !canManage}
                       />
                       <label
                         htmlFor="sameAddresses"
@@ -781,7 +781,7 @@ const QuotesTabGeneral = (props: StylableProps) => {
                   <QuotesTabGeneralAddresses
                     addresses={filterAddresses('billing')}
                     control={control}
-                    disabled={isQuoteCompleted || !canManage}
+                    disabled={isQuoteReadOnly || !canManage}
                     name="billingAddressId"
                   />
                 )}

@@ -100,7 +100,7 @@ const QuotesTabPreviewTable = (props: QuotesTabProductsProps) => {
   } = props
   const { t, i18n } = useTranslation()
   const { getPriceForQuoteItems } = useQuotesMatchPrices()
-  const { quote, isQuoteCompleted } = useQuoteData()
+  const { quote, isQuoteReadOnly } = useQuoteData()
   const { getContentLangValue } = useLocalizedValue()
   const { calculateTax } = useTaxesApi()
   const { getZones } = useShippingApi()
@@ -243,7 +243,7 @@ const QuotesTabPreviewTable = (props: QuotesTabProductsProps) => {
     // Read-only views (completed quote, no manage permission) never mark the
     // form dirty or toast, even when the tenant's shipping setup has drifted.
     if (
-      isQuoteCompleted ||
+      isQuoteReadOnly ||
       !canManage ||
       isSameShipping(picked, quote?.shipping ?? undefined)
     ) {
@@ -363,7 +363,7 @@ const QuotesTabPreviewTable = (props: QuotesTabProductsProps) => {
       render={({ field }) => (
         <InputNumber
           className={styles.netPriceInput}
-          readOnly={isQuoteCompleted || !canManage}
+          readOnly={isQuoteReadOnly || !canManage}
           locale={i18n.language}
           value={field.value ?? null}
           prefix={getSymbolFromCurrency(quote?.currency ?? '') + ' '}
@@ -391,7 +391,7 @@ const QuotesTabPreviewTable = (props: QuotesTabProductsProps) => {
   const hasLoadedNoClasses = taxClasses.length === 0 && taxClassesLoaded
   const rowsNeedTaxClass =
     canManage &&
-    !isQuoteCompleted &&
+    !isQuoteReadOnly &&
     (getValues('items') ?? []).some(wantsTaxClass)
 
   const columns = (): DataTableColumnProps[] => {
@@ -415,7 +415,7 @@ const QuotesTabPreviewTable = (props: QuotesTabProductsProps) => {
               render={({ field }) => (
                 <InputNumber
                   className={styles.quantityInput}
-                  readOnly={isQuoteCompleted || !canManage}
+                  readOnly={isQuoteReadOnly || !canManage}
                   locale={i18n.language}
                   maxFractionDigits={3}
                   min={0}
@@ -480,7 +480,7 @@ const QuotesTabPreviewTable = (props: QuotesTabProductsProps) => {
               render={({ field }) => (
                 <InputNumber
                   className={styles.netPriceInput}
-                  readOnly={isQuoteCompleted || !canManage}
+                  readOnly={isQuoteReadOnly || !canManage}
                   locale={i18n.language}
                   value={field.value}
                   allowEmpty={false}
@@ -518,7 +518,7 @@ const QuotesTabPreviewTable = (props: QuotesTabProductsProps) => {
                     render={({ field }) => (
                       <Dropdown
                         className={styles.taxClassDropdown}
-                        disabled={isQuoteCompleted || !canManage}
+                        disabled={isQuoteReadOnly || !canManage}
                         placeholder={t(
                           'quotes.tabs.preview.taxClassPlaceholder'
                         )}
@@ -556,7 +556,7 @@ const QuotesTabPreviewTable = (props: QuotesTabProductsProps) => {
               render={({ field }) => (
                 <InputNumber
                   className={styles.quantityInput}
-                  readOnly={isQuoteCompleted || !canManage}
+                  readOnly={isQuoteReadOnly || !canManage}
                   locale={i18n.language}
                   maxFractionDigits={1}
                   suffix={'%'}
@@ -663,7 +663,7 @@ const QuotesTabPreviewTable = (props: QuotesTabProductsProps) => {
             rules={{ required: hasShippingAddress }}
             render={({ field }) => (
               <Dropdown
-                disabled={isQuoteCompleted || !canManage}
+                disabled={isQuoteReadOnly || !canManage}
                 placeholder=""
                 options={shippingOptions}
                 value={

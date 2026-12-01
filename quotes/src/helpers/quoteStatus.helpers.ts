@@ -12,6 +12,14 @@ export const isQuoteCompleted = (status: QuoteStatus | undefined): boolean =>
   status !== undefined && COMPLETED_STATUSES.includes(status)
 
 /**
+ * COP-7125: the editor locks every editing control for a completed quote and
+ * for an open one (the way to change an open quote is "Start negotiation").
+ * Unlike `isQuoteCompleted` it does not drive the look of the status box.
+ */
+export const isQuoteReadOnly = (status: QuoteStatus | undefined): boolean =>
+  isQuoteCompleted(status) || status === QuoteStatus.OPEN
+
+/**
  * Whether the status box shows above the quote's tabs: always for a completed
  * quote (MD showed it on the General tab only), and for an open quote when its
  * status carries a reason or a message (COP-7116 QA).

@@ -114,7 +114,7 @@ const b2bQuote = {
   legalEntityId: 'LE1',
   cartId: 'C1',
   customer: { customerId: 'CU9' },
-  status: { value: 'OPEN' },
+  status: { value: 'IN_PROGRESS' },
   items: [],
   metadata: { mixins: {} },
 }
@@ -204,6 +204,84 @@ describe('QuotesTabGeneral', () => {
       value: originalLocation,
     })
     vi.clearAllMocks()
+  })
+
+  // COP-7125: an open quote is changed through "Start negotiation" only.
+  describe.each([
+    ['an open quote', 'OPEN', true],
+    ['a completed quote', 'ACCEPTED', true],
+    ['a pending quote', 'IN_PROGRESS', false],
+    ['a quote being created', 'CREATING', false],
+  ])('%s', (_name, status, locked) => {
+    const button = (name: string) =>
+      screen.getByRole('button', { name }) as HTMLButtonElement
+
+    it(`${locked ? 'locks' : 'keeps editable'} the B2B inputs`, async () => {
+      // The company picker is also disabled without this permission.
+      permissions.granted.push(EmployeeDomains.COMPANIES_MANAGER)
+      quotesApi.getQuoteById.mockResolvedValue({
+        ...b2bQuote,
+        status: { value: status },
+      })
+      companiesApi.getLegalEntity.mockResolvedValue(hqAndWarehouse())
+      renderGeneral()
+
+      await screen.findAllByText('HQ')
+      const input = (id: string) =>
+        document.getElementById(id) as HTMLInputElement
+      expect(input('b2b').disabled).toBe(locked)
+      expect(input('b2c').disabled).toBe(locked)
+      expect(input('sameAddresses').disabled).toBe(locked)
+      expect(
+        (screen.getByTestId('shippingAddressId-L1-input') as HTMLInputElement)
+          .disabled
+      ).toBe(locked)
+      const ariaDisabled = (testId: string) =>
+        screen.getByTestId(testId).getAttribute('aria-disabled') === 'true'
+      expect(ariaDisabled('quote-restriction-control')).toBe(locked)
+      expect(ariaDisabled('quote-contact-person-control')).toBe(locked)
+      // The company picker.
+      expect(
+        document
+          .querySelector('[aria-haspopup="dialog"]')
+          ?.getAttribute('aria-disabled') === 'true'
+      ).toBe(locked)
+
+      // Save and Discard follow the form: a locked quote cannot get dirty.
+      expect(button('Save').disabled).toBe(true)
+      expect(button('Discard').disabled).toBe(true)
+      if (!locked) {
+        fireEvent.click(input('sameAddresses'))
+        await waitFor(() => expect(button('Discard').disabled).toBe(false))
+      }
+    })
+
+    it(`${locked ? 'locks' : 'keeps editable'} Choose Customer`, async () => {
+      quotesApi.getQuoteById.mockResolvedValue({
+        ...b2bQuote,
+        status: { value: status },
+        businessModel: 'B2C',
+        legalEntityId: undefined,
+        cartId: undefined,
+        customer: { customerId: 'CU1', firstName: 'Elle', lastName: 'J' },
+      })
+      customersApi.syncCustomer.mockResolvedValue({
+        id: 'CU1',
+        firstName: 'Elle',
+        lastName: 'J',
+        contactEmail: 'e@x.io',
+        addresses: [],
+      })
+      renderGeneral()
+
+      await waitFor(() =>
+        expect(
+          (screen.getByTestId('quote-customer-name-input') as HTMLInputElement)
+            .value
+        ).toBe('Elle J')
+      )
+      expect(button('Choose Customer').disabled).toBe(locked)
+    })
   })
 
   describe('Scenario 16 — links out of the remote', () => {

@@ -2,7 +2,14 @@
  * @vitest-environment jsdom
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { createHashRouter, RouterProvider, type DataRouter } from 'react-router'
 import i18n from './translations/i18n'
 import { EmployeeDomains } from './configs/accessControls'
@@ -166,9 +173,19 @@ vi.mock('./components/quotes/QuotesTabProducts', () => ({
 vi.mock('./components/quotes/QuotesTabPreview', () => ({
   default: () => <div data-testid="preview-tab" />,
 }))
-vi.mock('./components/quotes/QuotesTabApproval', () => ({
-  default: () => <div data-testid="approval-tab" />,
-}))
+/** "Start negotiation" reloads the quote through `refreshData`. */
+vi.mock('./components/quotes/QuotesTabApproval', async () => {
+  const { useQuoteData } = await import('./context/Quote.provider')
+  const ApprovalTabStub = () => {
+    const { refreshData } = useQuoteData()
+    return (
+      <div data-testid="approval-tab">
+        <button data-testid="approval-refresh" onClick={() => refreshData()} />
+      </div>
+    )
+  }
+  return { default: ApprovalTabStub }
+})
 
 const quote = (id: string) => ({
   id,
@@ -356,11 +373,49 @@ describe('Quotes routes', () => {
       expect(mixins.lastOptions?.managerPermissions).toBe(false)
     })
 
-    it('lets a Quotes Manager edit the mixin tabs of an open quote', async () => {
+    // COP-7125: an open quote is changed through "Start negotiation" only.
+    it('makes the mixin tabs read-only on an open quote', async () => {
       permissions.granted = [EmployeeDomains.QUOTES_MANAGER]
       await renderAt('/Q1')
 
-      expect(mixins.lastOptions?.managerPermissions).toBe(true)
+      expect(mixins.lastOptions?.managerPermissions).toBe(false)
+    })
+
+    it.each(['IN_PROGRESS', 'CREATING', 'AWAITING'])(
+      'lets a Quotes Manager edit the mixin tabs of a %s quote',
+      async (status) => {
+        permissions.granted = [EmployeeDomains.QUOTES_MANAGER]
+        api.getQuoteById.mockImplementation((id: string) =>
+          later(() => ({ ...quote(id), status: { value: status } }))
+        )
+        await renderAt('/Q1')
+
+        expect(mixins.lastOptions?.managerPermissions).toBe(true)
+      }
+    )
+
+    it('keeps the plain heading of an open quote (no status badge)', async () => {
+      await renderAt('/Q1')
+
+      expect(byTestId('quote-subtitle')).toBeNull()
+    })
+
+    // COP-7125: "Start negotiation" reloads the quote through `refreshData`.
+    it('makes an open quote editable after it reloads as in progress, without a remount', async () => {
+      permissions.granted = [EmployeeDomains.QUOTES_MANAGER]
+      await renderAt('/Q1?tab=approval')
+      expect(mixins.lastOptions?.managerPermissions).toBe(false)
+      const tab = byTestId('approval-tab')
+
+      api.getQuoteById.mockImplementation((id: string) =>
+        later(() => ({ ...quote(id), status: { value: 'IN_PROGRESS' } }))
+      )
+      await click(byTestId('approval-refresh'))
+
+      await waitFor(() =>
+        expect(mixins.lastOptions?.managerPermissions).toBe(true)
+      )
+      expect(byTestId('approval-tab')).toBe(tab)
     })
 
     // COP-7116: MD reloaded the mixins (schema and reference requests) on

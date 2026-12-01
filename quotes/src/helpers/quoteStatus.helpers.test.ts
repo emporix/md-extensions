@@ -8,6 +8,7 @@ import {
   hasQuoteStatusDetails,
   isQuoteAwaitingDecision,
   isQuoteCompleted,
+  isQuoteReadOnly,
 } from './quoteStatus.helpers'
 
 // COP-7116 QA: the status box shows above the tabs.
@@ -167,5 +168,26 @@ describe('formatQuoteReasonCode', () => {
   it('leaves a code without underscores and an absent code', () => {
     expect(formatQuoteReasonCode('PRICE')).toBe('PRICE')
     expect(formatQuoteReasonCode(undefined)).toBe('')
+  })
+})
+
+// COP-7125: an open quote is read-only in the editor but not "completed".
+describe('isQuoteReadOnly', () => {
+  it('is true for every completed status and for OPEN, false for the others', () => {
+    const readOnly = ALL_STATUSES.filter((status) => isQuoteReadOnly(status))
+    expect(readOnly.sort()).toEqual(
+      [
+        QuoteStatus.OPEN,
+        QuoteStatus.ACCEPTED,
+        QuoteStatus.DECLINED,
+        QuoteStatus.DECLINED_BY_MERCHANT,
+        QuoteStatus.EXPIRED,
+      ].sort()
+    )
+  })
+
+  it('keeps OPEN out of the completed statuses and is false while unknown', () => {
+    expect(isQuoteCompleted(QuoteStatus.OPEN)).toBe(false)
+    expect(isQuoteReadOnly(undefined)).toBe(false)
   })
 })

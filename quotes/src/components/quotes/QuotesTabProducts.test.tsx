@@ -161,6 +161,36 @@ describe('QuotesTabProducts', () => {
     expect((save() as HTMLButtonElement).disabled).toBe(true)
   })
 
+  // COP-7125: an open quote is changed through "Start negotiation" only.
+  it.each([
+    ['an open quote', 'OPEN', true],
+    ['a completed quote', 'DECLINED', true],
+    ['a pending quote', 'IN_PROGRESS', false],
+    ['a quote being created', 'CREATING', false],
+  ])('%s: locked is %s', async (_n, status, locked) => {
+    quotesApi.getQuoteById.mockResolvedValue({
+      ...quote,
+      status: { value: status },
+    })
+    renderProducts()
+
+    const remove = (await screen.findByTestId(
+      'quote-remove-product-P1'
+    )) as HTMLButtonElement
+    expect(!!screen.queryByTestId('quote-select-products')).toBe(!locked)
+    expect(remove.disabled).toBe(locked)
+    expect(save().disabled).toBe(true)
+
+    fireEvent.click(remove)
+    if (locked) {
+      // Nothing to remove, so the form stays clean.
+      expect(save().disabled).toBe(true)
+    } else {
+      await waitFor(() => expect(save().disabled).toBe(false))
+    }
+    expect(!!screen.queryByTestId('quote-remove-product-P1')).toBe(locked)
+  })
+
   it('opens the products picker in a dialog', async () => {
     renderProducts()
     const browser = await openPicker()

@@ -394,6 +394,38 @@ describe('QuotesTabPreview', () => {
     expect(save().disabled).toBe(true)
   })
 
+  // COP-7125: an open quote is changed through "Start negotiation" only.
+  describe.each([
+    ['an open quote', 'OPEN', true],
+    ['a completed quote', 'ACCEPTED', true],
+    ['a pending quote', 'IN_PROGRESS', false],
+    ['a quote being created', 'CREATING', false],
+  ])('%s', (_name, status, locked) => {
+    it(`${locked ? 'locks' : 'keeps editable'} the preview inputs`, async () => {
+      quotesApi.getQuoteById.mockResolvedValue({
+        ...quote,
+        status: { value: status },
+      })
+      renderPreview()
+
+      await screen.findByTestId('quote-preview-table')
+      expect(
+        (
+          screen.getByTestId(
+            'quote-customer-reference-input'
+          ) as HTMLInputElement
+        ).readOnly
+      ).toBe(locked)
+      expect(
+        (
+          screen
+            .getByTestId('quote-item-quantity-0')
+            .querySelector('input') as HTMLInputElement
+        ).readOnly
+      ).toBe(locked)
+    })
+  })
+
   // COP-7125 (ported from MD quotesNullSafe.test.tsx, emporix/
   // management-dashboard#1707): items without a price and quotes without an
   // address.
@@ -998,6 +1030,7 @@ describe('QuotesTabPreview', () => {
 
         describe.each([
           ['a completed quote', { status: { value: 'ACCEPTED' } }, () => {}],
+          ['an open quote', { status: { value: 'OPEN' } }, () => {}],
           [
             'a user who cannot manage quotes',
             {},
@@ -1278,6 +1311,7 @@ describe('QuotesTabPreview', () => {
           },
         ],
         ['a completed quote', { status: { value: 'ACCEPTED' } }, () => {}],
+        ['an open quote', { status: { value: 'OPEN' } }, () => {}],
       ])(
         'R10-4: %s neither loads the classes nor sees the class messages',
         async (_name, overrides, setup) => {

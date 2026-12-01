@@ -9,7 +9,10 @@ import {
   getApiErrorDetails,
   loadLatest,
 } from '../helpers/api'
-import { isQuoteCompleted as isCompletedStatus } from '../helpers/quoteStatus.helpers'
+import {
+  isQuoteCompleted as isCompletedStatus,
+  isQuoteReadOnly as isReadOnlyStatus,
+} from '../helpers/quoteStatus.helpers'
 import { useQuotesApi } from '../hooks/api/quotes'
 import useCustomNavigate from '../hooks/useCustomNavigate'
 import { quotesListPath } from '../constants/paths'
@@ -17,6 +20,7 @@ import { quotesListPath } from '../constants/paths'
 interface QuoteData {
   quote: Quote | undefined
   isQuoteCompleted: boolean
+  isQuoteReadOnly: boolean
   refreshData: () => void
   customer: Customer | undefined
   setCustomer: (customer: Customer) => void
@@ -25,6 +29,7 @@ interface QuoteData {
 const QuoteDataContext = createContext<QuoteData>({
   quote: undefined,
   isQuoteCompleted: false,
+  isQuoteReadOnly: false,
   refreshData: () => {
     //NOOP
   },
@@ -48,6 +53,7 @@ export const QuoteDataProvider = ({ children }: Props) => {
   const [quote, setQuote] = useState<Quote>()
   const [customer, setCustomer] = useState<Customer | undefined>(undefined)
   const [isQuoteCompleted, setIsQuoteCompleted] = useState<boolean>(false)
+  const [isQuoteReadOnly, setIsQuoteReadOnly] = useState<boolean>(false)
   const { getQuoteById } = useQuotesApi()
   const { navigate } = useCustomNavigate()
   const toast = useToast()
@@ -67,6 +73,7 @@ export const QuoteDataProvider = ({ children }: Props) => {
       (fetchedQuote) => {
         setQuote(fetchedQuote)
         setIsQuoteCompleted(isCompletedStatus(fetchedQuote.status.value))
+        setIsQuoteReadOnly(isReadOnlyStatus(fetchedQuote.status.value))
         if (fetchedQuote.businessModel === 'B2C') {
           setCustomer(fetchedQuote.customer as unknown as Customer)
         }
@@ -85,7 +92,14 @@ export const QuoteDataProvider = ({ children }: Props) => {
 
   return (
     <QuoteDataContext.Provider
-      value={{ quote, isQuoteCompleted, refreshData, customer, setCustomer }}
+      value={{
+        quote,
+        isQuoteCompleted,
+        isQuoteReadOnly,
+        refreshData,
+        customer,
+        setCustomer,
+      }}
     >
       {children}
     </QuoteDataContext.Provider>

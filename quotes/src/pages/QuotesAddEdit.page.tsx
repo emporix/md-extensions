@@ -48,7 +48,8 @@ const QuotesAddEditPage = () => {
   const { t } = useTranslation()
   const { quoteId } = useParams()
   const [searchParams] = useSearchParams()
-  const { quote, isQuoteCompleted, refreshData } = useQuoteData()
+  const { quote, isQuoteCompleted, isQuoteReadOnly, refreshData } =
+    useQuoteData()
   const { updateCurrentSite, sites } = useSites()
   const toast = useToast()
   const { blockPanel } = useUIBlocker()
@@ -82,7 +83,7 @@ const QuotesAddEditPage = () => {
   const getQuoteSubtitle = () => {
     if (quote && isQuoteCompleted) {
       return (
-        <div className={styles.subtitle}>
+        <div className={styles.subtitle} data-testid="quote-subtitle">
           {quoteId}
           <QuoteStatusBadge
             className={styles.statusBadge}
@@ -128,9 +129,9 @@ const QuotesAddEditPage = () => {
   const { loadMixins, mixinsTabs, isMixinsLoading } = useMixinsForm({
     type: SchemaType.QUOTE,
     onEdit: saveMixin,
-    // A completed quote is read-only on every tab (MD left the mixins
-    // editable).
-    managerPermissions: canManage && !isQuoteCompleted,
+    // A completed or open quote is read-only on every tab (MD left the
+    // mixins editable).
+    managerPermissions: canManage && !isQuoteReadOnly,
   })
 
   // Keyed on the ids: the mixin tabs are rebuilt on every render (MD passes a

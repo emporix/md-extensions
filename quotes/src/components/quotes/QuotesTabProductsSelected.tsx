@@ -12,6 +12,8 @@ import styles from './QuotesTabProductsSelected.module.scss'
 interface QuotesTabProductsSelectedProps extends StylableProps {
   products: ProductRow[]
   removeProduct: (idToRemove: string) => void
+  /** Locks the remove buttons (completed or open quote). */
+  disabled?: boolean
   /** Saved items without a price (COP-7125). */
   unpricedProductIds?: string[]
 }
@@ -21,7 +23,12 @@ interface QuotesTabProductsSelectedProps extends StylableProps {
  * without a price (COP-7125) and a remove button.
  */
 const QuotesTabProductsSelected = (props: QuotesTabProductsSelectedProps) => {
-  const { products, removeProduct, unpricedProductIds = [] } = props
+  const {
+    products,
+    removeProduct,
+    disabled = false,
+    unpricedProductIds = [],
+  } = props
   const showBadgeColumn = unpricedProductIds.length > 0
   const { t } = useTranslation()
   const { getContentLangValue } = useLocalizedValue()
@@ -50,7 +57,7 @@ const QuotesTabProductsSelected = (props: QuotesTabProductsSelectedProps) => {
           )}
           <div className={styles.removeCol}>
             <IconButton
-              disabled={!canManage}
+              disabled={disabled || !canManage}
               icon={<BsXCircleFill size={16} />}
               ariaLabel={t('global.remove')}
               // MD's button had no tooltip.
