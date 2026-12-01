@@ -35,6 +35,12 @@ import styles from './CatalogsTable.module.scss'
 /** Configuration key MD stored the column-visibility preference under. */
 export const CATALOGS_TABLE_CONFIG_KEY = 'ext_catalogs'
 
+/**
+ * The list opens newest first. The Catalog Service sorts by creation date as
+ * `createdAt`; it ignores `metadata.createdAt`.
+ */
+const INITIAL_PAGINATION = { sortField: 'createdAt' }
+
 /** Lazy table like MD: the service pages, sorts and filters. */
 const CatalogsTable = () => {
   const { t } = useTranslation()
@@ -50,7 +56,7 @@ const CatalogsTable = () => {
   const columns = useCatalogsTableColumns()
 
   const { paginationParams, onPageCallback, onFilterCallback, onSortCallback } =
-    usePagination()
+    usePagination(INITIAL_PAGINATION)
   const { currentPage, rows, sortField, sortOrder, filters } = paginationParams
   const filtersKey = JSON.stringify(filters ?? null)
 
@@ -93,8 +99,8 @@ const CatalogsTable = () => {
       })
     // Depend on the pagination values, not the paginationParams object. A new
     // content language needs no entry here: usePagination starts the list over
-    // (page 1, no filter or sort), and a request built before that reset would
-    // pair the old filter with the new language.
+    // (page 1, no filter, newest first), and a request built before that reset
+    // would pair the old filter with the new language.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenant, refresh, currentPage, rows, sortField, sortOrder, filtersKey])
 

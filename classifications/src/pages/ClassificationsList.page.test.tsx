@@ -360,6 +360,46 @@ describe('Classifications list', () => {
       )
     })
 
+    /** Picks `days` in the calendar the input opens (its latest panel). */
+    const pickDays = async (input: HTMLInputElement, days: string[]) => {
+      fireEvent.focus(input)
+      fireEvent.click(input)
+      for (const day of days) {
+        const cell = await waitFor(() => {
+          const panels = document.querySelectorAll('.p-datepicker')
+          const found = [
+            ...(panels[panels.length - 1]?.querySelectorAll<HTMLElement>(
+              'td:not(.p-datepicker-other-month) span'
+            ) ?? []),
+          ].find((span) => span.textContent?.trim() === day)
+          if (!found) throw new Error('no day in the calendar')
+          return found
+        })
+        fireEvent.click(cell)
+      }
+    }
+
+    // Valid From and Valid To take a range of days; one day is the same day
+    // picked twice
+    it('sends a picked Valid From and Valid To range on that field', async () => {
+      renderList()
+      await screen.findByText('Slim')
+      const [validFrom, validTo] = table().querySelectorAll<HTMLInputElement>(
+        'thead .p-calendar input'
+      )
+      const filterDays = (key: string) =>
+        (
+          vi.mocked(getCategories).mock.lastCall?.[1].filters?.[key]
+            ?.value as string[]
+        ).map((value) => new Date(value).getDate())
+
+      await pickDays(validFrom, ['11', '15'])
+      await waitFor(() => expect(filterDays('validity.from')).toEqual([11, 15]))
+
+      await pickDays(validTo, ['17', '17'])
+      await waitFor(() => expect(filterDays('validity.to')).toEqual([17, 17]))
+    })
+
     it('opens a classification on row click and on row edit', async () => {
       const { unmount } = renderList()
       fireEvent.click(await screen.findByText('Slim'))
@@ -558,6 +598,35 @@ describe('Classifications list', () => {
         expect(vi.mocked(getCategories).mock.lastCall?.[1]).toMatchObject({
           sortField: 'localizedName.en',
           sortOrder: 1,
+        })
+      )
+    })
+
+    // The click after Z–A returns to the order the list opened with
+    it('returns to newest first on the third click of the Name header', async () => {
+      renderList()
+      await screen.findByText('Slim')
+      const lastQuery = () => vi.mocked(getCategories).mock.lastCall?.[1]
+
+      fireEvent.click(nameHeader())
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          sortField: 'localizedName.en',
+          sortOrder: 1,
+        })
+      )
+      fireEvent.click(nameHeader())
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          sortField: 'localizedName.en',
+          sortOrder: -1,
+        })
+      )
+      fireEvent.click(nameHeader())
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          sortField: 'metadata.createdAt',
+          sortOrder: -1,
         })
       )
     })

@@ -301,6 +301,69 @@ describe('Catalogs list', () => {
     expect(lastQuery().sortOrder).toBe(1)
   })
 
+  describe('sort order', () => {
+    const nameHeader = () => {
+      const header = within(table())
+        .getAllByRole('columnheader')
+        .find((cell) => cell.textContent?.includes('Catalog name'))
+      if (!header) throw new Error('no name header')
+      return header
+    }
+
+    // The Catalog Service sorts by creation date as `createdAt`; it ignores
+    // `metadata.createdAt`
+    it('opens with the newest catalogs first', async () => {
+      renderList()
+      await screen.findByText('Summer')
+
+      expect(vi.mocked(fetchCatalogs).mock.calls[0]?.[1]).toMatchObject({
+        sortField: 'createdAt',
+        sortOrder: -1,
+      })
+    })
+
+    it('returns to newest first on the third click of a sorted column', async () => {
+      renderList()
+      await screen.findByText('Summer')
+
+      fireEvent.click(nameHeader())
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          sortField: 'name.en',
+          sortOrder: 1,
+        })
+      )
+      fireEvent.click(nameHeader())
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          sortField: 'name.en',
+          sortOrder: -1,
+        })
+      )
+      fireEvent.click(nameHeader())
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          sortField: 'createdAt',
+          sortOrder: -1,
+        })
+      )
+    })
+
+    // The filter reaches the list after a delay; a sort clicked meanwhile stays
+    it('keeps a sort click made while a filter change is still pending', async () => {
+      renderList()
+      await screen.findByText('Summer')
+
+      fireEvent.change(textFilters()[0], { target: { value: 'Sum' } })
+      fireEvent.click(nameHeader())
+
+      await waitFor(() =>
+        expect(lastQuery().filters?.['name.en']?.value).toBe('Sum')
+      )
+      expect(lastQuery()).toMatchObject({ sortField: 'name.en', sortOrder: 1 })
+    })
+  })
+
   it('loads the requested page', async () => {
     renderList()
     await screen.findByText('Summer')

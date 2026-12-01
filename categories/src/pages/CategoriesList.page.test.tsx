@@ -375,20 +375,30 @@ describe('Categories list', () => {
         ),
       ].slice(0, 2)
 
-    const pickDay = async (input: HTMLInputElement, day: string) => {
+    /** Picks `days` in the calendar the input opens (its latest panel). */
+    const pickDays = async (input: HTMLInputElement, days: string[]) => {
       fireEvent.focus(input)
       fireEvent.click(input)
-      const cell = await waitFor(() => {
-        const found = [
-          ...document.querySelectorAll<HTMLElement>(
-            '.p-datepicker td:not(.p-datepicker-other-month) span'
-          ),
-        ].find((span) => span.textContent?.trim() === day)
-        if (!found) throw new Error('no day in the calendar')
-        return found
-      })
-      fireEvent.click(cell)
+      for (const day of days) {
+        const cell = await waitFor(() => {
+          const panels = document.querySelectorAll('.p-datepicker')
+          const found = [
+            ...(panels[panels.length - 1]?.querySelectorAll<HTMLElement>(
+              'td:not(.p-datepicker-other-month) span'
+            ) ?? []),
+          ].find((span) => span.textContent?.trim() === day)
+          if (!found) throw new Error('no day in the calendar')
+          return found
+        })
+        fireEvent.click(cell)
+      }
     }
+
+    /** The days of the month a filter value covers. */
+    const filterDays = (key: string) =>
+      (lastFilters()[key]?.value as string[]).map((value) =>
+        new Date(value).getDate()
+      )
 
     const lastFilters = () =>
       (vi.mocked(getCategories).mock.lastCall?.[1].filters ?? {}) as Record<
@@ -409,26 +419,18 @@ describe('Categories list', () => {
       expect(lastFilters()).not.toHaveProperty('validityTo')
     })
 
-    it('sends a picked Valid from and Valid to day as a range on that field', async () => {
+    // Valid from and Valid to take a range of days; one day is the same day
+    // picked twice
+    it('sends a picked Valid from and Valid to range on that field', async () => {
       renderList()
       await screen.findByText('Shoes')
       const [validFrom, validTo] = calendarInputs()
 
-      await pickDay(validFrom, '11')
-      await waitFor(() =>
-        expect(lastFilters()['validity.from']?.value).toEqual([
-          expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
-          expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
-        ])
-      )
+      await pickDays(validFrom, ['11', '15'])
+      await waitFor(() => expect(filterDays('validity.from')).toEqual([11, 15]))
 
-      await pickDay(validTo, '17')
-      await waitFor(() =>
-        expect(lastFilters()['validity.to']?.value).toEqual([
-          expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
-          expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
-        ])
-      )
+      await pickDays(validTo, ['17', '17'])
+      await waitFor(() => expect(filterDays('validity.to')).toEqual([17, 17]))
     })
   })
 
@@ -584,6 +586,56 @@ describe('Categories list', () => {
         expect(lastQuery()).toMatchObject({
           sortField: 'localizedSlug.de-AT',
           sortOrder: 1,
+        })
+      )
+    })
+  })
+
+  // The list opens newest first, and the click after Z–A returns to that order
+  describe('sort order', () => {
+    const lastQuery = () => vi.mocked(getCategories).mock.lastCall?.[1]
+
+    const nameHeader = () => {
+      const cell = within(table())
+        .getAllByRole('columnheader')
+        .find((th) => th.textContent?.includes('Category Name'))
+      if (!cell) throw new Error('no Category Name header')
+      return cell
+    }
+
+    it('opens with the newest categories first', async () => {
+      renderList()
+      await screen.findByText('Shoes')
+
+      expect(vi.mocked(getCategories).mock.calls[0]?.[1]).toMatchObject({
+        sortField: 'metadata.createdAt',
+        sortOrder: -1,
+      })
+    })
+
+    it('returns to newest first on the third click of a sorted column', async () => {
+      renderList()
+      await screen.findByText('Shoes')
+
+      fireEvent.click(nameHeader())
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          sortField: 'localizedName.en',
+          sortOrder: 1,
+        })
+      )
+      fireEvent.click(nameHeader())
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          sortField: 'localizedName.en',
+          sortOrder: -1,
+        })
+      )
+      fireEvent.click(nameHeader())
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          sortField: 'metadata.createdAt',
+          sortOrder: -1,
         })
       )
     })

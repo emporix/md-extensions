@@ -106,55 +106,47 @@ export default function usePagination(
 
   const onFilterCallback = (event: DataTableFilterEvent) => {
     const clearedFilters = clearEmptyFilters(event.filters as TableFilters)
-    const newPaginationParams = {
-      ...paginationParams,
+    const filters = isFiltersActive(event.filters as TableFilters)
+      ? clearedFilters
+      : undefined
+    // From the latest params: the table applies a filter after a delay, and a
+    // sort clicked in the meantime has to stay
+    setPaginationParams((prev) => ({
+      ...prev,
       first: 0,
       currentPage: 1,
-      filters: isFiltersActive(event.filters as TableFilters)
-        ? clearedFilters
-        : undefined,
-    }
-    setPaginationParams(newPaginationParams)
+      filters,
+    }))
   }
 
-  const onSortCallback = (event: DataTableSortEvent) => {
-    if (!event.sortField) {
-      setPaginationParams({
-        ...paginationParams,
-        sortOrder: null,
-        sortField: undefined,
-      })
-      return
-    }
+  /** The order the list opened with; none when it opened unsorted. */
+  const initialSort = (): Pick<PaginationProps, 'sortField' | 'sortOrder'> => {
+    const { sortField, sortOrder } = initialPaginationParamsRef.current
+    return sortField
+      ? {
+          sortField,
+          sortOrder: sortOrder ?? DEFAULT_PAGINATION_PROPS.sortOrder ?? -1,
+        }
+      : { sortField: undefined, sortOrder: null }
+  }
 
-    if (event.sortField === paginationParams.sortField) {
-      if (
-        paginationParams.sortOrder === null ||
-        paginationParams.sortOrder === 0
-      ) {
-        setPaginationParams({
-          ...paginationParams,
-          sortOrder: 1,
-        })
-      } else if (paginationParams.sortOrder === 1) {
-        setPaginationParams({
-          ...paginationParams,
-          sortOrder: -1,
-        })
-      } else {
-        setPaginationParams({
-          ...paginationParams,
-          sortOrder: null,
-          sortField: undefined,
-        })
+  // A column sorts A–Z, then Z–A, then back to the order the list opened with
+  const onSortCallback = (event: DataTableSortEvent) => {
+    setPaginationParams((prev) => {
+      if (!event.sortField) {
+        return { ...prev, ...initialSort() }
       }
-    } else {
-      setPaginationParams({
-        ...paginationParams,
-        sortField: event.sortField,
-        sortOrder: 1,
-      })
-    }
+      if (event.sortField !== prev.sortField) {
+        return { ...prev, sortField: event.sortField, sortOrder: 1 }
+      }
+      if (prev.sortOrder === null || prev.sortOrder === 0) {
+        return { ...prev, sortOrder: 1 }
+      }
+      if (prev.sortOrder === 1) {
+        return { ...prev, sortOrder: -1 }
+      }
+      return { ...prev, ...initialSort() }
+    })
   }
 
   const resetPagination = () => {
