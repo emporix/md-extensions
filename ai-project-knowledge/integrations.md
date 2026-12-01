@@ -7,7 +7,7 @@ Twenty UI extensions call the Emporix HTTP API. Nineteen take the base URL from 
 
 Firebase Hosting deploy and preview workflows under `.github/workflows/*firebase*.yaml` are deployment only and are not a runtime API.
 
-`vite.config.ts` `corsOrigins` entries (`https://admin.emporix.io`, `https://dev-admin.emporix.io`, `https://stage-admin.emporix.io`, `http://localhost:4200`) are allowed browser origins for the remote, not outbound calls.
+`vite.config.ts` `corsOrigins` entries (`https://admin.emporix.io`, `https://dev-admin.emporix.io`, `https://stage-admin.emporix.io`, `https://admin-preprod.emporix.io`, `http://localhost:4200`) are allowed browser origins for the remote, not outbound calls.
 
 ## Shared Emporix client
 
