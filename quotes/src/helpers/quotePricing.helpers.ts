@@ -23,6 +23,8 @@ export const countUnpricedItems = (items: readonly Item[]): number =>
 export interface QuoteOpenBlockers {
   readonly unpricedItems: number
   readonly addressMissing: boolean
+  /** The quote has no item at all: the service needs one outside CREATING. */
+  readonly noItems: boolean
 }
 
 /**
@@ -34,14 +36,15 @@ export const getQuoteOpenBlockers = (
 ): QuoteOpenBlockers => ({
   unpricedItems: countUnpricedItems(quote.items ?? []),
   addressMissing: !quote.billingAddress || !quote.shippingAddress,
+  noItems: !quote.items || quote.items.length === 0,
 })
 
-/** True while the quote service would reject it as OPEN. */
+/** True while the quote service would reject it as OPEN (or without items). */
 export const isQuoteIncomplete = (
   quote: Pick<Quote, 'items' | 'billingAddress' | 'shippingAddress'>
 ): boolean => {
-  const { unpricedItems, addressMissing } = getQuoteOpenBlockers(quote)
-  return unpricedItems > 0 || addressMissing
+  const { unpricedItems, addressMissing, noItems } = getQuoteOpenBlockers(quote)
+  return unpricedItems > 0 || addressMissing || noItems
 }
 
 /** The row's tax rate as `19%`, blank while the backend has not set one. */

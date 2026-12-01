@@ -10,6 +10,7 @@ import {
   hasTaxCalculated,
   hasSameAddresses,
   isExternalPrice,
+  getQuoteOpenBlockers,
   isQuoteIncomplete,
   isSameShipping,
   sumGrossValues,
@@ -396,6 +397,44 @@ describe('isQuoteIncomplete', () => {
   test('is true when an item has no price', () => {
     expect(
       isQuoteIncomplete({ ...complete, items: [pricedItem({ price: null })] })
+    ).toBe(true)
+  })
+})
+
+describe('getQuoteOpenBlockers', () => {
+  const address = { country: 'DE' } as never
+  const base = { billingAddress: address, shippingAddress: address }
+  test('flags a quote without items, missing or empty', () => {
+    expect(getQuoteOpenBlockers({ ...base, items: [] })).toEqual({
+      unpricedItems: 0,
+      addressMissing: false,
+      noItems: true,
+    })
+    expect(
+      getQuoteOpenBlockers({ ...base, items: undefined as never }).noItems
+    ).toBe(true)
+  })
+  test('does not flag a quote with items', () => {
+    expect(
+      getQuoteOpenBlockers({ ...base, items: [pricedItem()] }).noItems
+    ).toBe(false)
+  })
+  test('keeps the other blockers independent of noItems', () => {
+    expect(
+      getQuoteOpenBlockers({ items: [unpricedItem()], billingAddress: null })
+    ).toEqual({ unpricedItems: 1, addressMissing: true, noItems: false })
+  })
+})
+
+describe('isQuoteIncomplete without items', () => {
+  test('is true for a quote without items', () => {
+    const address = { country: 'DE' } as never
+    expect(
+      isQuoteIncomplete({
+        items: [],
+        billingAddress: address,
+        shippingAddress: address,
+      })
     ).toBe(true)
   })
 })

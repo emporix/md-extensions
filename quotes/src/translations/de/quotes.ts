@@ -194,6 +194,7 @@ export default {
       pendingBtn: 'Als ausstehendes Angebot speichern',
       sendToCustomerBtn: 'Angebot an den Kunden senden',
       incompleteIntro: 'Das Angebot kann noch nicht erstellt werden:',
+      missingItems: 'Das Angebot enthält keine Produkte',
       missingPrice_one: '{{count}} Produkt hat keinen Preis',
       missingPrice_other: '{{count}} Produkte haben keinen Preis',
       missingAddress: 'Die Rechnungs- oder Lieferadresse fehlt',

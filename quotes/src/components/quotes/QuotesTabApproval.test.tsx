@@ -66,7 +66,7 @@ const quote = (status: string) => ({
   id: 'Q1',
   status: { value: status },
   businessModel: 'B2B',
-  items: [],
+  items: [{ itemId: 'i1', price: { totalNetValue: 10 } }],
   billingAddress: { id: 'a1' },
   shippingAddress: { id: 'a1' },
   metadata: { mixins: {} },
@@ -661,6 +661,23 @@ describe('QuotesTabApproval', () => {
       ).toBeTruthy()
     })
 
+    it('is disabled for a quote without products when the addresses exist', async () => {
+      quotesApi.getQuoteById.mockResolvedValue({
+        ...quote('CREATING'),
+        items: [],
+      })
+      renderApproval({ openAfterLoad: true })
+      await createWrapper()
+
+      expect(button('Create Quote').disabled).toBe(true)
+      fireEvent.mouseEnter(screen.getByTestId('quote-create-wrapper'))
+      expect(
+        await screen.findByText(
+          'The quote cannot be created yet: The quote has no products.'
+        )
+      ).toBeTruthy()
+    })
+
     it('stays enabled for a complete quote', async () => {
       quotesApi.getQuoteById.mockResolvedValue(quote('CREATING'))
       renderApproval({ openAfterLoad: true })
@@ -708,6 +725,23 @@ describe('QuotesTabApproval', () => {
     expect(
       await screen.findByText(
         'The quote cannot be created yet: 2 products have no price, The billing or shipping address is missing.'
+      )
+    ).toBeTruthy()
+  })
+
+  it('disables Approve of a pending quote without products', async () => {
+    quotesApi.getQuoteById.mockResolvedValue({
+      ...quote('IN_PROGRESS'),
+      items: [],
+    })
+    renderApproval({ openAfterLoad: true })
+    await screen.findByRole('button', { name: 'Approve Quote' })
+
+    expect(button('Approve Quote').disabled).toBe(true)
+    fireEvent.mouseEnter(screen.getByTestId('quote-approve-wrapper'))
+    expect(
+      await screen.findByText(
+        'The quote cannot be created yet: The quote has no products.'
       )
     ).toBeTruthy()
   })

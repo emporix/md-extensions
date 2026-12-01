@@ -189,6 +189,7 @@ export default {
       pendingBtn: 'Save as Pending Quote',
       sendToCustomerBtn: 'Send quote to customer',
       incompleteIntro: 'The quote cannot be created yet:',
+      missingItems: 'The quote has no products',
       missingPrice_one: '{{count}} product has no price',
       missingPrice_other: '{{count}} products have no price',
       missingAddress: 'The billing or shipping address is missing',

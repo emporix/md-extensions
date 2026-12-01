@@ -162,8 +162,10 @@ const QuotesTabApproval = (props: StylableProps) => {
   // Why Create and Approve are disabled, resolved from the quote shown now.
   const incompleteReason = useMemo(() => {
     if (!quote) return undefined
-    const { unpricedItems, addressMissing } = getQuoteOpenBlockers(quote)
+    const { unpricedItems, addressMissing, noItems } =
+      getQuoteOpenBlockers(quote)
     const reasons = [
+      ...(noItems ? [t('quotes.tabs.approval.missingItems')] : []),
       ...(unpricedItems > 0
         ? [t('quotes.tabs.approval.missingPrice', { count: unpricedItems })]
         : []),
