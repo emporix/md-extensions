@@ -3,6 +3,7 @@ import { Divider, SectionBox } from '@emporix/component-library'
 import CouponValidityForm from './CouponValidityForm'
 import CouponAppliesToForm from './CouponAppliesToForm'
 import CouponVendorsForm from './CouponVendorsForm'
+import CouponRedemptionsForm from './CouponRedemptionsForm'
 import styles from './Coupons.module.scss'
 
 /**
@@ -21,6 +22,10 @@ const CouponRulesForm = () => {
       <SectionTitle title={t('coupons.edit.tab.rules.validityAndValue')} />
       <SectionBox className={styles.sectionGap}>
         <CouponValidityForm />
+      </SectionBox>
+      <SectionTitle title={t('coupons.edit.tab.rules.redemptions.title')} />
+      <SectionBox className={styles.sectionGap}>
+        <CouponRedemptionsForm />
       </SectionBox>
       <SectionTitle title={t('coupons.edit.tab.rules.restriction')} />
       <SectionBox>

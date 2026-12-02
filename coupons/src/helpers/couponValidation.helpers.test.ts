@@ -8,6 +8,7 @@ import {
   validateDiscountPercentage,
   validateExcludedCategories,
   validateMinOrderAmount,
+  validateRedemptionLimit,
   validateValidUntil,
 } from './couponValidation.helpers'
 
@@ -128,5 +129,19 @@ describe('validateExcludedCategories', () => {
         appliesTo: 'ALL_CUSTOMERS',
       })
     ).toBe(true)
+  })
+})
+
+describe('validateRedemptionLimit', () => {
+  it('accepts empty (unlimited) and whole numbers of 1 or more', () => {
+    expect(validateRedemptionLimit(null)).toBe(true)
+    expect(validateRedemptionLimit(1)).toBe(true)
+    expect(validateRedemptionLimit(250)).toBe(true)
+  })
+
+  it('rejects zero, negative and fractional limits', () => {
+    expect(validateRedemptionLimit(0)).toBe(`${KEY}.redemptionLimitMin`)
+    expect(validateRedemptionLimit(-1)).toBe(`${KEY}.redemptionLimitMin`)
+    expect(validateRedemptionLimit(1.5)).toBe(`${KEY}.redemptionLimitMin`)
   })
 })

@@ -79,6 +79,18 @@ export default {
         vendorRestrictedHint:
           'Schränken Sie diesen Gutschein zusätzlich zur Kundenbeschränkung auf ausgewählte Lieferanten ein.',
         vendors: 'Gültig für Lieferanten',
+        redemptions: {
+          title: 'Einlösungen',
+          maxRedemptions: 'Maximale Einlösungen',
+          maxRedemptionsHint:
+            'Wie oft dieser Gutschein insgesamt eingelöst werden kann. Leer lassen für unbegrenzt.',
+          maxRedemptionsPerCustomer: 'Maximale Einlösungen pro Kunde',
+          maxRedemptionsPerCustomerHint:
+            'Wie oft ein Kunde diesen Gutschein einlösen kann. Leer lassen für unbegrenzt.',
+          perCustomerAnonymousHint:
+            'Nicht verfügbar, wenn anonyme Kunden den Gutschein verwenden können (alle Kunden, Segmente, Kategorien).',
+          unlimited: 'Unbegrenzt',
+        },
       },
       categories: {
         title: 'Kategorien',
@@ -107,6 +119,7 @@ export default {
         'Der Code "add" ist reserviert. Wählen Sie einen anderen Code.',
       percentageRange: 'Geben Sie einen Prozentsatz zwischen 0 und 100 ein',
       amountNonNegative: 'Der Betrag darf nicht negativ sein',
+      redemptionLimitMin: 'Geben Sie eine ganze Zahl ab 1 ein',
       validityOrder: 'Das Enddatum muss nach dem Startdatum liegen',
       customersRequired: 'Wählen Sie mindestens einen Kunden aus',
       segmentsRequired: 'Wählen Sie mindestens ein Segment aus',

@@ -156,6 +156,12 @@ const discardButton = () =>
 const input = (id: string) => document.getElementById(id) as HTMLInputElement
 const typeInto = (id: string, value: string) =>
   fireEvent.change(input(id), { target: { value } })
+/** CL `InputNumber` reports a typed value when the field is left. */
+const typeNumber = (id: string, value: string) => {
+  input(id).focus()
+  fireEvent.input(input(id), { target: { value } })
+  fireEvent.blur(input(id))
+}
 const tab = (id: string) => screen.queryByTestId(`coupon-tabs-tab-${id}`)
 const openTab = (id: string) => {
   const button = tab(id)
@@ -386,6 +392,119 @@ describe('Coupon add / edit', () => {
     expect(payload).toMatchObject({
       segmentRestricted: true,
       restrictions: { segments: ['seg-1'] },
+    })
+  })
+
+  describe('redemption limits', () => {
+    const limitedCoupon = {
+      ...coupon,
+      maxRedemptions: 5,
+      maxRedemptionsPerCustomer: 1,
+    }
+
+    it('creates a coupon with total and per-customer limits', async () => {
+      renderCoupon('/add')
+      await waitFor(() => expect(fetchCurrencies).toHaveBeenCalled())
+
+      typeInto('coupon-name', 'Limited')
+      openTab('rules')
+      typeNumber('coupon-max-redemptions', '100')
+      typeNumber('coupon-max-redemptions-per-customer', '1')
+      await waitFor(() => expect(saveButton().disabled).toBe(false))
+      fireEvent.click(saveButton())
+
+      await waitFor(() => expect(createNewCoupon).toHaveBeenCalled())
+      expect(vi.mocked(createNewCoupon).mock.calls[0][1]).toMatchObject({
+        maxRedemptions: 100,
+        maxRedemptionsPerCustomer: 1,
+      })
+    })
+
+    it('shows stored limits and unlimited ones as empty', async () => {
+      vi.mocked(fetchCoupon).mockResolvedValue({
+        ...coupon,
+        maxRedemptions: 5,
+        maxRedemptionsPerCustomer: -1,
+      } as never)
+      renderCoupon('/SALE%231')
+      await screen.findByText('Spring sale')
+      openTab('rules')
+
+      expect(input('coupon-max-redemptions').value).toBe('5')
+      expect(input('coupon-max-redemptions-per-customer').value).toBe('')
+      expect(input('coupon-max-redemptions-per-customer').placeholder).toBe(
+        'Unlimited'
+      )
+    })
+
+    it('sends -1 for a cleared limit', async () => {
+      vi.mocked(fetchCoupon).mockResolvedValue(limitedCoupon as never)
+      renderCoupon('/SALE%231')
+      await screen.findByText('Spring sale')
+      openTab('rules')
+
+      typeNumber('coupon-max-redemptions', '')
+      await waitFor(() => expect(saveButton().disabled).toBe(false))
+      fireEvent.click(saveButton())
+
+      await waitFor(() => expect(modifyCoupon).toHaveBeenCalled())
+      expect(vi.mocked(modifyCoupon).mock.calls[0][1]).toMatchObject({
+        maxRedemptions: -1,
+        maxRedemptionsPerCustomer: 1,
+      })
+    })
+
+    it('blocks the per-customer limit when anonymous customers may redeem', async () => {
+      vi.mocked(fetchCoupon).mockResolvedValue(limitedCoupon as never)
+      renderCoupon('/SALE%231')
+      await screen.findByText('Spring sale')
+      openTab('rules')
+      expect(input('coupon-max-redemptions-per-customer').value).toBe('1')
+
+      fireEvent.click(screen.getByLabelText(/All customers/))
+
+      await waitFor(() =>
+        expect(input('coupon-max-redemptions-per-customer').disabled).toBe(true)
+      )
+      expect(input('coupon-max-redemptions-per-customer').value).toBe('')
+      expect(
+        screen.getByText(/Not available when anonymous customers/)
+      ).toBeTruthy()
+      fireEvent.click(saveButton())
+
+      await waitFor(() => expect(modifyCoupon).toHaveBeenCalled())
+      expect(vi.mocked(modifyCoupon).mock.calls[0][1]).toMatchObject({
+        allowAnonymous: true,
+        maxRedemptions: 5,
+        maxRedemptionsPerCustomer: -1,
+      })
+    })
+
+    it('rejects a limit of zero and sends nothing', async () => {
+      renderCoupon('/add')
+      await waitFor(() => expect(fetchCurrencies).toHaveBeenCalled())
+
+      typeInto('coupon-name', 'Limited')
+      openTab('rules')
+      typeNumber('coupon-max-redemptions', '0')
+      await waitFor(() => expect(saveButton().disabled).toBe(false))
+      fireEvent.click(saveButton())
+
+      expect(
+        await screen.findByText('Enter a whole number of 1 or more')
+      ).toBeTruthy()
+      expect(createNewCoupon).not.toHaveBeenCalled()
+    })
+
+    it('keeps the limits read-only for a viewer', async () => {
+      permissions.granted = [EmployeeDomains.COUPONS_VIEWER]
+      vi.mocked(fetchCoupon).mockResolvedValue(limitedCoupon as never)
+      renderCoupon('/SALE%231')
+      await screen.findByText('Spring sale')
+      openTab('rules')
+
+      expect(input('coupon-max-redemptions').readOnly).toBe(true)
+      expect(input('coupon-max-redemptions-per-customer').readOnly).toBe(true)
     })
   })
 
