@@ -111,7 +111,7 @@ Build scripts run `scripts/ensure-cors-origin.mjs` first (`labels/package.json`)
 
 ## Dependencies
 
-`@emporix/api-calls` 1.2.14 and `@emporix/component-library` 2.31.1 (`labels/package.json`). Calls used from api-calls: `fetchLabel`, `createLabel`, `editLabel`, `deleteLabel`, `removeLabelImageFromCloudinary`, `getAssetsForId`, `postFileAsset`, `delAsset`, `downloadAsset`, `fetchAsset`, `putAsset`, plus IAM, configuration, site, and feature-toggle calls through the hooks. Only the list call is local (`labels/src/api/labels.ts`).
+`@emporix/api-calls` 1.10.0 and `@emporix/component-library` 2.31.1 (`labels/package.json`). Calls used from api-calls: `fetchLabel`, `createLabel`, `editLabel`, `deleteLabel`, `removeLabelImageFromCloudinary`, `getAssetsForId`, `postFileAsset`, `delAsset`, `downloadAsset`, `fetchAsset`, `putAsset`, plus IAM, configuration, site, and feature-toggle calls through the hooks. Only the list call is local (`labels/src/api/labels.ts`).
 
 ## Tests
 

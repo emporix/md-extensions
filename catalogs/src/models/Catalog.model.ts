@@ -10,7 +10,8 @@ import type { Mixins } from './Mixins.model'
 type ApiCatalog = Awaited<ReturnType<typeof fetchCatalog>>
 
 /**
- * The api-calls model has no mixins yet. The Catalog Service replaces
+ * api-calls declares `mixins` / `metadata.mixins` since 1.10.0; the local type
+ * keeps them explicit. The Catalog Service replaces
  * `mixins` / `metadata.mixins` on PUT, so a save must send the loaded ones
  * back; `toCatalogPayload` does that by spreading the loaded catalog.
  */

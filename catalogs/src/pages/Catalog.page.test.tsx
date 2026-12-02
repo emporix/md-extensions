@@ -317,11 +317,7 @@ describe('Catalog add / edit', () => {
     fireEvent.click(saveButton())
 
     await waitFor(() => expect(modifyCatalog).toHaveBeenCalled())
-    const body = vi.mocked(modifyCatalog).mock.calls[0][1] as unknown as {
-      name: unknown
-      mixins?: unknown
-      metadata: { mixins?: unknown }
-    }
+    const body = vi.mocked(modifyCatalog).mock.calls[0][1]
     expect(body.name).toEqual({ en: 'Summer sale' })
     expect(body.mixins).toEqual(mixins)
     expect(body.metadata.mixins).toEqual(metadataMixins)
