@@ -394,16 +394,16 @@ describe('Categories list', () => {
       }
     }
 
-    /** The days of the month a filter value covers. */
-    const filterDays = (key: string) =>
-      (lastFilters()[key]?.value as string[]).map((value) =>
-        new Date(value).getDate()
-      )
+    /** A day of the month the calendar opens on, as its local midnight. */
+    const dayOfShownMonth = (day: number) => {
+      const today = new Date()
+      return new Date(today.getFullYear(), today.getMonth(), day).toISOString()
+    }
 
     const lastFilters = () =>
       (vi.mocked(getCategories).mock.lastCall?.[1].filters ?? {}) as Record<
         string,
-        { value: unknown }
+        { value: unknown; matchMode?: string }
       >
 
     it('filters the validity dates on the fields the service knows', async () => {
@@ -419,18 +419,32 @@ describe('Categories list', () => {
       expect(lastFilters()).not.toHaveProperty('validityTo')
     })
 
-    // Valid from and Valid to take a range of days; one day is the same day
-    // picked twice
-    it('sends a picked Valid from and Valid to range on that field', async () => {
+    // Valid from and Valid to are the two ends of one range: Valid from is the
+    // picked day on (gte), Valid to up to the end of the picked day (lte)
+    it('sends the day picked in Valid from as gte and in Valid to as lte', async () => {
       renderList()
       await screen.findByText('Shoes')
       const [validFrom, validTo] = calendarInputs()
 
-      await pickDays(validFrom, ['11', '15'])
-      await waitFor(() => expect(filterDays('validity.from')).toEqual([11, 15]))
+      await pickDays(validFrom, ['11'])
+      await waitFor(() =>
+        expect(lastFilters()['validity.from']).toMatchObject({
+          value: dayOfShownMonth(11),
+          matchMode: 'gte',
+        })
+      )
 
-      await pickDays(validTo, ['17', '17'])
-      await waitFor(() => expect(filterDays('validity.to')).toEqual([17, 17]))
+      await pickDays(validTo, ['17'])
+      await waitFor(() =>
+        expect(lastFilters()['validity.to']).toMatchObject({
+          value: dayOfShownMonth(17),
+          matchMode: 'lte',
+        })
+      )
+      expect(lastFilters()['validity.from']).toMatchObject({
+        value: dayOfShownMonth(11),
+        matchMode: 'gte',
+      })
     })
   })
 
