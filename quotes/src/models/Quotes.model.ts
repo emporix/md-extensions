@@ -61,6 +61,8 @@ export interface QuoteCustomer {
   lastName: string
   contactEmail: string
   addresses: CustomerAddress[]
+  /** Owning site of the customer, when it has one (`SITE` scope). */
+  siteCode?: string
 }
 
 export interface Employee {

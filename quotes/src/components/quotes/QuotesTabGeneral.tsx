@@ -35,6 +35,8 @@ import { EmployeeDomains } from '../../configs/accessControls'
 import { StylableProps } from '../../helpers/props'
 import { assignHostLocation, HOST_COMPANY_PATH } from '../../helpers/hostUrls'
 import { getApiErrorDetails } from '../../helpers/api'
+import { belongsToSite } from '../../helpers/quoteCustomerSite.helpers'
+import { useIsSiteAccountScope } from '../../hooks/useCustomerAccountScope'
 import {
   HOST_CART_PATH,
   HOST_CUSTOMER_PATH,
@@ -95,6 +97,7 @@ const QuotesTabGeneral = (props: StylableProps) => {
     { label: string; value: string }[]
   >([])
   const [enableSync, setEnableSync] = useState<boolean>(false)
+  const isSiteScope = useIsSiteAccountScope()
   const previousSiteCodeRef = useRef<string | undefined>(currentSite?.code)
   const hasFullRestrictionAccess = quoteRestrictions === null
   const {
@@ -139,6 +142,9 @@ const QuotesTabGeneral = (props: StylableProps) => {
           lastName: fetchedCustomer.lastName,
           contactEmail: fetchedCustomer.contactEmail,
           addresses: fetchedCustomer.addresses,
+          // The legacy api-calls `Customer` type has no `siteCode`; the
+          // Customer Service returns it when the customer has an owning site.
+          siteCode: (fetchedCustomer as { siteCode?: string }).siteCode,
         }
         setValue('customer', mappedCustomer, {
           shouldValidate: true,
@@ -168,18 +174,31 @@ const QuotesTabGeneral = (props: StylableProps) => {
   }, [quoteRestrictions])
 
   useEffect(() => {
-    if (
+    const isSiteSwitch =
       !quote &&
-      enableSync &&
-      currentSite?.code &&
+      Boolean(currentSite?.code) &&
       previousSiteCodeRef.current !== undefined &&
-      currentSite.code !== previousSiteCodeRef.current
-    ) {
+      currentSite?.code !== previousSiteCodeRef.current
+    if (isSiteSwitch && enableSync && currentSite?.code) {
       setValue('restriction', currentSite.code)
+    }
+    // In SITE scope a customer owned by another site cannot be on the quote:
+    // drop it and its address choices, so the draft cannot be saved with them.
+    const chosenCustomer = getValues('customer')
+    if (
+      isSiteSwitch &&
+      isSiteScope &&
+      chosenCustomer &&
+      !belongsToSite(chosenCustomer.siteCode, currentSite?.code)
+    ) {
+      const options = { shouldValidate: true, shouldDirty: true }
+      setValue('customer', undefined, options)
+      setValue('shippingAddressId', '', options)
+      setValue('billingAddressId', '', options)
     }
     previousSiteCodeRef.current = currentSite?.code
     // eslint-disable-next-line react-hooks/exhaustive-deps -- MD parity
-  }, [currentSite?.code, enableSync, quote])
+  }, [currentSite?.code, enableSync, quote, isSiteScope])
 
   const fetchEnableSync = async () => {
     try {
@@ -786,6 +805,7 @@ const QuotesTabGeneral = (props: StylableProps) => {
       </div>
       {isMembersDialogOpened && (
         <QuoteChooseCustomerDialog
+          siteCode={currentSite?.code}
           onHide={() => setIsMembersDialogOpened(false)}
           onCustomerSelect={(selectedCustomer) => {
             if (selectedCustomer?.id) {

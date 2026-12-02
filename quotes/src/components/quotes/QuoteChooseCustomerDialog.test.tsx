@@ -13,7 +13,10 @@ import { MemoryRouter } from 'react-router'
 import i18n from '../../translations/i18n'
 import QuoteChooseCustomerDialog from './QuoteChooseCustomerDialog'
 
-const customersApi = vi.hoisted(() => ({ syncCustomers: vi.fn() }))
+const customersApi = vi.hoisted(() => ({
+  syncCustomers: vi.fn(),
+  syncSiteCustomers: vi.fn(),
+}))
 const toast = vi.hoisted(() => ({
   showToast: vi.fn(),
   showError: vi.fn(),
@@ -50,7 +53,7 @@ const tom = {
   siteCode: 'dealer_a',
 }
 
-const renderDialog = () => {
+const renderDialog = (siteCode?: string) => {
   const onHide = vi.fn()
   const onCustomerSelect = vi.fn()
   render(
@@ -58,6 +61,7 @@ const renderDialog = () => {
       <QuoteChooseCustomerDialog
         onHide={onHide}
         onCustomerSelect={onCustomerSelect}
+        siteCode={siteCode}
       />
     </MemoryRouter>
   )
@@ -72,6 +76,10 @@ describe('QuoteChooseCustomerDialog', () => {
     await i18n.changeLanguage('en')
     accountScope.isSite = false
     customersApi.syncCustomers.mockResolvedValue({
+      values: [elle, tom],
+      totalRecords: 2,
+    })
+    customersApi.syncSiteCustomers.mockResolvedValue({
       values: [elle, tom],
       totalRecords: 2,
     })
@@ -93,9 +101,86 @@ describe('QuoteChooseCustomerDialog', () => {
     expect(addCustomer().disabled).toBe(true)
   })
 
+  it('lists only the customers of the quote site when the account scope is SITE', async () => {
+    accountScope.isSite = true
+    renderDialog('main')
+
+    expect(await screen.findByText('elle@x.io')).toBeTruthy()
+    expect(customersApi.syncSiteCustomers).toHaveBeenLastCalledWith(
+      expect.objectContaining({ currentPage: 1, rows: 10 }),
+      'main'
+    )
+    expect(customersApi.syncCustomers).not.toHaveBeenCalled()
+  })
+
+  it('sends a column filter with the site filter when the account scope is SITE', async () => {
+    accountScope.isSite = true
+    renderDialog('main')
+    await screen.findByText('elle@x.io')
+
+    const filterInputs = screen
+      .getAllByRole('textbox')
+      .filter((element) => element.closest('thead'))
+    fireEvent.change(filterInputs[0], { target: { value: 'El' } })
+
+    await waitFor(() =>
+      expect(customersApi.syncSiteCustomers).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          filters: expect.objectContaining({
+            firstName: expect.objectContaining({ value: 'El' }),
+          }),
+        }),
+        'main'
+      )
+    )
+  })
+
+  it('keeps the site-filtered list when the unfiltered one answers last', async () => {
+    let answerUnfiltered: (value: unknown) => void = () => undefined
+    customersApi.syncCustomers.mockReturnValue(
+      new Promise((resolve) => {
+        answerUnfiltered = resolve
+      })
+    )
+    customersApi.syncSiteCustomers.mockResolvedValue({
+      values: [elle],
+      totalRecords: 1,
+    })
+    const dialog = () => (
+      <MemoryRouter initialEntries={['/add']}>
+        <QuoteChooseCustomerDialog onHide={vi.fn()} siteCode="main" />
+      </MemoryRouter>
+    )
+    // The scope is still loading when the dialog opens (tenant scope).
+    const { rerender } = render(dialog())
+    expect(customersApi.syncCustomers).toHaveBeenCalled()
+
+    // The scope resolves to SITE: the site-filtered list loads.
+    accountScope.isSite = true
+    rerender(dialog())
+    expect(await screen.findByText('elle@x.io')).toBeTruthy()
+
+    // The first, unfiltered request answers late.
+    answerUnfiltered({ values: [elle, tom], totalRecords: 2 })
+    await waitFor(() =>
+      expect(customersApi.syncSiteCustomers).toHaveBeenCalledTimes(1)
+    )
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.queryByText('tom@x.io')).toBeNull()
+    expect(screen.getByText('elle@x.io')).toBeTruthy()
+  })
+
+  it('lists every customer when the account scope is TENANT', async () => {
+    renderDialog('main')
+
+    expect(await screen.findByText('elle@x.io')).toBeTruthy()
+    expect(customersApi.syncCustomers).toHaveBeenCalled()
+    expect(customersApi.syncSiteCustomers).not.toHaveBeenCalled()
+  })
+
   it('shows the owning site of each customer when the account scope is SITE', async () => {
     accountScope.isSite = true
-    renderDialog()
+    renderDialog('main')
     await screen.findByText('elle@x.io')
 
     expect(screen.getByText('Owning site')).toBeTruthy()
