@@ -9,7 +9,11 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { fetchCatalogs, removeCatalog } from '@emporix/api-calls'
+import {
+  fetchCatalogs,
+  getSchemasCall,
+  removeCatalog,
+} from '@emporix/api-calls'
 import i18n from '../../translations/i18n'
 import { EmployeeDomains } from '../../configs/accessControls'
 import { renderAt } from '../../test/renderWithRouter'
@@ -22,6 +26,7 @@ const toast = vi.hoisted(() => ({
 const permissions = vi.hoisted(() => ({ granted: [] as string[] }))
 const configuration = vi.hoisted(() => ({
   saved: [] as { key: string; visible: boolean }[],
+  mixins: [] as { key: string; label: Record<string, string>; type: string }[],
   // Stable reference: TableExtensions re-reads its columns when it changes.
   tableConfigurations: [] as unknown[],
   update: vi.fn(),
@@ -33,6 +38,7 @@ vi.mock('@emporix/api-calls', () => ({
   createNewCatalog: vi.fn(),
   modifyCatalog: vi.fn(),
   removeCatalog: vi.fn(),
+  getSchemasCall: vi.fn(),
 }))
 
 vi.mock('../../context/PermissionsProvider', () => ({
@@ -50,6 +56,8 @@ vi.mock('../../context/ConfigurationProvider', () => ({
       key === 'ext_catalogs'
         ? configuration.saved.filter((c) => c.visible).map((c) => c.key)
         : [],
+    getTableMixinColumns: (key: string) =>
+      key === 'ext_catalogs' ? configuration.mixins : [],
     updateTableConfiguration: configuration.update,
   }),
 }))
@@ -66,6 +74,7 @@ const catalogs = [
     id: 'summer',
     name: { en: 'Summer', de: 'Sommer' },
     status: 'visible',
+    mixins: { erp: { code: 'S-1' } },
     publishedSites: ['main'],
     visibility: { visible: true, from: '2026-06-01T00:00:00.000Z' },
     metadata: { updatedAt: '2026-05-01T10:00:00.000Z' },
@@ -141,7 +150,9 @@ describe('Catalogs list', () => {
       EmployeeDomains.CATALOGS_MANAGER,
     ]
     configuration.saved = []
+    configuration.mixins = []
     configuration.update.mockResolvedValue(undefined)
+    vi.mocked(getSchemasCall).mockResolvedValue([])
     vi.mocked(fetchCatalogs).mockResolvedValue({
       values: catalogs as never,
       totalRecords: 23,
@@ -434,6 +445,106 @@ describe('Catalogs list', () => {
       ['visibilityEnd', true],
       ['lastPublished', true],
     ])
+  })
+
+  describe('mixin columns', () => {
+    const erpCode = {
+      key: 'erp.code',
+      label: { en: 'ERP code' },
+      type: 'TEXT',
+    }
+
+    it("shows a saved mixin column with each catalog's value, without filter or sort", async () => {
+      configuration.mixins = [erpCode]
+      renderList()
+      await screen.findByText('Summer')
+
+      expect(headers()).toContain('ERP code')
+      expect(within(rowFor('Summer')).getByText('S-1')).toBeTruthy()
+      const header = within(table())
+        .getAllByRole('columnheader')
+        .find((cell) => cell.textContent?.includes('ERP code'))
+      expect(header?.getAttribute('aria-sort')).toBeNull()
+    })
+
+    it('saves a mixin attribute picked in the panel with the standard columns', async () => {
+      vi.mocked(getSchemasCall).mockResolvedValue([
+        {
+          id: 'erp',
+          name: { en: 'ERP' },
+          attributes: [{ key: 'code', name: { en: 'ERP code' }, type: 'TEXT' }],
+        },
+      ] as never)
+      renderList()
+      await screen.findByText('Summer')
+
+      fireEvent.click(screen.getByTestId('table-extensions-open'))
+      await waitFor(() =>
+        expect(getSchemasCall).toHaveBeenCalledWith('tenant-a', 'CATALOG')
+      )
+      fireEvent.click(
+        within(screen.getByTestId('mixin-columns-dropdown')).getByRole(
+          'combobox'
+        )
+      )
+      fireEvent.mouseDown(
+        await screen.findByRole('option', { name: 'erp.code' })
+      )
+      expect(await screen.findByTestId('erp.code-switch')).toBeTruthy()
+      fireEvent.click(screen.getByTestId('table-extensions-save'))
+
+      await waitFor(() => expect(configuration.update).toHaveBeenCalled())
+      const [key, config] = configuration.update.mock.calls[0]
+      expect(key).toBe('ext_catalogs')
+      expect(config.table.mixins).toEqual([erpCode])
+      expect(config.table.columns).toHaveLength(6)
+    })
+
+    it('keeps the saved mixin columns when a standard column is toggled', async () => {
+      configuration.mixins = [erpCode]
+      renderList()
+      await screen.findByText('Summer')
+
+      fireEvent.click(screen.getByTestId('table-extensions-open'))
+      fireEvent.click(
+        within(screen.getByTestId('column-toggle-status')).getByRole('switch')
+      )
+      fireEvent.click(screen.getByTestId('table-extensions-save'))
+
+      await waitFor(() => expect(configuration.update).toHaveBeenCalled())
+      const [, config] = configuration.update.mock.calls[0]
+      expect(config.table.mixins).toEqual([erpCode])
+      expect(
+        config.table.columns.find(
+          (c: { key: string; visible: boolean }) => c.key === 'status'
+        )?.visible
+      ).toBe(false)
+    })
+
+    it('keeps the mixin column choice disabled for a viewer', async () => {
+      permissions.granted = [EmployeeDomains.CATALOGS_VIEWER]
+      configuration.mixins = [erpCode]
+      renderList()
+      await screen.findByText('Summer')
+
+      fireEvent.click(screen.getByTestId('table-extensions-open'))
+      expect(
+        within(screen.getByTestId('mixin-columns-dropdown'))
+          .getByRole('combobox')
+          .getAttribute('aria-disabled')
+      ).toBe('true')
+      expect(
+        (
+          within(screen.getByTestId('erp.code-switch')).getByRole(
+            'switch'
+          ) as HTMLInputElement
+        ).disabled
+      ).toBe(true)
+      expect(
+        (screen.getByTestId('erp.code-edit-button') as HTMLButtonElement)
+          .disabled
+      ).toBe(true)
+    })
   })
 
   it('keeps add, row delete, batch delete and column save disabled for a viewer', async () => {

@@ -67,7 +67,8 @@ Two outbound systems. No `VITE_` read under `algolia-synonyms/src`.
 Same shared api-calls client as above (`brands/package.json` `@emporix/api-calls` 1.10.0). Extra calls beyond sites, configuration, feature toggles, and the two IAM permission reads:
 
 - Brands: `fetchBrands`, `deleteBrand` (`brands/src/components/brands/BrandsTable.tsx`); `fetchBrand`, `createBrand`, `editBrand` (`brands/src/pages/Brand.page.tsx`).
-- Media: `postFileAsset`, `putAsset`, `delAsset`, `downloadAsset`, `fetchAsset`, `getAssetsForId` (`brands/src/hooks/api/mediaAssets.ts`), used from `AssetsViewer.tsx`, `MediaAssetUpload.tsx`, and `Brand.page.tsx`.
+- Media: `postFileAsset`, `putAsset`, `delAsset`, `downloadAsset`, `fetchAsset`, `getAssetsForId` (`brands/src/hooks/api/mediaAssets.ts`), used from `AssetsViewer.tsx`, `MediaAssetUpload.tsx`, `Brand.page.tsx`, and the mixin reference selector.
+- Mixins (COP-7646, engine copied from `categories`): schemas `getSchemasCall` (type `BRAND`), `getSchemaCall`, `getReferencesCall`, `getReferenceCall` (`brands/src/hooks/api/schema.ts`); mixin JSON `getMixinsSchemaCall(url)` with the absolute schema URL; mixin reference fields read products, orders, carts, customers, legal entities, segments, price lists, media assets, categories, custom entities and instances through `brands/src/hooks/api/*.ts` and `brands/src/context/ReferenceOptionsProvider.tsx`. A tab save is a `PUT` of the whole entity (see the module file).
 
 Paths for those symbols are inside `@emporix/api-calls` and are unknown. No direct Cloudinary or Algolia client was found under `brands/src`.
 
@@ -112,6 +113,7 @@ Shared api-calls client (`labels/package.json` `@emporix/api-calls` 1.10.0), plu
 - Label list: the one local call, `GET label/labels` in `labels/src/api/labels.ts`, with `pageNumber`, `pageSize`, `sort=field:ASC|DESC`, `q=name:~(…)`, headers `x-total-count: true` and `Accept-Language` set to the UI language. It is local because api-calls `fetchLabels` sends filter params the service ignores (`labels/src/helpers/labels.helpers.ts`).
 - Delete: `removeLabelImageFromCloudinary` (api-calls) when the label has an image, then `deleteLabel`; on any failure `deleteLabel` is retried once (`labels/src/helpers/labels.helpers.ts`).
 - Media: `getAssetsForId` and `postFileAsset` with ref type `LABEL` (`labels/src/hooks/api/mediaAssets.ts`, `labels/src/models/Assets.model.ts`).
+- Mixins (COP-7646, engine copied from `categories`): schemas `getSchemasCall` (type `LABEL`), `getSchemaCall`, `getReferencesCall`, `getReferenceCall` (`labels/src/hooks/api/schema.ts`); mixin JSON `getMixinsSchemaCall(url)` with the absolute schema URL; mixin reference fields read products, orders, carts, customers, legal entities, segments, price lists, media assets, categories, custom entities and instances through `labels/src/hooks/api/*.ts` and `labels/src/context/ReferenceOptionsProvider.tsx`. A tab save is a `PUT` of the whole entity (see the module file).
 
 ## coupons
 
@@ -135,7 +137,8 @@ Shared api-calls client (`catalogs/package.json` `@emporix/api-calls` 1.10.0), p
 
 - Catalogs (Catalog Service): `fetchCatalogs` (sort, paging, and the filter fields `name.<lang>`, `publishedSite`, `visibilityFrom`, `visibilityTo`, `metadataUpdatedAt` as query params), `fetchCatalog`, `createNewCatalog` (returns the new id), `modifyCatalog` (`PUT` by the id in the body; deletes `status` from the object), `removeCatalog`, all bound to the host tenant in `catalogs/src/hooks/api/catalogs.ts`, which URL-encodes the id for get and delete (update sends it as is). Paths per api-calls: `catalog/{tenant}/catalogs[/{id}]`.
 - Categories selector: `getCategories` and `fetchCategory` (`catalogs/src/hooks/api/categories.ts`, copied from `coupons`).
-- No media, no direct HTTP.
+- Mixins (COP-7646, engine copied from `categories`): schemas `getSchemasCall` (type `CATALOG`), `getSchemaCall`, `getReferencesCall`, `getReferenceCall` (`catalogs/src/hooks/api/schema.ts`); mixin JSON `getMixinsSchemaCall(url)` with the absolute schema URL; mixin reference fields read products, orders, carts, customers, legal entities, segments, price lists, media assets, categories, custom entities and instances through `catalogs/src/hooks/api/*.ts` and `catalogs/src/context/ReferenceOptionsProvider.tsx`. A tab save is a `PUT` of the whole entity (see the module file). Media assets are read only by the mixin reference selector (`catalogs/src/hooks/api/mediaAssets.ts`).
+- No direct HTTP.
 
 ## orders
 

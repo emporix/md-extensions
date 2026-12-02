@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
 import { Controller, useForm } from 'react-hook-form'
 import { createLabel, editLabel, fetchLabel } from '@emporix/api-calls'
 import {
@@ -12,12 +12,17 @@ import {
   SectionBox,
   Tabs,
   useToast,
+  type TabItem,
 } from '@emporix/component-library'
 
 import HeaderSection from '../components/shared/HeaderSection'
 import FormGrid from '../components/shared/FormGrid'
 import AssetsViewer from '../components/shared/AssetsViewer'
 import MediaAssetUpload from '../components/shared/MediaAssetUpload'
+import useMixinsForm, {
+  MIXINS_LOADING_TAB_ID,
+} from '../components/mixins/useMixinsForm'
+import type { MixinsFormMetadata } from '../components/mixins/helpers'
 import {
   createRequestTracker,
   getApiErrorDetails,
@@ -34,11 +39,14 @@ import { useTabs } from '../hooks/useTabs'
 import { MediaRefIdType, type Asset } from '../models/Assets.model'
 import {
   createLabelForm,
+  toLabelMixinPayload,
   toLabelPayload,
   OverlayPositions,
   type Label,
   type LabelFormFields,
 } from '../models/Label.model'
+import type { Mixins } from '../models/Mixins.model'
+import { SchemaType } from '../models/Schema.model'
 import { EmployeeDomains } from '../configs/accessControls'
 import { labelDetailPath, listPath } from '../constants/paths'
 import styles from './LabelPage.module.scss'
@@ -48,7 +56,7 @@ const TABS = ['details', 'media']
 const LabelPage = () => {
   const { t } = useTranslation()
   const { id } = useParams()
-  const { activeTab, onTabChange } = useTabs(TABS, true)
+  const [searchParams] = useSearchParams()
   const { navigate } = useCustomNavigate()
   const { showSuccess, showError } = useToast()
   const { blockPanel } = useUIBlocker()
@@ -165,7 +173,74 @@ const LabelPage = () => {
     }
   }
 
-  const tabs = useMemo(
+  // Latest closure, so `useMixinsForm` keeps a stable `onEdit`.
+  const saveMixinRef = useRef<
+    (data: Mixins, metadata: MixinsFormMetadata) => Promise<void>
+  >(async () => undefined)
+  saveMixinRef.current = async (data, { key, url }) => {
+    if (!label) return
+    try {
+      const updated = await makeCall(
+        () => editLabel(toLabelMixinPayload(label, key, data, url)),
+        blockPanel
+      )
+      setLabel(updated)
+      // New version and mixins; unsaved edits in the details form stay.
+      reset(createLabelForm(updated), {
+        keepDirtyValues: true,
+        keepDirty: true,
+      })
+      showSuccess(t('labels.toasts.successUpdate'))
+    } catch (e: unknown) {
+      showError(t('labels.toasts.errorUpdate'), getApiErrorDetails(e))
+    }
+  }
+
+  const { loadMixins, mixinsTabs, isMixinsLoading } = useMixinsForm({
+    type: SchemaType.LABEL,
+    onEdit: (data, metadata) => saveMixinRef.current(data, metadata),
+    managerPermissions: canManage,
+  })
+
+  // Reload mixin tabs only when their data changes, so saving the details
+  // does not discard unsaved edits in a mixin tab.
+  const mixinsKey = label
+    ? JSON.stringify([
+        label.id,
+        label.mixins ?? {},
+        label.metadata?.mixins ?? {},
+      ])
+    : undefined
+
+  useEffect(() => {
+    if (!label) return
+    void loadMixins(
+      (label.metadata?.mixins as Record<string, string>) ?? {},
+      label.mixins ?? {}
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mixinsKey])
+
+  // Mixins belong to a saved label, as in MD.
+  const shownMixinsTabs = useMemo(
+    () => (id ? mixinsTabs : []),
+    [id, mixinsTabs]
+  )
+  const tabIds = useMemo(
+    () => [...TABS, ...shownMixinsTabs.map((tab) => tab.id)],
+    [shownMixinsTabs]
+  )
+  const { activeTab, onTabChange } = useTabs(tabIds, true)
+
+  // While mixins (re)load, a `?tab=<mixin>` URL has no matching tab yet:
+  // keep the loading placeholder selected instead of jumping to the details.
+  const urlTab = searchParams.get('tab')
+  const activeTabId =
+    isMixinsLoading && urlTab && !tabIds.includes(urlTab)
+      ? MIXINS_LOADING_TAB_ID
+      : (activeTab ?? TABS[0])
+
+  const tabs = useMemo<TabItem[]>(
     () => [
       {
         id: 'details',
@@ -255,8 +330,18 @@ const LabelPage = () => {
           </>
         ) : null,
       },
+      ...shownMixinsTabs,
     ],
-    [assets, canManage, control, id, overlayOptions, setRefreshValue, t]
+    [
+      assets,
+      canManage,
+      control,
+      id,
+      overlayOptions,
+      setRefreshValue,
+      shownMixinsTabs,
+      t,
+    ]
   )
 
   return (
@@ -283,9 +368,12 @@ const LabelPage = () => {
         }
       />
       <Tabs
+        scrollable
+        keepMounted
         tabs={tabs}
-        activeTabId={activeTab ?? 'details'}
+        activeTabId={activeTabId}
         onTabChange={onTabChange}
+        data-testid="label-tabs"
       />
     </>
   )

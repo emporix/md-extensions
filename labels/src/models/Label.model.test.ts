@@ -4,6 +4,7 @@ import {
   OverlayPositions,
   toLabelPayload,
   type Label,
+  toLabelMixinPayload,
 } from './Label.model'
 
 describe('createLabelForm', () => {
@@ -108,5 +109,88 @@ describe('toLabelPayload', () => {
     })
 
     expect(payload.overlay).toEqual({})
+  })
+})
+
+describe('toLabelMixinPayload', () => {
+  const loaded = {
+    id: 'sale',
+    name: 'Sale',
+    overlay: { position: OverlayPositions.TOP_LEFT },
+    metadata: {
+      createdAt: '2026-01-01T00:00:00.000Z',
+      modifiedAt: '2026-05-01T00:00:00.000Z',
+      version: 3,
+      mixins: {
+        erp: 'https://x.test/erp_v1.json',
+        provenance: 'https://x.test/provenance.json',
+      },
+    },
+    mixins: {
+      erp: { code: 'S-1', note: 'old note' },
+      provenance: { entries: [{ agent: 'a' }] },
+    },
+  }
+
+  it('replaces one mixin as a whole and sets its schema URL', () => {
+    const payload = toLabelMixinPayload(
+      loaded,
+      'erp',
+      { code: 'S-2' },
+      'https://x.test/erp_v2.json'
+    )
+
+    expect(payload.mixins).toEqual({
+      erp: { code: 'S-2' },
+      provenance: { entries: [{ agent: 'a' }] },
+    })
+    expect(payload.metadata?.mixins).toEqual({
+      erp: 'https://x.test/erp_v2.json',
+      provenance: 'https://x.test/provenance.json',
+    })
+  })
+
+  it('keeps every other field, the version included', () => {
+    const payload = toLabelMixinPayload(
+      loaded,
+      'erp',
+      { code: 'S-2' },
+      'https://x.test/erp_v2.json'
+    )
+    const withoutMixins = (value: typeof payload) => ({
+      ...value,
+      mixins: undefined,
+      metadata: { ...value.metadata, mixins: undefined },
+    })
+
+    expect(withoutMixins(payload)).toEqual(withoutMixins(loaded))
+  })
+
+  it('adds a mixin the label did not have yet', () => {
+    const payload = toLabelMixinPayload(
+      loaded,
+      'seo',
+      { title: 'T' },
+      'https://x.test/seo_v1.json'
+    )
+
+    expect(payload.mixins?.seo).toEqual({ title: 'T' })
+    expect(payload.mixins?.erp).toEqual(loaded.mixins.erp)
+    expect(payload.metadata?.mixins).toMatchObject({
+      seo: 'https://x.test/seo_v1.json',
+      erp: 'https://x.test/erp_v1.json',
+    })
+  })
+
+  it('does not change the loaded label', () => {
+    const before = structuredClone(loaded)
+    toLabelMixinPayload(
+      loaded,
+      'erp',
+      { code: 'S-2' },
+      'https://x.test/erp_v2.json'
+    )
+
+    expect(loaded).toEqual(before)
   })
 })

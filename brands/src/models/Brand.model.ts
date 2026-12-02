@@ -39,3 +39,24 @@ export const toBrandPayload = (
   loaded: Brand | undefined,
   data: BrandFormFields
 ): Brand => ({ ...loaded, ...data })
+
+/**
+ * Body for saving one mixin tab: the loaded brand with that mixin replaced as
+ * a whole and its schema URL set. The brand service replaces `mixins` /
+ * `metadata.mixins` on PUT, so a field cleared in the tab is gone after the
+ * save, while every other mixin (the AI provenance one included) and every
+ * other field go back as loaded.
+ */
+export const toBrandMixinPayload = (
+  loaded: Brand,
+  key: string,
+  value: Mixins,
+  schemaUrl: string
+): Brand => ({
+  ...loaded,
+  mixins: { ...loaded.mixins, [key]: value },
+  metadata: {
+    ...loaded.metadata,
+    mixins: { ...loaded.metadata?.mixins, [key]: schemaUrl },
+  } as Brand['metadata'],
+})

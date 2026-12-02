@@ -87,6 +87,27 @@ export const toCatalogPayload = (
   return payload
 }
 
+/**
+ * Body for saving one mixin tab: the loaded catalog with that mixin replaced
+ * as a whole and its schema URL set. The Catalog Service replaces `mixins` /
+ * `metadata.mixins` on PUT, so a field cleared in the tab is gone after the
+ * save, while every other mixin (the AI provenance one included) and every
+ * other field go back as loaded.
+ */
+export const toCatalogMixinPayload = (
+  loaded: Catalog,
+  key: string,
+  value: Mixins,
+  schemaUrl: string
+): Catalog => ({
+  ...loaded,
+  mixins: { ...loaded.mixins, [key]: value },
+  metadata: {
+    ...loaded.metadata,
+    mixins: { ...loaded.metadata?.mixins, [key]: schemaUrl },
+  },
+})
+
 /** MD "Published to": one site code, a count for several, `-` for none. */
 export const publishedToLabel = (
   publishedSites: string[] | undefined,

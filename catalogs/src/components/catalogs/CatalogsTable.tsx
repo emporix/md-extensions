@@ -30,6 +30,9 @@ import TableExtensions from '../shared/TableExtensions'
 import { EmployeeDomains } from '../../configs/accessControls'
 import { catalogDetailPath } from '../../constants/paths'
 import { withContentLanguage } from '../../helpers/localized'
+import { useLocalizedValue } from '../../hooks/useLocalizedValue'
+import { displayOnlyMixinColumns } from '../../helpers/tables'
+import { SchemaType } from '../../models/Schema.model'
 import styles from './CatalogsTable.module.scss'
 
 /** Configuration key MD stored the column-visibility preference under. */
@@ -51,7 +54,8 @@ const CatalogsTable = () => {
   const { hasPermission } = usePermissions()
   const canManage = hasPermission(EmployeeDomains.CATALOGS_MANAGER)
   const { tenant, contentLanguage } = useDashboardContext()
-  const { fetchVisibleColumns } = useConfiguration()
+  const { fetchVisibleColumns, getTableMixinColumns } = useConfiguration()
+  const { getUiLangValue } = useLocalizedValue()
   const { getCatalogsPage, deleteCatalog } = useCatalogsApi()
   const columns = useCatalogsTableColumns()
 
@@ -135,10 +139,16 @@ const CatalogsTable = () => {
     navigate(catalogDetailPath(catalog.id))
   }
 
-  const shownColumns = filterVisibleCatalogColumns(
-    columns,
-    fetchVisibleColumns(CATALOGS_TABLE_CONFIG_KEY)
-  )
+  const shownColumns = [
+    ...filterVisibleCatalogColumns(
+      columns,
+      fetchVisibleColumns(CATALOGS_TABLE_CONFIG_KEY)
+    ),
+    ...displayOnlyMixinColumns(
+      getTableMixinColumns(CATALOGS_TABLE_CONFIG_KEY),
+      getUiLangValue
+    ),
+  ]
 
   const pagination: DataTablePaginationState = {
     ...paginationParams,
@@ -159,6 +169,7 @@ const CatalogsTable = () => {
           tableConfigurationKey={CATALOGS_TABLE_CONFIG_KEY}
           tableColumns={[...CATALOG_COLUMN_KEYS]}
           tableName="catalogs.table.columns"
+          schemaType={SchemaType.CATALOG}
           managerPermission={canManage}
         />
       </div>

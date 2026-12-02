@@ -53,3 +53,24 @@ export const toLabelPayload = (
   loaded: Label | undefined,
   data: LabelFormFields
 ): Label => ({ ...loaded, ...data }) as Label
+
+/**
+ * Body for saving one mixin tab: the loaded label with that mixin replaced as
+ * a whole and its schema URL set. The label service replaces `mixins` /
+ * `metadata.mixins` on PUT, so a field cleared in the tab is gone after the
+ * save, while every other mixin (the AI provenance one included) and every
+ * other field go back as loaded.
+ */
+export const toLabelMixinPayload = (
+  loaded: Label,
+  key: string,
+  value: Mixins,
+  schemaUrl: string
+): Label => ({
+  ...loaded,
+  mixins: { ...loaded.mixins, [key]: value },
+  metadata: {
+    ...loaded.metadata,
+    mixins: { ...loaded.metadata?.mixins, [key]: schemaUrl },
+  } as LabelMetaData,
+})

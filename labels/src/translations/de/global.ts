@@ -34,6 +34,7 @@ export default {
     ascsv: 'Exportieren als .CSV',
   },
   download: 'Herunterladen',
+  copied: 'Kopiert',
   contentLanguageTooltip:
     'Dies ist die Sprache für Inhalte in Tabellen, Formularfeldern usw.',
   localizedInput: {
@@ -59,6 +60,17 @@ export default {
   tableExtensions: {
     columns: 'Spalten',
     saveError: 'Spalteneinstellungen konnten nicht gespeichert werden',
+    mixins: 'Mixins',
+    selectMixin: 'Mixin auswählen',
+    addCustomMixin: 'Benutzerdefiniertes Mixin hinzufügen',
+    addCustomMixinDialog: {
+      titleCreate: 'Benutzerdefinierte Mixin-Spalte hinzufügen',
+      titleEdit: 'Benutzerdefinierte Mixin-Spalte bearbeiten',
+      columnLabel: 'Spaltenbezeichnung',
+      columnKey: 'Spaltenschlüssel',
+      confirmCreate: 'Spalte speichern',
+      confirmEdit: 'Spalte speichern',
+    },
   },
   toasts: {
     errorUploadAssets: 'Fehler beim Hochladen der Dateien',
@@ -83,4 +95,5 @@ export default {
       description: 'Sind Sie sicher, dass Sie fortfahren wollen?',
     },
   },
+  remove: 'Entfernen',
 }
