@@ -113,8 +113,9 @@ const useCategoriesColumns = () => {
         field: 'validity.from',
         // The Category Service field; MD's `validityFrom` matched nothing.
         filterField: 'validity.from',
+        // A range of days; one day is the same day picked twice
         filterElement: (options: DataTableColumnFilterElementOptions) => (
-          <DateFilterTemplate filterOptions={options} />
+          <DateFilterTemplate filterOptions={options} selectionMode="range" />
         ),
         filter: true,
         showFilterMenu: false,
@@ -134,7 +135,7 @@ const useCategoriesColumns = () => {
         field: 'validity.to',
         filterField: 'validity.to',
         filterElement: (options: DataTableColumnFilterElementOptions) => (
-          <DateFilterTemplate filterOptions={options} />
+          <DateFilterTemplate filterOptions={options} selectionMode="range" />
         ),
         filter: true,
         showFilterMenu: false,

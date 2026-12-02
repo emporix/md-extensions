@@ -46,8 +46,9 @@ const useClassificationsColumns = () => {
         body: (classification: Category) => (
           <DateValue date={classification.validity?.from} />
         ),
+        // A range of days; one day is the same day picked twice
         filterElement: (options: DataTableColumnFilterElementOptions) => (
-          <DateFilterTemplate filterOptions={options} />
+          <DateFilterTemplate filterOptions={options} selectionMode="range" />
         ),
       },
       {
@@ -64,7 +65,7 @@ const useClassificationsColumns = () => {
           <DateValue date={classification.validity?.to} />
         ),
         filterElement: (options: DataTableColumnFilterElementOptions) => (
-          <DateFilterTemplate filterOptions={options} />
+          <DateFilterTemplate filterOptions={options} selectionMode="range" />
         ),
       },
     ],

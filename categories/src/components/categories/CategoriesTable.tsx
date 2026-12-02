@@ -43,6 +43,9 @@ type CategoriesTableProps = StylableProps & {
   readonly treeRef?: Ref<CategoriesTreeHandle>
 }
 
+/** The list opens newest first, like Classifications. */
+const INITIAL_PAGINATION = { sortField: 'metadata.createdAt' }
+
 /**
  * The categories list (server-paged table) and tree view. Ported from
  * management-dashboard `modules/categories/components/CategoriesTable`.
@@ -67,7 +70,7 @@ const CategoriesTable = ({ className = '', treeRef }: CategoriesTableProps) => {
     totalCount,
     setTotalCount,
     setFilters,
-  } = usePagination()
+  } = usePagination(INITIAL_PAGINATION)
   const { getCategoriesPaginated, deleteCategory } = useCategoriesApi()
   const { resolveRoots, rebuildRoots } = useCategoryTreeRebuild()
   const { navigate } = useCustomNavigate()
