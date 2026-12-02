@@ -27,6 +27,7 @@ import { useTabs } from '../hooks/useTabs'
 import { MediaRefIdType, type Asset } from '../models/Assets.model'
 import {
   createBrandForm,
+  toBrandPayload,
   type Brand,
   type BrandFormFields,
 } from '../models/Brand.model'
@@ -95,7 +96,7 @@ const BrandPage = () => {
   }, [id, refresh])
 
   const submit = async (data: BrandFormFields) => {
-    const payload: Brand = { ...brand, ...data }
+    const payload = toBrandPayload(brand, data)
 
     try {
       if (id) {

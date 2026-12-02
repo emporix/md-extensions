@@ -9,7 +9,7 @@ Same shape as `brands` (list, add/edit with Details and Media tabs). See `ai-pro
 
 ## Record
 
-`Label` (`labels/src/models/Label.model.ts`): required `id` and `name`; optional `description`, `image`, `cloudinaryUrl`, `overlay.position`, and `metadata` (`createdAt`, `modifiedAt`, `version`, `mixins`). The comment says the metadata shape mirrors `@emporix/api-calls`. Mixins are carried in the type only; no screen edits them.
+`Label` (`labels/src/models/Label.model.ts`): required `id` and `name`; optional `description`, `image`, `cloudinaryUrl`, `overlay.position`, and `metadata` (`createdAt`, `modifiedAt`, `version`, `mixins`). The comment says the metadata shape mirrors `@emporix/api-calls`. `mixins` (values) is also declared on the label. Mixins are carried in the type only; no screen edits them. The label service replaces mixins on PUT, so a save must send the loaded `mixins` and `metadata.mixins` back unchanged (`toLabelPayload`, pinned in `Label.model.test.ts`).
 
 `OverlayPositions` is a numeric enum: `NONE` 0, `TOP_LEFT` 1, `TOP_RIGHT` 2, `BOTTOM_LEFT` 3, `BOTTOM_RIGHT` 4. It says where the label sits on top of an image. What reads it (storefront, product screens) is unknown — not found in this repo.
 
@@ -62,7 +62,7 @@ Add and edit share `Label.page.tsx`. Calls come straight from `@emporix/api-call
 - Tabs are `details` and `media`; active tab is the hash query `tab` (`labels/src/hooks/useTabs.tsx`).
 - Details: `name` (required text), `overlay.position` (dropdown with None, Top left, Top right, Bottom left, Bottom right), `description` (rich-text editor, required, stored as HTML). The editor reports only edits made by the user (component library 2.31.0); Quill's rewrite of stored HTML on load and after Discard no longer marks the form dirty (COP-7405). Since component library 2.31.1 a description that arrives while Quill is still loading is shown; before, the editor could stay empty, and typing into it saved over the stored text (COP-7405).
 - Save is disabled unless the form is dirty, valid, and the user can manage. Discard resets to the last loaded or saved values.
-- Submit sends `{ ...label, ...data }`. An unset overlay position is sent as `{}`, as the old MD form did (comment in `Label.page.tsx`). On edit the fetched `id`, `image`, `cloudinaryUrl`, and `metadata` go back with the payload.
+- Submit sends `toLabelPayload(label, data)` = `{ ...label, ...data }`, so the loaded `mixins` and `metadata.mixins` are kept. An unset overlay position is sent as `{}`, as the old MD form did (comment in `Label.page.tsx`). On edit the fetched `id`, `image`, `cloudinaryUrl`, and `metadata` go back with the payload.
 - Update success replaces local state, resets the form, toasts `successUpdate`, and stays on the page.
 - Create success toasts `successCreate` and replace-navigates to `/${created.id}` when an id is returned.
 - Failures toast `errorCreate` or `errorUpdate` plus `getApiErrorDetails`.
@@ -117,14 +117,15 @@ Build scripts run `scripts/ensure-cors-origin.mjs` first (`labels/package.json`)
 
 Names only (vitest, beside the source):
 
-- `labels/src/models/Label.model.test.ts` — `createLabelForm`: empty add form; maps an existing label; keeps `NONE` overlay; empty-string fallbacks; omits `id`, `image`, `cloudinaryUrl`.
+- `labels/src/models/Label.model.test.ts` — `createLabelForm`: empty add form; maps an existing label; keeps `NONE` overlay; empty-string fallbacks; omits `id`, `image`, `cloudinaryUrl`. `toLabelPayload`: form values on top of the loaded label; loaded `mixins` and `metadata.mixins` kept; an unset overlay position (from `createLabelForm()`) is sent as an empty overlay.
+- `labels/src/pages/Label.page.test.tsx` — editing a loaded label and saving calls `editLabel` with the loaded `mixins`, `metadata.mixins` and overlay unchanged next to the edited name (jsdom; `jsdom` is a dev dependency of `labels`).
 - `labels/src/api/labels.test.ts` — `fetchLabelsPage`: sends params, headers and UI language and reads the total; zero when the total header is missing.
 - `labels/src/helpers/labels.helpers.test.ts` — `deleteLabelWithImage`: image removed before label; no image skips Cloudinary; still deletes when image removal fails; rejects after two failed deletes. `filterVisibleColumns`. `toLabelsQueryParams`: paging defaults, `ASC`/`DESC`, `q` search, regex escaping, empty search.
 - `labels/src/helpers/media.helpers.test.ts` — file size sum; replace-asset delete step (none, deleted, delete failure stops).
 - `labels/src/helpers/api.test.ts` — error status and detail extraction, conflict toast text, request tracker and `loadLatest` superseding.
 - `labels/src/helpers/paginationUtils.test.ts`, `settings.helpers.test.ts`, `localized.test.ts` — shared helpers copied from `brands`.
 
-No page, table, or provider specs.
+No table or provider specs.
 
 ## Host wiring
 

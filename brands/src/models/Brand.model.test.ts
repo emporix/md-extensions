@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createBrandForm, type Brand } from './Brand.model'
+import { createBrandForm, toBrandPayload, type Brand } from './Brand.model'
 
 describe('createBrandForm', () => {
   it('returns empty fields when no brand is given (add mode)', () => {
@@ -38,5 +38,43 @@ describe('createBrandForm', () => {
     expect(form).not.toHaveProperty('id')
     expect(form).not.toHaveProperty('image')
     expect(form).not.toHaveProperty('cloudinaryUrl')
+  })
+})
+
+describe('toBrandPayload', () => {
+  const loaded: Brand = {
+    id: 'acme',
+    name: 'Acme',
+    description: '<p>Old</p>',
+    metadata: {
+      createdAt: 'c',
+      modifiedAt: 'm',
+      version: 2,
+      mixins: { aiProvenance: 'https://example.test/ai-provenance.json' },
+    },
+    mixins: { aiProvenance: { source: 'ai', model: 'm1' } },
+  }
+
+  it('puts the edited fields on top of the loaded brand', () => {
+    expect(
+      toBrandPayload(loaded, { name: 'Acme 2', description: '<p>New</p>' })
+    ).toEqual({ ...loaded, name: 'Acme 2', description: '<p>New</p>' })
+  })
+
+  it('keeps the loaded mixins and metadata.mixins unchanged', () => {
+    const payload = toBrandPayload(loaded, {
+      name: 'Acme 2',
+      description: '<p>New</p>',
+    })
+
+    expect(payload.mixins).toEqual(loaded.mixins)
+    expect(payload.metadata?.mixins).toEqual(loaded.metadata?.mixins)
+  })
+
+  it('has only the form fields for a new brand', () => {
+    expect(toBrandPayload(undefined, { name: 'N', description: 'D' })).toEqual({
+      name: 'N',
+      description: 'D',
+    })
   })
 })

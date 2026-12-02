@@ -60,6 +60,24 @@ describe('catalog payload', () => {
     })
   })
 
+  it('sends the loaded mixins and metadata.mixins back unchanged', () => {
+    const withMixins = {
+      ...loaded,
+      mixins: { aiProvenance: { source: 'ai', model: 'm1' } },
+      metadata: {
+        ...loaded.metadata,
+        mixins: { aiProvenance: 'https://example.test/ai-provenance.json' },
+      },
+    } as Catalog
+    const form = { ...createCatalogForm(withMixins), name: { en: 'Edited' } }
+
+    const payload = toCatalogPayload(form, withMixins)
+
+    expect(payload.name).toEqual({ en: 'Edited' })
+    expect(payload.mixins).toEqual(withMixins.mixins)
+    expect(payload.metadata.mixins).toEqual(withMixins.metadata.mixins)
+  })
+
   it('takes the id of a new catalog from the form, trimmed, or leaves it out', () => {
     const form = { ...createCatalogForm(), name: { en: 'New' } }
 

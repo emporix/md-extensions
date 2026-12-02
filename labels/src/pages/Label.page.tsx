@@ -34,6 +34,7 @@ import { useTabs } from '../hooks/useTabs'
 import { MediaRefIdType, type Asset } from '../models/Assets.model'
 import {
   createLabelForm,
+  toLabelPayload,
   OverlayPositions,
   type Label,
   type LabelFormFields,
@@ -140,8 +141,7 @@ const LabelPage = () => {
   }, [id, tenant, refresh])
 
   const submit = async (data: LabelFormFields) => {
-    // An unset overlay position is sent as `{}`, like the MD form did.
-    const payload = { ...label, ...data } as Label
+    const payload = toLabelPayload(label, data)
 
     try {
       if (id) {

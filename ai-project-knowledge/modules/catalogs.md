@@ -7,11 +7,11 @@ Management Dashboard (MD) Management → Catalogs as a Vite federated remote, ex
 
 ## Record
 
-`Catalog` (`catalogs/src/models/Catalog.model.ts`) is derived from the return type of `fetchCatalog`, as it was before `@emporix/api-calls` exported the model (`Catalog` since 1.6.0): `id`, `code`, localized `name` and `description`, `status` (`visible` / `not_visible`, set by the service), `publishedSites` (site codes), `categoryIds`, `visibility` (`visible`, `from`, `to`), `metadata`.
+`Catalog` (`catalogs/src/models/Catalog.model.ts`) is derived from the return type of `fetchCatalog` (as it was before `@emporix/api-calls` exported the model, `Catalog` since 1.6.0) and extended with optional `mixins` and `metadata.mixins`, which the api-calls type lacks: `id`, `code`, localized `name` and `description`, `status` (`visible` / `not_visible`, set by the service), `publishedSites` (site codes), `categoryIds`, `visibility` (`visible`, `from`, `to`), `metadata`.
 
 - New form: empty id, name, description, categories and sites; no dates; `visible` false (`createCatalogForm`).
 - An empty stored date counts as no date; the form shows an empty picker.
-- Create and update send the loaded catalog with the form values on top, so `code` and `metadata` go back as loaded; a date the form does not hold is left out of `visibility` (`toCatalogPayload`). A new catalog sends its id only when one was typed (trimmed); otherwise the service generates one.
+- Create and update send the loaded catalog with the form values on top, so `code`, `metadata`, `mixins` and `metadata.mixins` go back as loaded (the Catalog Service replaces mixins on PUT, so a save that dropped them would wipe AI provenance; the local `Catalog` type adds both optional fields, no screen edits them; pinned in `Catalog.model.test.ts` and `Catalog.page.test.tsx`); a date the form does not hold is left out of `visibility` (`toCatalogPayload`). A new catalog sends its id only when one was typed (trimmed); otherwise the service generates one.
 - A name counts as given when at least one language value is not blank (`hasName`). MD marked the name required but did not enforce it.
 
 Pinned by `catalogs/src/models/Catalog.model.test.ts`.

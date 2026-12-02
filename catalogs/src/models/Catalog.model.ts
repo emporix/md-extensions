@@ -1,12 +1,27 @@
 import type { fetchCatalog } from '@emporix/api-calls'
 import type Localized from './Localized.model'
+import type { Mixins } from './Mixins.model'
 
 /**
  * A catalog of the Catalog Service. The type comes from the api-calls
  * signature of `fetchCatalog`; the package has exported a `Catalog` model as
  * well since 1.6.0.
  */
-export type Catalog = Awaited<ReturnType<typeof fetchCatalog>>
+type ApiCatalog = Awaited<ReturnType<typeof fetchCatalog>>
+
+/**
+ * The api-calls model has no mixins yet. The Catalog Service replaces
+ * `mixins` / `metadata.mixins` on PUT, so a save must send the loaded ones
+ * back; `toCatalogPayload` does that by spreading the loaded catalog.
+ */
+export type Catalog = Omit<ApiCatalog, 'metadata'> & {
+  metadata: ApiCatalog['metadata'] & {
+    /** Mixin schema URLs by name. */
+    mixins?: Record<string, string>
+  }
+  /** Mixin values by name. */
+  mixins?: Mixins
+}
 
 export type CatalogFormFields = {
   id: string

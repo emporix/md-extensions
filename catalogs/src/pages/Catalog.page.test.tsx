@@ -297,6 +297,36 @@ describe('Catalog add / edit', () => {
     await waitFor(() => expect(fetchCatalog).toHaveBeenCalledTimes(2))
   })
 
+  it('sends the loaded mixins and metadata.mixins to modifyCatalog', async () => {
+    const mixins = { aiProvenance: { source: 'ai', model: 'm1' } }
+    const metadataMixins = {
+      aiProvenance: 'https://example.test/ai-provenance.json',
+    }
+    vi.mocked(fetchCatalog).mockResolvedValue(
+      structuredClone({
+        ...loaded,
+        mixins,
+        metadata: { ...loaded.metadata, mixins: metadataMixins },
+      }) as never
+    )
+    renderDetail('/summer')
+    await waitFor(() => expect(nameInput().value).toBe('Summer'))
+
+    type(nameInput(), 'Summer sale')
+    await waitFor(() => expect(saveButton().disabled).toBe(false))
+    fireEvent.click(saveButton())
+
+    await waitFor(() => expect(modifyCatalog).toHaveBeenCalled())
+    const body = vi.mocked(modifyCatalog).mock.calls[0][1] as unknown as {
+      name: unknown
+      mixins?: unknown
+      metadata: { mixins?: unknown }
+    }
+    expect(body.name).toEqual({ en: 'Summer sale' })
+    expect(body.mixins).toEqual(mixins)
+    expect(body.metadata.mixins).toEqual(metadataMixins)
+  })
+
   it('shows the stored visibility dates and sends them back unchanged', async () => {
     renderDetail('/summer')
     await waitFor(() => expect(nameInput().value).toBe('Summer'))
