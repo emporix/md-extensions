@@ -197,7 +197,12 @@ const CouponAppliesToForm = () => {
     <Controller
       name="appliesTo"
       control={control}
-      rules={{ validate: (value, form) => validateAppliesTo(value, form) }}
+      rules={{
+        validate: (value, form) => validateAppliesTo(value, form),
+        // The per-customer limit is only validated for audiences without
+        // anonymous users, so re-check it whenever the audience changes.
+        deps: ['maxRedemptionsPerCustomer'],
+      }}
       render={({ field, fieldState }) => {
         const errorText = getCouponFieldErrorText(fieldState.error, t)
         const selectedHasBody = hasBody(field.value)

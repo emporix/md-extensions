@@ -48,6 +48,8 @@ const API_FIELD_TO_FORM_FIELD: Record<string, CouponFormFieldName> = {
   'restrictions.excludedCategories': 'appliesTo',
   vendorRestricted: 'vendorRestricted',
   'restrictions.vendors': 'vendorRestricted',
+  maxRedemptions: 'maxRedemptions',
+  maxRedemptionsPerCustomer: 'maxRedemptionsPerCustomer',
 }
 
 const TAB_BY_FIELD: Record<string, CouponTab> = {

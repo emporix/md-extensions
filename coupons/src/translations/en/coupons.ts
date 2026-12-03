@@ -79,6 +79,18 @@ export default {
         vendorRestrictedHint:
           'Restrict this coupon to selected vendor(s) in addition to the customer restriction.',
         vendors: 'Valid for vendors',
+        redemptions: {
+          title: 'Redemptions',
+          maxRedemptions: 'Maximum redemptions',
+          maxRedemptionsHint:
+            'How many times this coupon can be redeemed in total. Leave empty for unlimited.',
+          maxRedemptionsPerCustomer: 'Maximum redemptions per customer',
+          maxRedemptionsPerCustomerHint:
+            'How many times one customer can redeem this coupon. Leave empty for unlimited.',
+          perCustomerAnonymousHint:
+            'Not available when anonymous customers can use the coupon (all customers, segments, categories).',
+          unlimited: 'Unlimited',
+        },
       },
       categories: {
         title: 'Categories',
@@ -106,6 +118,7 @@ export default {
       codeReserved: 'The code "add" is reserved. Choose another code.',
       percentageRange: 'Enter a percentage between 0 and 100',
       amountNonNegative: 'The amount cannot be negative',
+      redemptionLimitMin: 'Enter a whole number of 1 or more',
       validityOrder: 'The end date must be after the start date',
       customersRequired: 'Select at least one customer',
       segmentsRequired: 'Select at least one segment',

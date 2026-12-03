@@ -7,9 +7,9 @@ Management Dashboard (MD) Management → Coupons as a Vite federated remote, ext
 
 ## Record
 
-`Coupon` is the type exported by `@emporix/api-calls` (with `DiscountType`, `MoneyAmount`, `ValidationError`). Discount type `PERCENT`, `ABSOLUTE` or `FREE_SHIPPING`; validity dates, minimum order value; audience restriction (all, registered, specific customers by customer number, segments, included/excluded categories); optional vendor restriction; mixins. The code is the key in URLs and API paths.
+`Coupon` is the type exported by `@emporix/api-calls` (with `DiscountType`, `MoneyAmount`, `ValidationError`). Discount type `PERCENT`, `ABSOLUTE` or `FREE_SHIPPING`; validity dates, minimum order value; audience restriction (all, registered, specific customers by customer number, segments, included/excluded categories); optional vendor restriction; redemption limits `maxRedemptions` and `maxRedemptionsPerCustomer` (`-1` = unlimited, the API default); mixins. The code is the key in URLs and API paths.
 
-- New form (`createCouponForm`): `ABSOLUTE`, amount 0, calculation base `SUBTOTAL`, audience "registered customers", no vendor restriction.
+- New form (`createCouponForm`): `ABSOLUTE`, amount 0, calculation base `SUBTOTAL`, audience "registered customers", no vendor restriction, both redemption limits unlimited.
 - Validation, payload mapping (edit replaces the whole coupon by `PUT`, so the payload starts from the stored coupon and rewrites only the changed groups), audience flags and save-error mapping are the MD helpers moved as they are: `coupons/src/helpers/coupon{Form,Validation,Restrictions,Errors,Currency}.helpers.ts`, pinned by the tests next to them. Details of each rule: `management-dashboard` `ai-project-knowledge/modules/coupons-and-delivery.md` § Coupons.
 
 ## API
@@ -37,7 +37,7 @@ Pinned by `coupons/src/pages/Coupons.page.test.tsx`.
 
 ## Create and edit
 
-`CouponPage` (`coupons/src/pages/Coupon.page.tsx`): header "Coupon" (name as subtitle), back to the list, Discard and Save in the header; tabs General (name, code, description), Type (discount type, percentage with a `%` addon or amount + currency, calculation base), Rules (validity and value, divider, "applies to" cards, divider, vendor restriction), then mixin tabs and the Audit log tab (edit only; the audit tab is shown disabled on create). All tabs stay mounted so validation covers them.
+`CouponPage` (`coupons/src/pages/Coupon.page.tsx`): header "Coupon" (name as subtitle), back to the list, Discard and Save in the header; tabs General (name, code, description), Type (discount type, percentage with a `%` addon or amount + currency, calculation base), Rules (validity and value; redemptions; restriction: "applies to" cards, divider, vendor restriction), then mixin tabs and the Audit log tab (edit only; the audit tab is shown disabled on create). All tabs stay mounted so validation covers them.
 
 - The code is read-only after create.
 - Save: an invalid form shows the field messages, jumps to the first tab with an error and toasts "Please correct the highlighted fields". A rejected save maps service field errors onto the fields and their tab; HTTP 409 on create marks the code as a duplicate.
@@ -45,6 +45,7 @@ Pinned by `coupons/src/pages/Coupons.page.test.tsx`.
 - A code that cannot be loaded shows an error toast and goes to the list.
 - A host tenant switch on the add/edit page goes to the list without reloading the coupon under the new tenant (`coupons/src/pages/CouponRoute.tsx`, MD parity).
 - Mixin save is a `PATCH` of `mixins` and `metadata.mixins`.
+- Redemptions (COP-7514, `coupons/src/components/coupons/CouponRedemptionsForm.tsx`): "Maximum redemptions" and "Maximum redemptions per customer", whole numbers of 1 or more; an empty input is unlimited (placeholder "Unlimited"). A stored `-1`, missing or non-positive value shows empty (`toRedemptionLimit`). The per-customer input is disabled, shown empty and not validated while the audience lets anonymous users redeem (all customers, segments, categories: `allowsAnonymousRedemption`), because the API rejects the field on such coupons. Payload (`couponForm.helpers.ts` `applyRedemptionLimits`): create sends a limit only when set; edit rewrites a limit only when its effective value changed (the per-customer limit counts as unlimited for an anonymous audience), and sends `-1` for a cleared one, so switching to an anonymous audience sends `maxRedemptionsPerCustomer: -1`. Service errors on either field land on that field (Rules tab).
 
 Pinned by `coupons/src/pages/Coupon.page.test.tsx`.
 
