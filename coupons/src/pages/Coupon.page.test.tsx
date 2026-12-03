@@ -496,6 +496,29 @@ describe('Coupon add / edit', () => {
       expect(createNewCoupon).not.toHaveBeenCalled()
     })
 
+    it('clears a per-customer error when the audience turns anonymous', async () => {
+      renderCoupon('/add')
+      await waitFor(() => expect(fetchCurrencies).toHaveBeenCalled())
+
+      typeInto('coupon-name', 'Limited')
+      openTab('rules')
+      typeNumber('coupon-max-redemptions-per-customer', '0')
+      await waitFor(() => expect(saveButton().disabled).toBe(false))
+      fireEvent.click(saveButton())
+      expect(
+        await screen.findByText('Enter a whole number of 1 or more')
+      ).toBeTruthy()
+
+      fireEvent.click(screen.getByLabelText(/All customers/))
+
+      await waitFor(() =>
+        expect(
+          screen.queryByText('Enter a whole number of 1 or more')
+        ).toBeNull()
+      )
+      expect(createNewCoupon).not.toHaveBeenCalled()
+    })
+
     it('keeps the limits read-only for a viewer', async () => {
       permissions.granted = [EmployeeDomains.COUPONS_VIEWER]
       vi.mocked(fetchCoupon).mockResolvedValue(limitedCoupon as never)
