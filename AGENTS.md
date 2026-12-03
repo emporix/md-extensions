@@ -26,10 +26,10 @@ This is a monorepo of independent Management Dashboard remotes, one Vite app per
 |---|---|---|---|---|---|---|---|
 | `agentic-ai` | legacy (PrimeReact + component library) | `extension` | `aiAgents` → `/apps/administration/ai-agents` | `VITE_AI_AGENTS_URL` | not pinned | no / yes | `2.10.4` / — |
 | `algolia-synonyms` | legacy (PrimeReact) | no federation (`md-ext` client) | not a host route | — | not pinned | no / no | — / — |
-| `brands` | playbook-aligned | `brands` | `brands` → `/apps/management/brands/*` | `VITE_BRANDS_URL` | `5175` | yes / yes | `2.31.0` / `1.2.1` |
+| `brands` | playbook-aligned | `brands` | `brands` → `/apps/management/brands/*` | `VITE_BRANDS_URL` | `5175` | yes / yes | `2.31.1` / `1.10.0` |
 | `customer-groups` | playbook-aligned | `customerGroups` | `customerGroups` → `administration/customer-groups/*` | `VITE_CUSTOMER_GROUPS_URL` | `5174` | yes / yes | `2.31.0` / `1.7.1` |
 | `dashboard` | legacy (PrimeReact) | `extension` | `dashboardIndex` → `''` and `dashboard` → `dashboard` | `VITE_DASHBOARD_EXTENSION_URL` | not pinned | no / yes | — / — |
-| `labels` | playbook-aligned | `labels` | `labels` → `/apps/management/labels/*` | `VITE_LABELS_URL` | `5179` | yes / yes | `2.31.0` / `1.2.14` |
+| `labels` | playbook-aligned | `labels` | `labels` → `/apps/management/labels/*` | `VITE_LABELS_URL` | `5179` | yes / yes | `2.31.1` / `1.10.0` |
 | `orders` | playbook-aligned | `orders` | `orders` → `apps/management/orders/*` | `VITE_ORDERS_URL` | `5177` | yes / yes | `2.31.1` / `1.7.1` |
 | `products` | playbook-aligned | `products` | `products` → `apps/management/products/*` | `VITE_PRODUCTS_URL` | `5178` | yes / yes | `2.31.1` / `1.7.1` |
 | `returns` | playbook-aligned | `returns` | `returns` → `/apps/management/returns/*` | `VITE_RETURNS_URL` | `5176` | yes / yes | `2.31.1` / `1.5.1` |
@@ -38,7 +38,7 @@ This is a monorepo of independent Management Dashboard remotes, one Vite app per
 | `companies` | playbook-aligned | `companies` | `companies` → `/apps/management/companies/*` | `VITE_COMPANIES_URL` | `5183` | yes / yes | `2.31.1` / `1.7.1` |
 | `units` | playbook-aligned | `units` | `units` → `/apps/management/units/*` | `VITE_UNITS_URL` | `5182` | yes / yes | `2.31.0` / `1.5.1` |
 | `customers` | playbook-aligned | `customers` | `customers` → `/apps/management/customers/*` | `VITE_CUSTOMERS_URL` | `5184` | yes / yes | `2.31.1` / `1.7.1` |
-| `catalogs` | playbook-aligned | `catalogs` | `catalogs` → `/apps/management/catalogs/*` | `VITE_CATALOGS_URL` | `5185` | yes / yes | `2.31.1` / `1.9.1` |
+| `catalogs` | playbook-aligned | `catalogs` | `catalogs` → `/apps/management/catalogs/*` | `VITE_CATALOGS_URL` | `5185` | yes / yes | `2.31.1` / `1.10.0` |
 | `categories` | playbook-aligned | `categories` | `categories` → `/apps/management/categories/*` | `VITE_CATEGORIES_URL` | `5186` | yes / yes | `2.31.2` / `1.11.0` |
 | `classifications` | playbook-aligned | `classifications` | `classifications` → `/apps/management/classifications/*` | `VITE_CLASSIFICATIONS_URL` | `5187` | yes / yes | `2.31.2` / `1.11.0` |
 | `quotes` | playbook-aligned | `quotes` | `quotes` → `/apps/management/quotes/*` | `VITE_QUOTES_URL` | `5188` | yes / yes | `2.29.2` / `1.7.1` |

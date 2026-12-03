@@ -5,6 +5,7 @@ import {
   publishedToLabel,
   toCatalogPayload,
   type Catalog,
+  toCatalogMixinPayload,
 } from './Catalog.model'
 import {
   filterVisibleCatalogColumns,
@@ -60,6 +61,24 @@ describe('catalog payload', () => {
     })
   })
 
+  it('sends the loaded mixins and metadata.mixins back unchanged', () => {
+    const withMixins = {
+      ...loaded,
+      mixins: { aiProvenance: { source: 'ai', model: 'm1' } },
+      metadata: {
+        ...loaded.metadata,
+        mixins: { aiProvenance: 'https://example.test/ai-provenance.json' },
+      },
+    } as Catalog
+    const form = { ...createCatalogForm(withMixins), name: { en: 'Edited' } }
+
+    const payload = toCatalogPayload(form, withMixins)
+
+    expect(payload.name).toEqual({ en: 'Edited' })
+    expect(payload.mixins).toEqual(withMixins.mixins)
+    expect(payload.metadata.mixins).toEqual(withMixins.metadata.mixins)
+  })
+
   it('takes the id of a new catalog from the form, trimmed, or leaves it out', () => {
     const form = { ...createCatalogForm(), name: { en: 'New' } }
 
@@ -96,5 +115,87 @@ describe('column visibility', () => {
     const shown = filterVisibleCatalogColumns(columns, ['lastPublished'])
     expect(shown.map((c) => c.field)).toEqual(['metadata.updatedAt'])
     expect(shown[0]).not.toHaveProperty('key')
+  })
+})
+
+describe('toCatalogMixinPayload', () => {
+  const loaded = {
+    id: 'summer',
+    code: 'summer-code',
+    name: { en: 'Summer' },
+    metadata: {
+      version: 3,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      mixins: {
+        erp: 'https://x.test/erp_v1.json',
+        provenance: 'https://x.test/provenance.json',
+      },
+    },
+    mixins: {
+      erp: { code: 'S-1', note: 'old note' },
+      provenance: { entries: [{ agent: 'a' }] },
+    },
+  } as unknown as Catalog & { mixins: Record<string, Record<string, unknown>> }
+
+  it('replaces one mixin as a whole and sets its schema URL', () => {
+    const payload = toCatalogMixinPayload(
+      loaded,
+      'erp',
+      { code: 'S-2' },
+      'https://x.test/erp_v2.json'
+    )
+
+    expect(payload.mixins).toEqual({
+      erp: { code: 'S-2' },
+      provenance: { entries: [{ agent: 'a' }] },
+    })
+    expect(payload.metadata?.mixins).toEqual({
+      erp: 'https://x.test/erp_v2.json',
+      provenance: 'https://x.test/provenance.json',
+    })
+  })
+
+  it('keeps every other field, the version included', () => {
+    const payload = toCatalogMixinPayload(
+      loaded,
+      'erp',
+      { code: 'S-2' },
+      'https://x.test/erp_v2.json'
+    )
+    const withoutMixins = (value: typeof payload) => ({
+      ...value,
+      mixins: undefined,
+      metadata: { ...value.metadata, mixins: undefined },
+    })
+
+    expect(withoutMixins(payload)).toEqual(withoutMixins(loaded))
+  })
+
+  it('adds a mixin the catalog did not have yet', () => {
+    const payload = toCatalogMixinPayload(
+      loaded,
+      'seo',
+      { title: 'T' },
+      'https://x.test/seo_v1.json'
+    )
+
+    expect(payload.mixins?.seo).toEqual({ title: 'T' })
+    expect(payload.mixins?.erp).toEqual(loaded.mixins.erp)
+    expect(payload.metadata?.mixins).toMatchObject({
+      seo: 'https://x.test/seo_v1.json',
+      erp: 'https://x.test/erp_v1.json',
+    })
+  })
+
+  it('does not change the loaded catalog', () => {
+    const before = structuredClone(loaded)
+    toCatalogMixinPayload(
+      loaded,
+      'erp',
+      { code: 'S-2' },
+      'https://x.test/erp_v2.json'
+    )
+
+    expect(loaded).toEqual(before)
   })
 })

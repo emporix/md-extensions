@@ -12,16 +12,23 @@ import { useConfiguration } from '../../context/ConfigurationProvider'
 import { useRefresh } from '../../context/RefreshValuesProvider'
 import { getApiErrorDetails, makeCall } from '../../helpers/api'
 import type { ColumnVisibility } from '../../models/Configuration.model'
+import type { DisplayMixin } from '../../models/DisplayMixin'
+import type { SchemaType } from '../../models/Schema.model'
+import MixinColumns from './MixinColumns'
 import SidePanel from './SidePanel'
 import styles from './TableExtensions.module.scss'
 
 type TableExtensionsProps = {
   /** Column field keys, in display order. */
   readonly tableColumns: string[]
-  /** Configuration key the preference is persisted under (e.g. `ext_catalogs`). */
+  /** Configuration key the preference is persisted under (e.g. `ext_brands`). */
   readonly tableConfigurationKey: string
-  /** Translation prefix for column labels, e.g. `catalogs.table.columns`. */
+  /** Explicit column labels, positionally matching `tableColumns`. */
+  readonly tableColumnHeaders?: string[]
+  /** Translation prefix for column labels, e.g. `brands.table.columns`. */
   readonly tableName: string
+  /** When set, mixin values for this schema type can be added as columns. */
+  readonly schemaType?: SchemaType | string
   readonly managerPermission?: boolean
   readonly onSave?: () => void
   readonly className?: string
@@ -33,13 +40,16 @@ type TableExtensionsProps = {
  *
  * Ported from management-dashboard. MD uses PrimeReact `Sidebar` (right);
  * component-library has no Sidebar, so this uses a local `SidePanel` with the
- * same layout (toggles + Save). Toggles are CL `InputSwitch`. The persisted
- * shape is unchanged, so preferences saved from the dashboard still apply.
+ * same layout (toggles + mixins + Save). Toggles are CL `InputSwitch`. The
+ * persisted shape is unchanged, so preferences saved from the dashboard still
+ * apply.
  */
 const TableExtensions = ({
   tableColumns,
+  tableColumnHeaders,
   tableConfigurationKey,
   tableName,
+  schemaType,
   managerPermission = true,
   onSave,
   className = '',
@@ -56,14 +66,15 @@ const TableExtensions = ({
   const [isOpen, setIsOpen] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [columns, setColumns] = useState<ColumnVisibility[]>([])
+  const [selectedMixins, setSelectedMixins] = useState<DisplayMixin[]>([])
 
   useEffect(() => {
     const saved = fetchTableConfiguration(tableConfigurationKey)
 
     setColumns(
-      tableColumns.map((tableColumn) => ({
+      tableColumns.map((tableColumn, idx) => ({
         key: tableColumn,
-        label: t(`${tableName}.${tableColumn}`),
+        label: tableColumnHeaders?.[idx] ?? t(`${tableName}.${tableColumn}`),
         // No saved entry means the column has never been hidden.
         visible:
           saved.find((savedCol) => savedCol.key === tableColumn)?.visible ??
@@ -71,14 +82,19 @@ const TableExtensions = ({
       }))
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tableConfigurationKey, tableConfigurations, i18n.language])
+  }, [
+    tableConfigurationKey,
+    tableConfigurations,
+    i18n.language,
+    tableColumnHeaders,
+  ])
 
   const saveTableConfig = useCallback(async () => {
     try {
       await makeCall(
         () =>
           updateTableConfiguration(tableConfigurationKey, {
-            table: { columns: [...columns] },
+            table: { columns: [...columns], mixins: selectedMixins },
           }),
         setIsSaving
       )
@@ -88,15 +104,8 @@ const TableExtensions = ({
     } catch (e: unknown) {
       showError(t('global.tableExtensions.saveError'), getApiErrorDetails(e))
     }
-  }, [
-    columns,
-    tableConfigurationKey,
-    updateTableConfiguration,
-    setRefreshValue,
-    onSave,
-    showError,
-    t,
-  ])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [columns, selectedMixins, tableConfigurationKey])
 
   const toggleColumn = (index: number, visible: boolean) => {
     setColumns((prev) =>
@@ -135,6 +144,15 @@ const TableExtensions = ({
             </div>
           ))}
         </div>
+        {schemaType && (
+          <MixinColumns
+            tableConfigurationKey={tableConfigurationKey}
+            managerPermission={managerPermission}
+            selectedMixins={selectedMixins}
+            setSelectedMixins={setSelectedMixins}
+            schemaType={schemaType}
+          />
+        )}
         <div className={styles.footer}>
           <PrimaryButton
             disabled={!managerPermission || isSaving}

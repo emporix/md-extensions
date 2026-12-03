@@ -21,6 +21,7 @@ import {
   TableConfiguration,
 } from '../models/Configuration.model'
 import { useDashboardContext } from './Dashboard.context'
+import type { DisplayMixin } from '../models/DisplayMixin'
 
 type ConfigurationContextType = {
   configuration: Configuration | undefined
@@ -32,6 +33,7 @@ type ConfigurationContextType = {
   tableConfigurations: TableConfiguration[]
   fetchTableConfiguration: (configurationKey: string) => ColumnVisibility[]
   fetchVisibleColumns: (configurationKey: string) => string[]
+  getTableMixinColumns: (configurationKey: string) => DisplayMixin[]
   updateTableConfiguration: (
     configurationKey: string,
     tableConfig: TableConfig
@@ -50,6 +52,7 @@ const ConfigurationContext = createContext<ConfigurationContextType>({
   tableConfigurations: [],
   fetchTableConfiguration: () => [],
   fetchVisibleColumns: () => [],
+  getTableMixinColumns: () => [],
   updateTableConfiguration: async () => {
     throw new Error('not implemented')
   },
@@ -123,6 +126,14 @@ export const ConfigurationProvider = ({ children }: PropsWithChildren) => {
     [fetchTableConfiguration]
   )
 
+  /** Mixins the user has chosen to surface as extra table columns. */
+  const getTableMixinColumns = useCallback(
+    (configurationKey: string) =>
+      tableConfigurations.find((el) => el.key === configurationKey)?.mixins ??
+      [],
+    [tableConfigurations]
+  )
+
   const updateTableConfiguration = useCallback(
     async (configurationKey: string, tableConfig: TableConfig) => {
       if (!tenant) return
@@ -148,6 +159,7 @@ export const ConfigurationProvider = ({ children }: PropsWithChildren) => {
         tableConfigurations,
         fetchTableConfiguration,
         fetchVisibleColumns,
+        getTableMixinColumns,
         updateTableConfiguration,
       }}
     >

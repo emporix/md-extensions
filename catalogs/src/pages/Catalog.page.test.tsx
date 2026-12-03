@@ -25,6 +25,41 @@ const sites = vi.hoisted(() => ({
   ],
 }))
 
+const mixinsForm = vi.hoisted(() => ({
+  loadMixins: vi.fn(),
+  onEdit: undefined as
+    | ((
+        data: Record<string, unknown>,
+        metadata: { key: string; url: string }
+      ) => Promise<void>)
+    | undefined,
+  type: undefined as string | undefined,
+  managerPermissions: undefined as boolean | undefined,
+}))
+
+// The mixins engine is copied from the categories remote with its own tests;
+// here it only reports what the page hands it and shows two tabs.
+vi.mock('../components/mixins/useMixinsForm', () => ({
+  MIXINS_LOADING_TAB_ID: 'mixins-loading',
+  default: (props: {
+    type: string
+    onEdit: typeof mixinsForm.onEdit
+    managerPermissions?: boolean
+  }) => {
+    mixinsForm.onEdit = props.onEdit
+    mixinsForm.type = props.type
+    mixinsForm.managerPermissions = props.managerPermissions
+    return {
+      loadMixins: mixinsForm.loadMixins,
+      isMixinsLoading: false,
+      mixinsTabs: [
+        { id: 'erp', label: 'ERP', content: <div>erp form</div> },
+        { id: 'provenance', label: 'Provenance', content: <div>ai</div> },
+      ],
+    }
+  },
+}))
+
 vi.mock('@emporix/api-calls', () => ({
   fetchCatalogs: vi.fn(),
   fetchCatalog: vi.fn(),
@@ -297,6 +332,32 @@ describe('Catalog add / edit', () => {
     await waitFor(() => expect(fetchCatalog).toHaveBeenCalledTimes(2))
   })
 
+  it('sends the loaded mixins and metadata.mixins to modifyCatalog', async () => {
+    const mixins = { aiProvenance: { source: 'ai', model: 'm1' } }
+    const metadataMixins = {
+      aiProvenance: 'https://example.test/ai-provenance.json',
+    }
+    vi.mocked(fetchCatalog).mockResolvedValue(
+      structuredClone({
+        ...loaded,
+        mixins,
+        metadata: { ...loaded.metadata, mixins: metadataMixins },
+      }) as never
+    )
+    renderDetail('/summer')
+    await waitFor(() => expect(nameInput().value).toBe('Summer'))
+
+    type(nameInput(), 'Summer sale')
+    await waitFor(() => expect(saveButton().disabled).toBe(false))
+    fireEvent.click(saveButton())
+
+    await waitFor(() => expect(modifyCatalog).toHaveBeenCalled())
+    const body = vi.mocked(modifyCatalog).mock.calls[0][1]
+    expect(body.name).toEqual({ en: 'Summer sale' })
+    expect(body.mixins).toEqual(mixins)
+    expect(body.metadata.mixins).toEqual(metadataMixins)
+  })
+
   it('shows the stored visibility dates and sends them back unchanged', async () => {
     renderDetail('/summer')
     await waitFor(() => expect(nameInput().value).toBe('Summer'))
@@ -462,4 +523,216 @@ describe('Catalog add / edit', () => {
       expect(toast.showError).not.toHaveBeenCalled()
     }
   )
+})
+
+describe('Catalog mixin tabs', () => {
+  const ERP_V1 =
+    'https://res.cloudinary.com/saas-ag/raw/upload/schemata2/tenant-a/erp_v1.json'
+  const ERP_V2 =
+    'https://res.cloudinary.com/saas-ag/raw/upload/schemata2/tenant-a/erp_v2.json'
+  const PROVENANCE =
+    'https://res.cloudinary.com/saas-ag/raw/upload/provenance_lswyqe.json'
+  const withMixins = {
+    ...loaded,
+    mixins: {
+      erp: { code: 'S-1', note: 'old note' },
+      provenance: { entries: [{ agent: 'catalog-agent' }] },
+    },
+    metadata: {
+      ...loaded.metadata,
+      mixins: { erp: ERP_V1, provenance: PROVENANCE },
+    },
+  }
+  const savedOnce = {
+    ...withMixins,
+    mixins: { ...withMixins.mixins, erp: { code: 'S-2' } },
+    metadata: {
+      ...withMixins.metadata,
+      version: 4,
+      mixins: { erp: ERP_V2, provenance: PROVENANCE },
+    },
+  }
+
+  const tabIds = () =>
+    screen
+      .getAllByTestId(/^catalog-tabs-tab-/)
+      .map((tab) =>
+        tab.getAttribute('data-testid')?.replace('catalog-tabs-tab-', '')
+      )
+
+  const openSummer = async () => {
+    renderDetail('/summer')
+    await waitFor(() => expect(nameInput().value).toBe('Summer'))
+    await waitFor(() => expect(mixinsForm.loadMixins).toHaveBeenCalled())
+  }
+
+  beforeEach(async () => {
+    await i18n.changeLanguage('en')
+    window.location.hash = ''
+    permissions.granted = [...allRights]
+    vi.mocked(fetchCatalog).mockReset()
+    vi.mocked(fetchCatalog)
+      .mockResolvedValueOnce(structuredClone(withMixins) as never)
+      .mockResolvedValue(structuredClone(savedOnce) as never)
+    vi.mocked(modifyCatalog).mockResolvedValue(true)
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.clearAllMocks()
+  })
+
+  it('shows one tab per mixin after the fixed tabs and loads them from the catalog', async () => {
+    await openSummer()
+
+    expect(tabIds()).toEqual([
+      'details',
+      'categories',
+      'published',
+      'validity',
+      'erp',
+      'provenance',
+    ])
+    expect(mixinsForm.type).toBe('CATALOG')
+    expect(mixinsForm.loadMixins).toHaveBeenCalledWith(
+      { erp: ERP_V1, provenance: PROVENANCE },
+      withMixins.mixins
+    )
+  })
+
+  it('shows no mixin tab on the add page', async () => {
+    renderDetail('/add')
+    await waitFor(() => expect(idInput().disabled).toBe(false))
+
+    expect(tabIds()).toEqual(['details', 'categories', 'published', 'validity'])
+    expect(mixinsForm.loadMixins).not.toHaveBeenCalled()
+  })
+
+  it('saves a mixin tab as the whole mixin and keeps the other mixins and fields', async () => {
+    await openSummer()
+
+    await mixinsForm.onEdit?.({ code: 'S-2' }, { key: 'erp', url: ERP_V2 })
+
+    expect(modifyCatalog).toHaveBeenCalledWith('tenant-a', {
+      ...withMixins,
+      mixins: {
+        erp: { code: 'S-2' },
+        provenance: withMixins.mixins.provenance,
+      },
+      metadata: {
+        ...withMixins.metadata,
+        mixins: { erp: ERP_V2, provenance: PROVENANCE },
+      },
+    })
+    expect(toast.showSuccess).toHaveBeenCalledWith(
+      'Successfully updated catalog.'
+    )
+    // The saved catalog is loaded again and the tabs follow its mixins.
+    await waitFor(() => expect(fetchCatalog).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(mixinsForm.loadMixins).toHaveBeenLastCalledWith(
+        savedOnce.metadata.mixins,
+        savedOnce.mixins
+      )
+    )
+  })
+
+  it('drops a field cleared in a mixin tab from the saved catalog', async () => {
+    await openSummer()
+
+    await mixinsForm.onEdit?.({ code: 'S-1' }, { key: 'erp', url: ERP_V1 })
+
+    const body = vi.mocked(modifyCatalog).mock.calls[0][1]
+    expect(body.mixins?.erp).toEqual({ code: 'S-1' })
+    expect(body.mixins?.erp).not.toHaveProperty('note')
+  })
+
+  it('makes the mixin tabs read-only for a catalogs viewer', async () => {
+    permissions.granted = [EmployeeDomains.CATALOGS_VIEWER]
+    await openSummer()
+
+    expect(mixinsForm.managerPermissions).toBe(false)
+  })
+
+  it('lets a catalogs manager edit the mixin tabs', async () => {
+    await openSummer()
+
+    expect(mixinsForm.managerPermissions).toBe(true)
+  })
+
+  it('keeps the mixins and the mixin tabs when the catalog form is saved', async () => {
+    vi.mocked(fetchCatalog).mockReset()
+    vi.mocked(fetchCatalog).mockResolvedValue(
+      structuredClone(withMixins) as never
+    )
+    await openSummer()
+
+    type(nameInput(), 'Summer sale')
+    await waitFor(() => expect(saveButton().disabled).toBe(false))
+    fireEvent.click(saveButton())
+
+    await waitFor(() => expect(fetchCatalog).toHaveBeenCalledTimes(2))
+    const body = vi.mocked(modifyCatalog).mock.calls[0][1]
+    expect(body.mixins).toEqual(withMixins.mixins)
+    expect(body.metadata.mixins).toEqual(withMixins.metadata.mixins)
+    // Same mixins after the reload: the tabs are not reloaded, so unsaved
+    // edits in a mixin tab stay.
+    expect(mixinsForm.loadMixins).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves the catalog form after a mixin tab save with the new mixin and version', async () => {
+    await openSummer()
+
+    await mixinsForm.onEdit?.({ code: 'S-2' }, { key: 'erp', url: ERP_V2 })
+    await waitFor(() => expect(fetchCatalog).toHaveBeenCalledTimes(2))
+
+    type(nameInput(), 'Summer sale')
+    await waitFor(() => expect(saveButton().disabled).toBe(false))
+    fireEvent.click(saveButton())
+
+    await waitFor(() => expect(modifyCatalog).toHaveBeenCalledTimes(2))
+    const body = vi.mocked(modifyCatalog).mock.calls[1][1]
+    expect(body.name).toEqual({ en: 'Summer sale' })
+    expect(body.mixins).toEqual(savedOnce.mixins)
+    expect(body.metadata.mixins).toEqual(savedOnce.metadata.mixins)
+    expect(body.metadata.version).toBe(4)
+  })
+
+  it('keeps unsaved catalog form edits when a mixin tab is saved', async () => {
+    await openSummer()
+    type(nameInput(), 'Summer sale')
+
+    await mixinsForm.onEdit?.({ code: 'S-2' }, { key: 'erp', url: ERP_V2 })
+    await waitFor(() => expect(fetchCatalog).toHaveBeenCalledTimes(2))
+
+    expect(nameInput().value).toBe('Summer sale')
+    await waitFor(() => expect(saveButton().disabled).toBe(false))
+    // The tab save sent the loaded name, not the unsaved one.
+    expect(vi.mocked(modifyCatalog).mock.calls[0][1].name).toEqual({
+      en: 'Summer',
+    })
+  })
+
+  it('shows an error and changes nothing when a mixin tab save fails', async () => {
+    vi.mocked(modifyCatalog).mockRejectedValueOnce(new Error('boom'))
+    await openSummer()
+
+    await mixinsForm.onEdit?.({ code: 'S-2' }, { key: 'erp', url: ERP_V2 })
+
+    expect(toast.showError).toHaveBeenCalledWith(
+      'Something went wrong. Check form data or try later.',
+      undefined
+    )
+    expect(toast.showSuccess).not.toHaveBeenCalled()
+    expect(fetchCatalog).toHaveBeenCalledTimes(1)
+    expect(mixinsForm.loadMixins).toHaveBeenCalledTimes(1)
+
+    type(nameInput(), 'Summer sale')
+    await waitFor(() => expect(saveButton().disabled).toBe(false))
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(modifyCatalog).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(modifyCatalog).mock.calls[1][1].mixins).toEqual(
+      withMixins.mixins
+    )
+  })
 })

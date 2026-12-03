@@ -34,6 +34,7 @@ export default {
     ascsv: 'Export as .CSV',
   },
   download: 'Download',
+  copied: 'Copied',
   contentLanguageTooltip:
     'This is the language for content in tables, form fields etc.',
   localizedInput: {
@@ -59,6 +60,17 @@ export default {
   tableExtensions: {
     columns: 'Columns',
     saveError: 'Failed to save column settings',
+    mixins: 'Mixins',
+    selectMixin: 'Select a Mixin',
+    addCustomMixin: 'Add custom mixin',
+    addCustomMixinDialog: {
+      titleCreate: 'Add Custom Mixin Column',
+      titleEdit: 'Edit Custom Mixin Column',
+      columnLabel: 'Column Label',
+      columnKey: 'Column Key',
+      confirmCreate: 'Save Column',
+      confirmEdit: 'Save Column',
+    },
   },
   toasts: {
     errorUploadAssets: 'Error while uploading assets',

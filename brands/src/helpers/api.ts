@@ -188,6 +188,39 @@ export const makeCall = async <T>(
   }
 }
 
+/**
+ * Returns a function that starts a new request and hands back an
+ * `isLatest()` check, so callers can drop responses from requests that a
+ * newer one has superseded.
+ */
+export const createRequestTracker = () => {
+  let latest = 0
+  return () => {
+    const id = ++latest
+    return () => id === latest
+  }
+}
+
+/**
+ * Runs `load` and passes its result (or error) on only while it is still the
+ * tracker's latest request, so a slow response for an earlier route or tenant
+ * cannot overwrite the current one.
+ */
+export const loadLatest = async <T>(
+  trackRequest: ReturnType<typeof createRequestTracker>,
+  load: () => Promise<T>,
+  onSuccess: (value: T) => void,
+  onError: (error: unknown) => void
+): Promise<void> => {
+  const isLatest = trackRequest()
+  try {
+    const value = await load()
+    if (isLatest()) onSuccess(value)
+  } catch (e: unknown) {
+    if (isLatest()) onError(e)
+  }
+}
+
 export const mapParamsToQ = (params: Record<string, unknown>): string => {
   return Object.entries(params)
     .map(([key, value]) => `${key}:${value}`)

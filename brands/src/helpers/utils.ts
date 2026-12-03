@@ -15,7 +15,7 @@ export const isNullable = (value: unknown) => {
 }
 
 export const removeObjectEmptyValues = (obj: Record<string, unknown>) => {
-  for (const key in obj) {
+  for (const key of Object.keys(obj)) {
     const value = obj[key]
     if (isObject(value)) {
       removeObjectEmptyValues(value)
@@ -69,9 +69,40 @@ export const textToTitleCase = (input: string | undefined) => {
     const camelCaseWords = word.split(
       /(?=[A-Z][a-z])|(?<=[a-z])(?=[A-Z])|(?<=[0-9])(?=[a-zA-Z])|(?<=[a-zA-Z])(?=[0-9])/
     )
+    // Join camelCase parts with spaces (MD parity) so bookedInPOS → "Booked In Pos".
     return camelCaseWords
       .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
-      .join('')
+      .join(' ')
   })
   return titleCaseWords.join(' ')
+}
+
+export const sortById = (obj1: { id: string }, obj2: { id: string }) => {
+  if (obj1.id > obj2.id) {
+    return 1
+  }
+  if (obj1.id < obj2.id) {
+    return -1
+  }
+  return 0
+}
+
+export const updateObjectField = (
+  obj: Record<string, unknown>,
+  path: string,
+  value: unknown
+) => {
+  const [key, ...rest] = path.toString().split('.')
+  if (!(key in obj)) {
+    obj[key] = {}
+  }
+  if (rest.length > 0) {
+    updateObjectField(
+      obj[key] as Record<string, unknown>,
+      rest.join('.'),
+      value
+    )
+  } else {
+    obj[key] = value
+  }
 }
