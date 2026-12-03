@@ -7,7 +7,7 @@ Management Dashboard module-federation remote that shows tenant usage charts. `s
 
 ## Remote entry
 
-`statistics/vite.config.ts` exposes `./RemoteComponent` as `remoteEntry.js` (federation name `extension`). Shared modules: `react`, `react-dom`, `react-router`, `react-i18next`, `chart.js`, `quill`. `react-router` and `quill` are also in `statistics/package.json`; no import of either was found under `statistics/src`. Vite `server` and `preview` CORS origins are `https://admin.emporix.io`, `https://dev-admin.emporix.io`, and `https://stage-admin.emporix.io`.
+`statistics/vite.config.ts` exposes `./RemoteComponent` as `remoteEntry.js` (federation name `extension`). Shared modules: `react`, `react-dom`, `react-router`, `react-i18next`, `chart.js`, `quill`. `react-router` and `quill` are also in `statistics/package.json`; no import of either was found under `statistics/src`. Vite `server` and `preview` CORS origins are `https://admin.emporix.io`, `https://dev-admin.emporix.io`, `https://stage-admin.emporix.io`, and `https://admin-preprod.emporix.io`.
 
 `statistics/src/RemoteComponent.tsx` applies `appState.language` through i18next and renders `Statistics` inside `DashboardProvider`. `statistics/src/context/Dashboard.context.tsx` stores `tenant`, `language`, and `token` (`statistics/src/models/AppState.model.ts`). Defaults when `appState` is omitted are the string `default` for all three.
 
