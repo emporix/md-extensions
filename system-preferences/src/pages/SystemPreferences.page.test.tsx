@@ -145,7 +145,7 @@ describe('System Preferences', () => {
           (value('couponPermanentDelete') as HTMLInputElement)
         ).checked
       ).toBe(true)
-      expect(getConfigurationCall).toHaveBeenCalledTimes(32)
+      expect(getConfigurationCall).toHaveBeenCalledTimes(33)
       expect(getConfigurationCall).toHaveBeenCalledWith('openAiApiToken', {
         tenant: TENANT,
       })
@@ -275,6 +275,66 @@ describe('System Preferences', () => {
       await startEditing('webhookFailureThreshold')
 
       expect(editorInput('webhookFailureThreshold').value).toBe('100')
+    })
+  })
+
+  describe('indexed products (enum without a default)', () => {
+    const KEY = 'indexing_indexedProducts'
+
+    const choose = async (option: string) => {
+      await startEditing(KEY)
+      fireEvent.click(
+        screen.getByTestId(`system-preferences-editor-${KEY}-control`)
+      )
+      const panel = await screen.findByTestId(
+        `system-preferences-editor-${KEY}-panel`
+      )
+      fireEvent.mouseDown(within(panel).getByText(option))
+    }
+
+    it('shows no value while the tenant has not set it', async () => {
+      await renderLoaded()
+      await showRow(KEY)
+
+      expect(value(KEY).textContent).toBe('')
+    })
+
+    it('shows the stored option', async () => {
+      stored[KEY] = 'DEFAULT_SITE'
+      await renderLoaded()
+      await showRow(KEY)
+
+      expect(value(KEY).textContent).toBe('DEFAULT_SITE')
+    })
+
+    it('creates the key with the chosen option as a plain string', async () => {
+      await renderLoaded()
+      await choose('VISIBLE')
+      save(KEY)
+
+      await waitFor(() =>
+        expect(createConfigurationsCall).toHaveBeenCalledWith(
+          [{ key: KEY, value: 'VISIBLE' }],
+          { tenant: TENANT }
+        )
+      )
+      expect(upsertConfiguration).not.toHaveBeenCalled()
+    })
+
+    it('updates a stored key with the chosen option as a plain string', async () => {
+      stored[KEY] = 'ALL'
+      await renderLoaded()
+      await choose('VISIBLE')
+      save(KEY)
+
+      await waitFor(() =>
+        expect(upsertConfiguration).toHaveBeenCalledWith(
+          KEY,
+          { value: 'VISIBLE' },
+          { tenant: TENANT }
+        )
+      )
+      expect(createConfigurationsCall).not.toHaveBeenCalled()
     })
   })
 

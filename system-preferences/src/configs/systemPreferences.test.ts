@@ -21,18 +21,20 @@ const translate = (bundle: unknown, path: string) =>
 describe('system preferences list', () => {
   it('lists every MD preference once, in MD order', () => {
     const keys = SYSTEM_PREFERENCES.map((preference) => preference.key)
-    expect(keys).toHaveLength(32)
+    expect(keys).toHaveLength(33)
     expect(new Set(keys).size).toBe(keys.length)
     expect(keys[0]).toBe('openAiApiToken')
     expect(keys.at(-1)).toBe('webhookNotificationEmails')
   })
 
-  it('gives every enum its options and a default among them', () => {
+  it('gives every enum its options, and any default is one of them', () => {
     for (const preference of SYSTEM_PREFERENCES.filter(
       (p) => p.type === 'ENUM'
     )) {
       expect(preference.options?.length).toBeGreaterThan(0)
-      expect(preference.options).toContain(preference.defaultValue)
+      if (preference.defaultValue !== undefined) {
+        expect(preference.options).toContain(preference.defaultValue)
+      }
     }
   })
 
@@ -129,5 +131,42 @@ describe('webhook system preferences', () => {
       expect(translations.preferences[key].name).toBeTruthy()
       expect(translations.preferences[key].description).toBeTruthy()
     }
+  })
+})
+
+describe('indexing_indexedProducts system preference', () => {
+  const KEY = 'indexing_indexedProducts'
+
+  it('lists the enum after the site-aware strategy, with three options, no default and not secured', () => {
+    const keys = SYSTEM_PREFERENCES.map((preference) => preference.key)
+    expect(keys.indexOf(KEY)).toBe(
+      keys.indexOf('indexing_siteAwareFieldsStrategy') + 1
+    )
+    expect(entryOf(KEY)).toEqual({
+      key: KEY,
+      nameKey: 'systemPreferences.preferences.indexingIndexedProducts.name',
+      descriptionKey:
+        'systemPreferences.preferences.indexingIndexedProducts.description',
+      type: 'ENUM',
+      options: ['ALL', 'DEFAULT_SITE', 'VISIBLE'],
+    })
+  })
+
+  it('has the English name and description', () => {
+    expect(en.preferences.indexingIndexedProducts.name).toBe(
+      'Products kept in search indexes'
+    )
+    expect(en.preferences.indexingIndexedProducts.description).toBe(
+      'Which sites skip the published, price and availability checks. ALL: no site is checked; unpublished, unpriced and unavailable products stay indexed and the storefront filters them. DEFAULT_SITE: only the default site keeps every product; other sites keep only products that pass the checks. VISIBLE: every site keeps only products that pass the checks. When not set, Battery Included uses ALL and Algolia, webhooks and the AI assistant use DEFAULT_SITE. Changes apply within about 10 minutes, to each product on its next update or reindex.'
+    )
+  })
+
+  it('has the German name and description', () => {
+    expect(de.preferences.indexingIndexedProducts.name).toBe(
+      'In Suchindizes behaltene Produkte'
+    )
+    expect(de.preferences.indexingIndexedProducts.description).toBe(
+      'Welche Sites die Prüfungen auf Veröffentlichung, Preis und Verfügbarkeit überspringen. ALL: keine Site wird geprüft; unveröffentlichte Produkte und Produkte ohne Preis oder Verfügbarkeit bleiben im Index, der Storefront filtert sie. DEFAULT_SITE: nur die Standard-Site behält alle Produkte; andere Sites behalten nur Produkte, die die Prüfungen bestehen. VISIBLE: jede Site behält nur Produkte, die die Prüfungen bestehen. Ohne Wert nutzt Battery Included ALL, Algolia, Webhooks und der KI-Assistent nutzen DEFAULT_SITE. Änderungen gelten nach etwa 10 Minuten, für jedes Produkt bei seiner nächsten Aktualisierung oder Neuindizierung.'
+    )
   })
 })

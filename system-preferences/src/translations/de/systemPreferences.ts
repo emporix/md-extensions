@@ -65,6 +65,11 @@ export default {
     indexingSiteAwareFieldsStrategy: {
       name: 'Indexierungsstrategie für standortbezogene Felder',
     },
+    indexingIndexedProducts: {
+      name: 'In Suchindizes behaltene Produkte',
+      description:
+        'Welche Sites die Prüfungen auf Veröffentlichung, Preis und Verfügbarkeit überspringen. ALL: keine Site wird geprüft; unveröffentlichte Produkte und Produkte ohne Preis oder Verfügbarkeit bleiben im Index, der Storefront filtert sie. DEFAULT_SITE: nur die Standard-Site behält alle Produkte; andere Sites behalten nur Produkte, die die Prüfungen bestehen. VISIBLE: jede Site behält nur Produkte, die die Prüfungen bestehen. Ohne Wert nutzt Battery Included ALL, Algolia, Webhooks und der KI-Assistent nutzen DEFAULT_SITE. Änderungen gelten nach etwa 10 Minuten, für jedes Produkt bei seiner nächsten Aktualisierung oder Neuindizierung.',
+    },
     enableCouponCodeCaseSensitivity: {
       name: 'Coupon-Code kann in Groß- und Kleinschreibung gespeichert werden',
     },

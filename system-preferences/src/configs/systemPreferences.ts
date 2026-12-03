@@ -99,6 +99,14 @@ export const SYSTEM_PREFERENCES: readonly SystemPreferenceDefinition[] = [
     type: 'TEXT',
   },
   {
+    key: 'indexing_indexedProducts',
+    nameKey: 'systemPreferences.preferences.indexingIndexedProducts.name',
+    descriptionKey:
+      'systemPreferences.preferences.indexingIndexedProducts.description',
+    type: 'ENUM',
+    options: ['ALL', 'DEFAULT_SITE', 'VISIBLE'],
+  },
+  {
     key: 'enableCouponCodeCaseSensitivity',
     nameKey:
       'systemPreferences.preferences.enableCouponCodeCaseSensitivity.name',

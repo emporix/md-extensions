@@ -7,7 +7,7 @@ Management Dashboard (MD) System Preferences as a Vite federated remote, extract
 
 ## Preferences
 
-`SYSTEM_PREFERENCES` (`system-preferences/src/configs/systemPreferences.ts`) is MD's list of 32 keys, in MD order. Each has a `type` (`TEXT`, `PASSWORD`, `BOOLEAN`, `NUMBER`, `ENUM`, `LIST`), a translation `nameKey`, and optionally a `descriptionKey` (shown as an info tooltip), a `defaultValue` (shown while the tenant has no value), `options` (enums) and `secured`. Only `openAiApiToken` is `secured` (`PASSWORD`). Adding a preference means adding an entry and its EN and DE `systemPreferences.preferences.*` texts.
+`SYSTEM_PREFERENCES` (`system-preferences/src/configs/systemPreferences.ts`) is MD's list of 33 keys, in MD order. Each has a `type` (`TEXT`, `PASSWORD`, `BOOLEAN`, `NUMBER`, `ENUM`, `LIST`), a translation `nameKey`, and optionally a `descriptionKey` (shown as an info tooltip), a `defaultValue` (shown while the tenant has no value), `options` (enums) and `secured`. Only `openAiApiToken` is `secured` (`PASSWORD`). Adding a preference means adding an entry and its EN and DE `systemPreferences.preferences.*` texts.
 
 ## API
 

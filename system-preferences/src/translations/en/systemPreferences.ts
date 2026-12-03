@@ -64,6 +64,11 @@ export default {
     indexingSiteAwareFieldsStrategy: {
       name: 'Indexing strategy for site aware fields',
     },
+    indexingIndexedProducts: {
+      name: 'Products kept in search indexes',
+      description:
+        'Which sites skip the published, price and availability checks. ALL: no site is checked; unpublished, unpriced and unavailable products stay indexed and the storefront filters them. DEFAULT_SITE: only the default site keeps every product; other sites keep only products that pass the checks. VISIBLE: every site keeps only products that pass the checks. When not set, Battery Included uses ALL and Algolia, webhooks and the AI assistant use DEFAULT_SITE. Changes apply within about 10 minutes, to each product on its next update or reindex.',
+    },
     enableCouponCodeCaseSensitivity: {
       name: 'Coupon code can be saved both in upper and lower case',
     },
