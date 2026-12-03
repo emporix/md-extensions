@@ -39,16 +39,17 @@ const useClassificationsColumns = () => {
         field: 'validity.from',
         filter: true,
         dataType: 'date',
-        filterMatchMode: FilterMatchMode.EQUALS,
+        // Valid From and Valid To are the two ends of one range: valid from
+        // the picked day on
+        filterMatchMode: FilterMatchMode.GREATER_THAN_OR_EQUAL_TO,
         sortable: true,
         showFilterMenu: false,
         showClearButton: false,
         body: (classification: Category) => (
           <DateValue date={classification.validity?.from} />
         ),
-        // A range of days; one day is the same day picked twice
         filterElement: (options: DataTableColumnFilterElementOptions) => (
-          <DateFilterTemplate filterOptions={options} selectionMode="range" />
+          <DateFilterTemplate filterOptions={options} />
         ),
       },
       {
@@ -57,7 +58,8 @@ const useClassificationsColumns = () => {
         field: 'validity.to',
         filter: true,
         dataType: 'date',
-        filterMatchMode: FilterMatchMode.EQUALS,
+        // Valid up to the end of the picked day
+        filterMatchMode: FilterMatchMode.LESS_THAN_OR_EQUAL_TO,
         sortable: true,
         showFilterMenu: false,
         showClearButton: false,
@@ -65,7 +67,7 @@ const useClassificationsColumns = () => {
           <DateValue date={classification.validity?.to} />
         ),
         filterElement: (options: DataTableColumnFilterElementOptions) => (
-          <DateFilterTemplate filterOptions={options} selectionMode="range" />
+          <DateFilterTemplate filterOptions={options} />
         ),
       },
     ],

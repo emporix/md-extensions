@@ -11,10 +11,16 @@ import {
 import '../../translations/i18n'
 import { DateFilterTemplate } from './DateFilterTemplate'
 
-/** Picks `days` of the shown month in the filter's calendar; resolves to the value it applies. */
+/**
+ * Picks `days` of the shown month in the filter's calendar, for a column with
+ * `matchMode`; resolves to the value it applies.
+ */
 const pickDays = async (
   days: string[],
-  selectionMode: 'single' | 'range' = 'single'
+  {
+    matchMode,
+    selectionMode = 'single',
+  }: { matchMode?: string; selectionMode?: 'single' | 'range' } = {}
 ) => {
   let applied: unknown
   const { container } = render(
@@ -24,6 +30,7 @@ const pickDays = async (
         {
           value: null,
           index: 0,
+          filterModel: { value: null, matchMode },
           filterApplyCallback: (value: unknown) => {
             applied = value
           },
@@ -48,7 +55,7 @@ const pickDays = async (
     fireEvent.click(cell)
   }
   await waitFor(() => expect(applied).toBeDefined())
-  return applied as [string, string]
+  return applied
 }
 
 /** The `q` of one list request, sent through the real api-calls client. */
@@ -85,7 +92,7 @@ describe('Valid from / Valid to day filter request', () => {
   // COP-7480: a picked day is the whole local day, from its local midnight
   // (included: a date picker saves a day as that instant) to the next one
   it('sends the picked day from its local midnight to the next one', async () => {
-    const picked = await pickDays(['17'])
+    const picked = (await pickDays(['17'])) as [string, string]
     const start = new Date(picked[0])
     const nextMidnight = new Date(
       start.getFullYear(),
@@ -104,9 +111,39 @@ describe('Valid from / Valid to day filter request', () => {
     )
   })
 
-  // A picked range covers its first and its last day whole
+  // Valid From and Valid To are the two ends of one range: Valid From is the
+  // picked day on (gte), Valid To up to the end of the picked day (lte)
+  it('sends Valid From as the picked day on and Valid To up to the end of its day', async () => {
+    const from = await pickDays(['17'], { matchMode: 'gte' })
+    cleanup()
+    const to = await pickDays(['23'], { matchMode: 'lte' })
+    expect([typeof from, typeof to]).toEqual(['string', 'string'])
+    const start = new Date(from as string)
+    const end = new Date(to as string)
+    const afterEnd = new Date(
+      end.getFullYear(),
+      end.getMonth(),
+      end.getDate() + 1
+    ).toISOString()
+
+    const q = await listQuery({
+      'validity.from': { value: from, matchMode: 'gte' },
+      'validity.to': { value: to, matchMode: 'lte' },
+    })
+
+    expect([start.getDate(), start.getHours(), end.getDate()]).toEqual([
+      17, 0, 23,
+    ])
+    expect(q).toContain(`validity.from:>="${start.toISOString()}"`)
+    expect(q).toContain(`validity.to:<"${afterEnd}"`)
+  })
+
+  // The range mode stays for a column that holds one date: a picked range
+  // covers its first and its last day whole
   it('sends a picked range from the first local midnight to the one after the last day', async () => {
-    const picked = await pickDays(['1', '5'], 'range')
+    const picked = (await pickDays(['1', '5'], {
+      selectionMode: 'range',
+    })) as [string, string]
     const [start, end] = picked.map((value) => new Date(value))
     const afterLastDay = new Date(
       end.getFullYear(),
