@@ -30,7 +30,7 @@ const CouponRedemptionsForm = () => {
         control={control}
         rules={{ validate: validateRedemptionLimit }}
         render={({ field, fieldState }) => (
-          <div className={styles.half}>
+          <div className={styles.redemptionField}>
             <InputNumber
               inputId="coupon-max-redemptions"
               label={t(`${KEY}.maxRedemptions`)}
@@ -62,7 +62,7 @@ const CouponRedemptionsForm = () => {
               : validateRedemptionLimit(value),
         }}
         render={({ field, fieldState }) => (
-          <div className={styles.half}>
+          <div className={styles.redemptionField}>
             <InputNumber
               inputId="coupon-max-redemptions-per-customer"
               label={t(`${KEY}.maxRedemptionsPerCustomer`)}
