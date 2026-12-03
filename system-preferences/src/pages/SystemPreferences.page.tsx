@@ -207,7 +207,6 @@ const SystemPreferencesPage = () => {
     if (row.type === 'BOOLEAN') {
       return (
         <InputSwitch
-          className={styles.readOnlySwitch}
           checked={toBoolean(currentValue(row))}
           disabled
           aria-label={row.name}
