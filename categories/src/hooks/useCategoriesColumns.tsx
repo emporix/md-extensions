@@ -113,9 +113,11 @@ const useCategoriesColumns = () => {
         field: 'validity.from',
         // The Category Service field; MD's `validityFrom` matched nothing.
         filterField: 'validity.from',
-        // A range of days; one day is the same day picked twice
+        // Valid from and Valid to are the two ends of one range: valid from
+        // the picked day on
+        filterMatchMode: 'gte',
         filterElement: (options: DataTableColumnFilterElementOptions) => (
-          <DateFilterTemplate filterOptions={options} selectionMode="range" />
+          <DateFilterTemplate filterOptions={options} />
         ),
         filter: true,
         showFilterMenu: false,
@@ -134,8 +136,10 @@ const useCategoriesColumns = () => {
         header: t(`${TABLE_COLUMNS_PATH}.validity.to`),
         field: 'validity.to',
         filterField: 'validity.to',
+        // Valid up to the end of the picked day
+        filterMatchMode: 'lte',
         filterElement: (options: DataTableColumnFilterElementOptions) => (
-          <DateFilterTemplate filterOptions={options} selectionMode="range" />
+          <DateFilterTemplate filterOptions={options} />
         ),
         filter: true,
         showFilterMenu: false,

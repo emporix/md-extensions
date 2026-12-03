@@ -68,6 +68,7 @@ CORS is already configured. `vite.config.ts` keeps one shared `corsOrigins` whit
 - `https://admin.emporix.io`
 - `https://dev-admin.emporix.io`
 - `https://stage-admin.emporix.io`
+- `https://admin-preprod.emporix.io`
 - `http://localhost:4200` (the Management Dashboard dev server)
 
 Every `build*` script first runs `scripts/ensure-cors-origin.mjs`, which checks that the dashboard origin for that mode is in the whitelist. The origin comes from `CORS_ORIGIN`, else `VITE_DASHBOARD_ORIGIN` in `.env.{mode}` / `.env`, else `https://admin.emporix.io`. If it is missing, the script asks to add it in an interactive terminal and fails the build otherwise. Run the check on its own with:

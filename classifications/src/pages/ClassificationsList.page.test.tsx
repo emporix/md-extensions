@@ -353,8 +353,8 @@ describe('Classifications list', () => {
       await waitFor(() =>
         expect(vi.mocked(getCategories).mock.lastCall?.[1]).toMatchObject({
           filters: {
-            'validity.from': { value: null, matchMode: 'equals' },
-            'validity.to': { value: null, matchMode: 'equals' },
+            'validity.from': { value: null, matchMode: 'gte' },
+            'validity.to': { value: null, matchMode: 'lte' },
           },
         })
       )
@@ -379,25 +379,39 @@ describe('Classifications list', () => {
       }
     }
 
-    // Valid From and Valid To take a range of days; one day is the same day
-    // picked twice
-    it('sends a picked Valid From and Valid To range on that field', async () => {
+    // Valid From and Valid To are the two ends of one range: Valid From is the
+    // picked day on (gte), Valid To up to the end of the picked day (lte)
+    it('sends the day picked in Valid From as gte and in Valid To as lte', async () => {
       renderList()
       await screen.findByText('Slim')
       const [validFrom, validTo] = table().querySelectorAll<HTMLInputElement>(
         'thead .p-calendar input'
       )
-      const filterDays = (key: string) =>
-        (
-          vi.mocked(getCategories).mock.lastCall?.[1].filters?.[key]
-            ?.value as string[]
-        ).map((value) => new Date(value).getDate())
+      const lastFilter = (key: string) =>
+        vi.mocked(getCategories).mock.lastCall?.[1].filters?.[key]
+      const today = new Date()
+      const dayOfShownMonth = (day: number) =>
+        new Date(today.getFullYear(), today.getMonth(), day).toISOString()
 
-      await pickDays(validFrom, ['11', '15'])
-      await waitFor(() => expect(filterDays('validity.from')).toEqual([11, 15]))
+      await pickDays(validFrom, ['11'])
+      await waitFor(() =>
+        expect(lastFilter('validity.from')).toMatchObject({
+          value: dayOfShownMonth(11),
+          matchMode: 'gte',
+        })
+      )
 
-      await pickDays(validTo, ['17', '17'])
-      await waitFor(() => expect(filterDays('validity.to')).toEqual([17, 17]))
+      await pickDays(validTo, ['17'])
+      await waitFor(() =>
+        expect(lastFilter('validity.to')).toMatchObject({
+          value: dayOfShownMonth(17),
+          matchMode: 'lte',
+        })
+      )
+      expect(lastFilter('validity.from')).toMatchObject({
+        value: dayOfShownMonth(11),
+        matchMode: 'gte',
+      })
     })
 
     it('opens a classification on row click and on row edit', async () => {
