@@ -9,6 +9,8 @@ Management Dashboard (MD) System Preferences as a Vite federated remote, extract
 
 `SYSTEM_PREFERENCES` (`system-preferences/src/configs/systemPreferences.ts`) is MD's list of 33 keys, in MD order. Each has a `type` (`TEXT`, `PASSWORD`, `BOOLEAN`, `NUMBER`, `ENUM`, `LIST`), a translation `nameKey`, and optionally a `descriptionKey` (shown as an info tooltip), a `defaultValue` (shown while the tenant has no value), `options` (enums) and `secured`. Only `openAiApiToken` is `secured` (`PASSWORD`). Adding a preference means adding an entry and its EN and DE `systemPreferences.preferences.*` texts.
 
+Two indexing keys need care (from MD COP-7629). `indexing_indexedProducts` (ENUM `ALL` | `DEFAULT_SITE` | `VISIBLE`) has no default on purpose: the indexing service applies a per-search-provider default and reads the plain string within about 10 minutes; it decides which sites skip the published, price and availability checks. `indexing_siteAwareFieldsStrategy` is `TEXT` and saves a plain string, while the indexing service reads an object `{strategy}`, so a value saved here falls back to `SPLIT` there; fixing that is a separate ticket.
+
 ## API
 
 `useConfigurationApi` (`system-preferences/src/hooks/api/configuration.ts`) binds the `@emporix/api-calls` 1.7.1 configuration calls to the host tenant (`options.tenant`): `getConfigurationCall` (`./next`), `createConfigurationsCall` (`./next`, one entry, with `secured: true` for a secured key), `upsertConfiguration` (`./platform`: PUT, and a POST when the PUT answers 404, as MD's update did), `deleteConfigurationCall` (`./next`). The client is created with `createApiCredentials` (`system-preferences/src/api/bootstrap.ts`, as in `sites-settings`).
