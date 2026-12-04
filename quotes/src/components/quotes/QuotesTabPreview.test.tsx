@@ -1077,8 +1077,8 @@ describe('QuotesTabPreview', () => {
 
       describe('German plural of the unpriced warning', () => {
         it.each([
-          [1, 'Die Summen enthalten 1 Position ohne Preis'],
-          [2, 'Die Summen enthalten 2 Positionen ohne Preis'],
+          [1, '1 Position ohne Preis ist in den Summen nicht enthalten'],
+          [2, '2 Positionen ohne Preis sind in den Summen nicht enthalten'],
         ])('%i unpriced item(s)', async (count, expected) => {
           await i18n.changeLanguage('de')
           const value = unpricedQuote()
