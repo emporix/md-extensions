@@ -102,4 +102,32 @@ describe('quote improvement texts (COP-7125)', () => {
     )
     expect(en.quotes.priceOnRequest).toBe('No price')
   })
+
+  // The German warning once lost its "nicht" and said the totals include the
+  // unpriced items.
+  it('says in German that the totals leave unpriced items out', () => {
+    expect(de.quotes.tabs.preview.unpricedWarning_one).toBe(
+      '{{count}} Position ohne Preis ist in den Summen nicht enthalten'
+    )
+    expect(de.quotes.tabs.preview.unpricedWarning_other).toBe(
+      '{{count}} Positionen ohne Preis sind in den Summen nicht enthalten'
+    )
+  })
+
+  // The Create and Approve tooltip is one sentence: the intro, a colon, then
+  // the reasons joined by commas, so every reason starts in lower case.
+  it.each([
+    ['en', en],
+    ['de', de],
+  ])('starts every %s tooltip reason in lower case', (_, language) => {
+    const approval = language.quotes.tabs.approval
+    for (const reason of [
+      approval.missingItems,
+      approval.missingPrice_one,
+      approval.missingPrice_other,
+      approval.missingAddress,
+    ]) {
+      expect(reason.charAt(0)).not.toMatch(/[A-ZÄÖÜ]/)
+    }
+  })
 })

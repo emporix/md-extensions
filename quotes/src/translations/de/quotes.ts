@@ -152,9 +152,10 @@ export default {
       subtotal: 'Zwischensumme',
       fallbackCountryNotice:
         'Das Angebot hat keine Adresse, daher wurden die Preise mit {{country}} abgeglichen. Produkte ohne Preis haben möglicherweise Preise für andere Länder.',
-      unpricedWarning_one: 'Die Summen enthalten {{count}} Position ohne Preis',
+      unpricedWarning_one:
+        '{{count}} Position ohne Preis ist in den Summen nicht enthalten',
       unpricedWarning_other:
-        'Die Summen enthalten {{count}} Positionen ohne Preis',
+        '{{count}} Positionen ohne Preis sind in den Summen nicht enthalten',
       taxClassPlaceholder: 'Steuerklasse wählen',
       taxClassesLoadError:
         'Steuerklassen konnten nicht geladen werden, daher kann keine Steuerklasse gewählt werden. Falls vorhanden, wird die Katalog-Steuerklasse des Produkts verwendet.',
@@ -194,10 +195,10 @@ export default {
       pendingBtn: 'Als ausstehendes Angebot speichern',
       sendToCustomerBtn: 'Angebot an den Kunden senden',
       incompleteIntro: 'Das Angebot kann noch nicht erstellt werden:',
-      missingItems: 'Das Angebot enthält keine Produkte',
+      missingItems: 'das Angebot enthält keine Produkte',
       missingPrice_one: '{{count}} Produkt hat keinen Preis',
       missingPrice_other: '{{count}} Produkte haben keinen Preis',
-      missingAddress: 'Die Rechnungs- oder Lieferadresse fehlt',
+      missingAddress: 'die Rechnungs- oder Lieferadresse fehlt',
       approveBtn: 'Angebot freigeben',
       declineBtn: 'Angebot ablehnen',
     },
