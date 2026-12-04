@@ -33,6 +33,9 @@ import { useConfiguration } from '../../context/ConfigurationProvider'
 import { useDashboardContext } from '../../context/Dashboard.context'
 import { EmployeeDomains } from '../../configs/accessControls'
 import { labelDetailPath } from '../../constants/paths'
+import { useLocalizedValue } from '../../hooks/useLocalizedValue'
+import { displayOnlyMixinColumns } from '../../helpers/tables'
+import { SchemaType } from '../../models/Schema.model'
 import styles from './LabelsTable.module.scss'
 
 /** Configuration key the column-visibility preference is stored under. */
@@ -50,7 +53,8 @@ const LabelsTable = () => {
   const location = useLocation()
   const { hasPermission } = usePermissions()
   const canManage = hasPermission(EmployeeDomains.LABELS_MANAGER)
-  const { fetchTableConfiguration } = useConfiguration()
+  const { fetchTableConfiguration, getTableMixinColumns } = useConfiguration()
+  const { getUiLangValue } = useLocalizedValue()
   const { tenant } = useDashboardContext()
 
   const { paginationParams, onPageCallback, onFilterCallback, onSortCallback } =
@@ -150,10 +154,16 @@ const LabelsTable = () => {
     totalRecords: totalCount,
   }
 
-  const shownColumns = filterVisibleColumns(
-    columns,
-    fetchTableConfiguration(CONFIGURATION_KEY)
-  )
+  const shownColumns = [
+    ...filterVisibleColumns(
+      columns,
+      fetchTableConfiguration(CONFIGURATION_KEY)
+    ),
+    ...displayOnlyMixinColumns(
+      getTableMixinColumns(CONFIGURATION_KEY),
+      getUiLangValue
+    ),
+  ]
 
   return (
     <>
@@ -169,6 +179,7 @@ const LabelsTable = () => {
           tableConfigurationKey={CONFIGURATION_KEY}
           tableColumns={columns.map((column) => column.field ?? '')}
           tableName="labels.table.columns"
+          schemaType={SchemaType.LABEL}
           managerPermission={canManage}
         />
       </div>

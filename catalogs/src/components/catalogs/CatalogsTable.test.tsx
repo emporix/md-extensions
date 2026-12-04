@@ -9,7 +9,11 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { fetchCatalogs, removeCatalog } from '@emporix/api-calls'
+import {
+  fetchCatalogs,
+  getSchemasCall,
+  removeCatalog,
+} from '@emporix/api-calls'
 import i18n from '../../translations/i18n'
 import { EmployeeDomains } from '../../configs/accessControls'
 import { renderAt } from '../../test/renderWithRouter'
@@ -22,6 +26,7 @@ const toast = vi.hoisted(() => ({
 const permissions = vi.hoisted(() => ({ granted: [] as string[] }))
 const configuration = vi.hoisted(() => ({
   saved: [] as { key: string; visible: boolean }[],
+  mixins: [] as { key: string; label: Record<string, string>; type: string }[],
   // Stable reference: TableExtensions re-reads its columns when it changes.
   tableConfigurations: [] as unknown[],
   update: vi.fn(),
@@ -33,6 +38,7 @@ vi.mock('@emporix/api-calls', () => ({
   createNewCatalog: vi.fn(),
   modifyCatalog: vi.fn(),
   removeCatalog: vi.fn(),
+  getSchemasCall: vi.fn(),
 }))
 
 vi.mock('../../context/PermissionsProvider', () => ({
@@ -50,6 +56,8 @@ vi.mock('../../context/ConfigurationProvider', () => ({
       key === 'ext_catalogs'
         ? configuration.saved.filter((c) => c.visible).map((c) => c.key)
         : [],
+    getTableMixinColumns: (key: string) =>
+      key === 'ext_catalogs' ? configuration.mixins : [],
     updateTableConfiguration: configuration.update,
   }),
 }))
@@ -66,6 +74,7 @@ const catalogs = [
     id: 'summer',
     name: { en: 'Summer', de: 'Sommer' },
     status: 'visible',
+    mixins: { erp: { code: 'S-1' } },
     publishedSites: ['main'],
     visibility: { visible: true, from: '2026-06-01T00:00:00.000Z' },
     metadata: { updatedAt: '2026-05-01T10:00:00.000Z' },
@@ -88,8 +97,10 @@ const catalogs = [
   },
 ]
 
-const renderList = (tenant = 'tenant-a') =>
-  renderAt('/', { list: <CatalogsPage />, detail: <div>detail</div> }, tenant)
+const renderList = (tenant = 'tenant-a', contentLanguage?: string) =>
+  renderAt('/', { list: <CatalogsPage />, detail: <div>detail</div> }, tenant, {
+    contentLanguage,
+  })
 
 const table = () => screen.getByTestId('catalogs-table')
 
@@ -139,7 +150,9 @@ describe('Catalogs list', () => {
       EmployeeDomains.CATALOGS_MANAGER,
     ]
     configuration.saved = []
+    configuration.mixins = []
     configuration.update.mockResolvedValue(undefined)
+    vi.mocked(getSchemasCall).mockResolvedValue([])
     vi.mocked(fetchCatalogs).mockResolvedValue({
       values: catalogs as never,
       totalRecords: 23,
@@ -173,6 +186,92 @@ describe('Catalogs list', () => {
     )
   })
 
+  // COP-7488: the host passes the content language as the tenant configuration
+  // spells it (`de-at`), the service stores BCP-47 keys (`de-AT`).
+  describe('content language', () => {
+    const catalogNames = () => {
+      const nameColumn = headers().findIndex((text) =>
+        text.includes('Catalog name')
+      )
+      return within(table())
+        .getAllByRole('row')
+        .slice(-3)
+        .map((row) => row.querySelectorAll('td')[nameColumn]?.textContent)
+    }
+
+    beforeEach(() => {
+      vi.mocked(fetchCatalogs).mockResolvedValue({
+        values: [
+          { ...catalogs[0], name: { en: 'Summer', 'de-AT': 'Sommer AT' } },
+          catalogs[1],
+          { ...catalogs[2], name: {} },
+        ] as never,
+        totalRecords: 3,
+      })
+    })
+
+    // Scenario 1
+    it('shows the name saved under de-AT when the content language is de-at', async () => {
+      renderList('tenant-a', 'de-at')
+
+      expect(await screen.findByText('Sommer AT')).toBeTruthy()
+    })
+
+    // Scenario 2: no other language stands in for a missing name
+    it('shows -- for a catalog without a name in the content language', async () => {
+      renderList('tenant-a', 'de-at')
+      await screen.findByText('Sommer AT')
+
+      expect(catalogNames()).toEqual(['Sommer AT', '--', '--'])
+    })
+
+    // Scenario 2: the name filter and sort follow the name the list shows
+    it('filters and sorts by the name in the content language', async () => {
+      renderList('tenant-a', 'de-at')
+      await screen.findByText('Sommer AT')
+
+      fireEvent.change(textFilters()[0], { target: { value: 'Som' } })
+      await waitFor(() =>
+        expect(lastQuery().filters?.['name.de-AT']?.value).toBe('Som')
+      )
+      expect(lastQuery().filters).not.toHaveProperty(['name.en'])
+      expect(lastQuery().filters).not.toHaveProperty(['name'])
+
+      const nameHeader = within(table())
+        .getAllByRole('columnheader')
+        .find((header) => header.textContent?.includes('Catalog name'))
+      if (!nameHeader) throw new Error('no name header')
+      fireEvent.click(nameHeader)
+      await waitFor(() => expect(lastQuery().sortField).toBe('name.de-AT'))
+    })
+
+    // Scenario 2: another content language starts the list over in that
+    // language; no request pairs the old filter with the new language
+    it('starts the list over when the content language changes', async () => {
+      const { switchContentLanguage } = renderList('tenant-a', 'en')
+      await screen.findByText('Summer')
+      fireEvent.change(textFilters()[0], { target: { value: 'Su' } })
+      await waitFor(() =>
+        expect(lastQuery().filters?.['name.en']?.value).toBe('Su')
+      )
+      const callsBefore = vi.mocked(fetchCatalogs).mock.calls.length
+
+      switchContentLanguage('de-at')
+
+      expect(await screen.findByText('Sommer AT')).toBeTruthy()
+      await waitFor(() =>
+        expect(vi.mocked(fetchCatalogs).mock.calls.length).toBeGreaterThan(
+          callsBefore
+        )
+      )
+      const queriesAfter = vi
+        .mocked(fetchCatalogs)
+        .mock.calls.slice(callsBefore)
+        .map(([, query]) => JSON.stringify(query))
+      expect(queriesAfter.filter((query) => query.includes('Su'))).toEqual([])
+    })
+  })
+
   it('shows one site code, a count for several sites, and a dash for none', async () => {
     renderList()
     await screen.findByText('Summer')
@@ -182,7 +281,7 @@ describe('Catalogs list', () => {
     expect(within(rowFor('Draft')).getByText('-')).toBeTruthy()
   })
 
-  it('reloads with the name filter in the UI language and the site filter', async () => {
+  it('reloads with the name filter and the site filter', async () => {
     renderList()
     await screen.findByText('Summer')
 
@@ -208,8 +307,72 @@ describe('Catalogs list', () => {
     if (!nameHeader) throw new Error('no name header')
     fireEvent.click(nameHeader)
 
-    await waitFor(() => expect(lastQuery().sortField).toBe('name'))
+    // The Catalog Service orders by one language, not by the whole name map
+    await waitFor(() => expect(lastQuery().sortField).toBe('name.en'))
     expect(lastQuery().sortOrder).toBe(1)
+  })
+
+  describe('sort order', () => {
+    const nameHeader = () => {
+      const header = within(table())
+        .getAllByRole('columnheader')
+        .find((cell) => cell.textContent?.includes('Catalog name'))
+      if (!header) throw new Error('no name header')
+      return header
+    }
+
+    // The Catalog Service sorts by creation date as `createdAt`; it ignores
+    // `metadata.createdAt`
+    it('opens with the newest catalogs first', async () => {
+      renderList()
+      await screen.findByText('Summer')
+
+      expect(vi.mocked(fetchCatalogs).mock.calls[0]?.[1]).toMatchObject({
+        sortField: 'createdAt',
+        sortOrder: -1,
+      })
+    })
+
+    it('returns to newest first on the third click of a sorted column', async () => {
+      renderList()
+      await screen.findByText('Summer')
+
+      fireEvent.click(nameHeader())
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          sortField: 'name.en',
+          sortOrder: 1,
+        })
+      )
+      fireEvent.click(nameHeader())
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          sortField: 'name.en',
+          sortOrder: -1,
+        })
+      )
+      fireEvent.click(nameHeader())
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          sortField: 'createdAt',
+          sortOrder: -1,
+        })
+      )
+    })
+
+    // The filter reaches the list after a delay; a sort clicked meanwhile stays
+    it('keeps a sort click made while a filter change is still pending', async () => {
+      renderList()
+      await screen.findByText('Summer')
+
+      fireEvent.change(textFilters()[0], { target: { value: 'Sum' } })
+      fireEvent.click(nameHeader())
+
+      await waitFor(() =>
+        expect(lastQuery().filters?.['name.en']?.value).toBe('Sum')
+      )
+      expect(lastQuery()).toMatchObject({ sortField: 'name.en', sortOrder: 1 })
+    })
   })
 
   it('loads the requested page', async () => {
@@ -282,6 +445,106 @@ describe('Catalogs list', () => {
       ['visibilityEnd', true],
       ['lastPublished', true],
     ])
+  })
+
+  describe('mixin columns', () => {
+    const erpCode = {
+      key: 'erp.code',
+      label: { en: 'ERP code' },
+      type: 'TEXT',
+    }
+
+    it("shows a saved mixin column with each catalog's value, without filter or sort", async () => {
+      configuration.mixins = [erpCode]
+      renderList()
+      await screen.findByText('Summer')
+
+      expect(headers()).toContain('ERP code')
+      expect(within(rowFor('Summer')).getByText('S-1')).toBeTruthy()
+      const header = within(table())
+        .getAllByRole('columnheader')
+        .find((cell) => cell.textContent?.includes('ERP code'))
+      expect(header?.getAttribute('aria-sort')).toBeNull()
+    })
+
+    it('saves a mixin attribute picked in the panel with the standard columns', async () => {
+      vi.mocked(getSchemasCall).mockResolvedValue([
+        {
+          id: 'erp',
+          name: { en: 'ERP' },
+          attributes: [{ key: 'code', name: { en: 'ERP code' }, type: 'TEXT' }],
+        },
+      ] as never)
+      renderList()
+      await screen.findByText('Summer')
+
+      fireEvent.click(screen.getByTestId('table-extensions-open'))
+      await waitFor(() =>
+        expect(getSchemasCall).toHaveBeenCalledWith('tenant-a', 'CATALOG')
+      )
+      fireEvent.click(
+        within(screen.getByTestId('mixin-columns-dropdown')).getByRole(
+          'combobox'
+        )
+      )
+      fireEvent.mouseDown(
+        await screen.findByRole('option', { name: 'erp.code' })
+      )
+      expect(await screen.findByTestId('erp.code-switch')).toBeTruthy()
+      fireEvent.click(screen.getByTestId('table-extensions-save'))
+
+      await waitFor(() => expect(configuration.update).toHaveBeenCalled())
+      const [key, config] = configuration.update.mock.calls[0]
+      expect(key).toBe('ext_catalogs')
+      expect(config.table.mixins).toEqual([erpCode])
+      expect(config.table.columns).toHaveLength(6)
+    })
+
+    it('keeps the saved mixin columns when a standard column is toggled', async () => {
+      configuration.mixins = [erpCode]
+      renderList()
+      await screen.findByText('Summer')
+
+      fireEvent.click(screen.getByTestId('table-extensions-open'))
+      fireEvent.click(
+        within(screen.getByTestId('column-toggle-status')).getByRole('switch')
+      )
+      fireEvent.click(screen.getByTestId('table-extensions-save'))
+
+      await waitFor(() => expect(configuration.update).toHaveBeenCalled())
+      const [, config] = configuration.update.mock.calls[0]
+      expect(config.table.mixins).toEqual([erpCode])
+      expect(
+        config.table.columns.find(
+          (c: { key: string; visible: boolean }) => c.key === 'status'
+        )?.visible
+      ).toBe(false)
+    })
+
+    it('keeps the mixin column choice disabled for a viewer', async () => {
+      permissions.granted = [EmployeeDomains.CATALOGS_VIEWER]
+      configuration.mixins = [erpCode]
+      renderList()
+      await screen.findByText('Summer')
+
+      fireEvent.click(screen.getByTestId('table-extensions-open'))
+      expect(
+        within(screen.getByTestId('mixin-columns-dropdown'))
+          .getByRole('combobox')
+          .getAttribute('aria-disabled')
+      ).toBe('true')
+      expect(
+        (
+          within(screen.getByTestId('erp.code-switch')).getByRole(
+            'switch'
+          ) as HTMLInputElement
+        ).disabled
+      ).toBe(true)
+      expect(
+        (screen.getByTestId('erp.code-edit-button') as HTMLButtonElement)
+          .disabled
+      ).toBe(true)
+    })
   })
 
   it('keeps add, row delete, batch delete and column save disabled for a viewer', async () => {

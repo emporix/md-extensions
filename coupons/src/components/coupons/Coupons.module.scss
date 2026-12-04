@@ -19,6 +19,13 @@
   min-width: 0;
 }
 
+// Redemption limits: side by side only when both labels fit on one line,
+// otherwise stacked, so the two inputs never sit at different heights.
+.redemptionField {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
 .full {
   flex: 1 1 100%;
   width: 100%;
@@ -83,6 +90,13 @@
   font-weight: 700;
   color: $grey-9;
   margin-bottom: 0.5rem;
+}
+
+.hint {
+  display: block;
+  margin-top: 0.25rem;
+  color: $grey-5;
+  font-size: 0.75rem;
 }
 
 .appliesToHint {

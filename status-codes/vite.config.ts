@@ -7,6 +7,7 @@ const corsOrigins = [
   'https://admin.emporix.io',
   'https://dev-admin.emporix.io',
   'https://stage-admin.emporix.io',
+  'https://admin-preprod.emporix.io',
   'http://localhost:4200',
 ]
 

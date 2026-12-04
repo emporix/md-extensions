@@ -12,6 +12,7 @@ import FeatureTogglesProvider from './context/FeatureTogglesProvider'
 import { ConfigurationProvider } from './context/ConfigurationProvider'
 import { SitesProvider } from './context/SitesProvider'
 import { UIBlockerProvider } from './context/UIBlcoker'
+import { ReferenceOptionsProvider } from './context/ReferenceOptionsProvider'
 import BrandsModule from './Brands.module'
 import BrandsPage from './pages/Brands.page'
 import BrandPage from './pages/Brand.page'
@@ -50,19 +51,24 @@ const RemoteComponent = ({
           <FeatureTogglesProvider>
             <ConfigurationProvider>
               <SitesProvider>
-                <UIBlockerProvider>
-                  <HashRouter>
-                    <Routes>
-                      <Route element={<BrandsModule />}>
-                        <Route index element={<BrandsPage />} />
-                        <Route path="add" element={<BrandPage />} />
-                        <Route path=":id" element={<BrandPage />} />
+                <ReferenceOptionsProvider>
+                  <UIBlockerProvider>
+                    <HashRouter>
+                      <Routes>
+                        <Route element={<BrandsModule />}>
+                          <Route index element={<BrandsPage />} />
+                          <Route path="add" element={<BrandPage />} />
+                          <Route path=":id" element={<BrandPage />} />
+                          <Route
+                            path="*"
+                            element={<Navigate to="/" replace />}
+                          />
+                        </Route>
                         <Route path="*" element={<Navigate to="/" replace />} />
-                      </Route>
-                      <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
-                  </HashRouter>
-                </UIBlockerProvider>
+                      </Routes>
+                    </HashRouter>
+                  </UIBlockerProvider>
+                </ReferenceOptionsProvider>
               </SitesProvider>
             </ConfigurationProvider>
           </FeatureTogglesProvider>

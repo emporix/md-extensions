@@ -7,6 +7,7 @@ const corsOrigins = [
   'https://admin.emporix.io',
   'https://dev-admin.emporix.io',
   'https://stage-admin.emporix.io',
+  'https://admin-preprod.emporix.io',
   'http://localhost:4200',
 ]
 
@@ -63,8 +64,8 @@ export default defineConfig({
   test: {
     server: {
       deps: {
-        // api-calls ships ESM with extensionless imports, which Node cannot
-        // resolve; let Vite transform it in tests, as it does in the build.
+        // Let Vite transform api-calls in tests, as it does in the build.
+        // Before 1.6.0 its ESM had extensionless imports Node could not resolve.
         inline: ['@emporix/api-calls'],
       },
     },

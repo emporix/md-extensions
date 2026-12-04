@@ -12,6 +12,7 @@ import FeatureTogglesProvider from './context/FeatureTogglesProvider'
 import { ConfigurationProvider } from './context/ConfigurationProvider'
 import { SitesProvider } from './context/SitesProvider'
 import { UIBlockerProvider } from './context/UIBlcoker'
+import { ReferenceOptionsProvider } from './context/ReferenceOptionsProvider'
 import CatalogsModule from './Catalogs.module'
 import CatalogsPage from './pages/Catalogs.page'
 import CatalogPage from './pages/Catalog.page'
@@ -38,19 +39,24 @@ const RemoteComponent = ({ appState }: RemoteComponentProps) => {
           <FeatureTogglesProvider>
             <ConfigurationProvider>
               <SitesProvider>
-                <UIBlockerProvider>
-                  <HashRouter>
-                    <Routes>
-                      <Route element={<CatalogsModule />}>
-                        <Route index element={<CatalogsPage />} />
-                        <Route path="add" element={<CatalogPage />} />
-                        <Route path=":id" element={<CatalogPage />} />
+                <ReferenceOptionsProvider>
+                  <UIBlockerProvider>
+                    <HashRouter>
+                      <Routes>
+                        <Route element={<CatalogsModule />}>
+                          <Route index element={<CatalogsPage />} />
+                          <Route path="add" element={<CatalogPage />} />
+                          <Route path=":id" element={<CatalogPage />} />
+                          <Route
+                            path="*"
+                            element={<Navigate to="/" replace />}
+                          />
+                        </Route>
                         <Route path="*" element={<Navigate to="/" replace />} />
-                      </Route>
-                      <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
-                  </HashRouter>
-                </UIBlockerProvider>
+                      </Routes>
+                    </HashRouter>
+                  </UIBlockerProvider>
+                </ReferenceOptionsProvider>
               </SitesProvider>
             </ConfigurationProvider>
           </FeatureTogglesProvider>

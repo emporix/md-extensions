@@ -50,6 +50,11 @@ const APPLIES_TO_FLAGS: Record<CouponAppliesTo, CouponAppliesToFlags> = {
   },
 }
 
+/** `true` for the options that let anonymous users redeem the coupon. */
+export const allowsAnonymousRedemption = (
+  appliesTo: CouponAppliesTo
+): boolean => APPLIES_TO_FLAGS[appliesTo].allowAnonymous
+
 const APPLIES_TO_LISTS: Record<CouponAppliesTo, CouponListFieldName[]> = {
   ALL_CUSTOMERS: [],
   REGISTERED_CUSTOMERS: [],

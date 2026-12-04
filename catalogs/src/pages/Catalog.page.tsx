@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
 import { Controller, useForm } from 'react-hook-form'
 import {
   Calendar,
@@ -21,6 +21,10 @@ import HeaderSection from '../components/shared/HeaderSection'
 import FormGrid from '../components/shared/FormGrid'
 import LocalizedInput from '../components/shared/LocalizedInput'
 import CategoriesSelector from '../components/shared/CategoriesSelector'
+import useMixinsForm, {
+  MIXINS_LOADING_TAB_ID,
+} from '../components/mixins/useMixinsForm'
+import type { MixinsFormMetadata } from '../components/mixins/helpers'
 import {
   createRequestTracker,
   getApiErrorDetails,
@@ -40,10 +44,13 @@ import { useTabs } from '../hooks/useTabs'
 import {
   createCatalogForm,
   hasName,
+  toCatalogMixinPayload,
   toCatalogPayload,
   type Catalog,
   type CatalogFormFields,
 } from '../models/Catalog.model'
+import type { Mixins } from '../models/Mixins.model'
+import { SchemaType } from '../models/Schema.model'
 import { EmployeeDomains } from '../configs/accessControls'
 import { catalogDetailPath, listPath } from '../constants/paths'
 import styles from './CatalogPage.module.scss'
@@ -57,6 +64,7 @@ const toDate = (value: string | null): Date | null =>
 const CatalogPage = () => {
   const { t, i18n } = useTranslation()
   const { id } = useParams()
+  const [searchParams] = useSearchParams()
   const { navigate } = useCustomNavigate()
   const { showSuccess, showError } = useToast()
   const { blockPanel } = useUIBlocker()
@@ -74,7 +82,6 @@ const CatalogPage = () => {
   }))
   const { getContentLangValue } = useLocalizedValue()
   const { getCatalog, createCatalog, updateCatalog } = useCatalogsApi()
-  const { activeTab, onTabChange } = useTabs(TABS, true)
   const trackRequest = useRef(createRequestTracker()).current
 
   const [catalog, setCatalog] = useState<Catalog>()
@@ -159,6 +166,78 @@ const CatalogPage = () => {
       showError(t('catalogs.toasts.error'), getApiErrorDetails(e))
     }
   }
+
+  // Latest closure, so `useMixinsForm` keeps a stable `onEdit`.
+  const saveMixinRef = useRef<
+    (data: Mixins, metadata: MixinsFormMetadata) => Promise<void>
+  >(async () => undefined)
+  saveMixinRef.current = async (data, { key, url }) => {
+    if (!catalog || !id) return
+    try {
+      await makeCall(
+        () => updateCatalog(toCatalogMixinPayload(catalog, key, data, url)),
+        blockPanel
+      )
+    } catch (e: unknown) {
+      // The mixin tab keeps the entered values.
+      showError(t('catalogs.toasts.error'), getApiErrorDetails(e))
+      return
+    }
+    showSuccess(t('catalogs.edit.toast.update.success'))
+    // The PUT returns no catalog: load the new version and mixins without
+    // the page refresh, so unsaved edits in the other tabs stay.
+    try {
+      const fetched = await makeCall(() => getCatalog(id), blockPanel)
+      setCatalog(fetched)
+      reset(createCatalogForm(fetched), {
+        keepDirtyValues: true,
+        keepDirty: true,
+      })
+    } catch (e: unknown) {
+      showError(t('catalogs.edit.errors.fetching.title'), getApiErrorDetails(e))
+    }
+  }
+
+  const { loadMixins, mixinsTabs, isMixinsLoading } = useMixinsForm({
+    type: SchemaType.CATALOG,
+    onEdit: (data, metadata) => saveMixinRef.current(data, metadata),
+    managerPermissions: !isLocked,
+  })
+
+  // Reload mixin tabs only when their data changes, so saving the catalog
+  // form does not discard unsaved edits in a mixin tab.
+  const mixinsKey = catalog
+    ? JSON.stringify([
+        catalog.id,
+        catalog.mixins ?? {},
+        catalog.metadata?.mixins ?? {},
+      ])
+    : undefined
+
+  useEffect(() => {
+    if (!catalog) return
+    void loadMixins(catalog.metadata?.mixins ?? {}, catalog.mixins ?? {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mixinsKey])
+
+  // Mixins belong to a saved catalog, as in MD.
+  const shownMixinsTabs = useMemo(
+    () => (id && catalog ? mixinsTabs : []),
+    [id, catalog, mixinsTabs]
+  )
+  const tabIds = useMemo(
+    () => [...TABS, ...shownMixinsTabs.map((tab) => tab.id)],
+    [shownMixinsTabs]
+  )
+  const { activeTab, onTabChange } = useTabs(tabIds, true)
+
+  // While mixins (re)load, a `?tab=<mixin>` URL has no matching tab yet:
+  // keep the loading placeholder selected instead of jumping to the details.
+  const urlTab = searchParams.get('tab')
+  const activeTabId =
+    isMixinsLoading && urlTab && !tabIds.includes(urlTab)
+      ? MIXINS_LOADING_TAB_ID
+      : (activeTab ?? TABS[0])
 
   const tabs: TabItem[] = [
     {
@@ -343,6 +422,7 @@ const CatalogPage = () => {
         </SectionBox>
       ),
     },
+    ...shownMixinsTabs,
   ]
 
   return (
@@ -372,7 +452,7 @@ const CatalogPage = () => {
       />
       <Tabs
         tabs={tabs}
-        activeTabId={activeTab ?? 'details'}
+        activeTabId={activeTabId}
         onTabChange={onTabChange}
         scrollable
         // Every tab stays mounted (hidden when inactive), as in the other

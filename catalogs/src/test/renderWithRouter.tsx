@@ -11,11 +11,11 @@ const LocationDisplay = () => {
   return <div data-testid="location">{location.pathname}</div>
 }
 
-const appStateFor = (tenant: string): AppState => ({
+const appStateFor = (tenant: string, contentLanguage: string): AppState => ({
   tenant,
   language: 'en',
   token: '',
-  contentLanguage: 'en',
+  contentLanguage,
   currency: DEFAULT_APP_CURRENCY,
   onError: () => {
     // NOOP
@@ -24,16 +24,22 @@ const appStateFor = (tenant: string): AppState => ({
 
 /**
  * Renders the remote's hash routes in memory, starting at `path`.
- * `switchTenant` re-renders the same tree with another host tenant, the way
- * the host does without remounting the remote.
+ * `switchTenant` and `switchContentLanguage` re-render the same tree with
+ * another host tenant or content language, the way the host does without
+ * remounting the remote. `contentLanguage` is the host's content language, as
+ * the host configuration spells it.
  */
 export const renderAt = (
   path: string,
   routes: { list: ReactNode; detail: ReactNode },
-  tenant = ''
+  tenant = '',
+  { contentLanguage = 'en' }: { contentLanguage?: string } = {}
 ) => {
-  const tree = (currentTenant: string) => (
-    <DashboardProvider appState={appStateFor(currentTenant)}>
+  const current = { tenant, contentLanguage }
+  const tree = () => (
+    <DashboardProvider
+      appState={appStateFor(current.tenant, current.contentLanguage)}
+    >
       <MemoryRouter initialEntries={[path]}>
         <RefreshValuesProvider>
           <Routes>
@@ -46,9 +52,16 @@ export const renderAt = (
       </MemoryRouter>
     </DashboardProvider>
   )
-  const result = render(tree(tenant))
+  const result = render(tree())
   return {
     ...result,
-    switchTenant: (nextTenant: string) => result.rerender(tree(nextTenant)),
+    switchTenant: (nextTenant: string) => {
+      current.tenant = nextTenant
+      result.rerender(tree())
+    },
+    switchContentLanguage: (nextLanguage: string) => {
+      current.contentLanguage = nextLanguage
+      result.rerender(tree())
+    },
   }
 }

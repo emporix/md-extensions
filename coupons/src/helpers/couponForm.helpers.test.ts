@@ -6,6 +6,7 @@ import {
   mapCouponFormToPayload,
   mapCouponToForm,
   toNumberOrNull,
+  toRedemptionLimit,
 } from './couponForm.helpers'
 
 const storedCoupon = (overrides: Partial<Coupon> = {}): Coupon =>
@@ -338,6 +339,110 @@ describe('mapCouponFormToPayload on edit', () => {
         appliesTo: 'ALL_CUSTOMERS',
         name: 'X',
       })
+    )
+  })
+})
+
+describe('redemption limits', () => {
+  it('reads stored limits and treats -1 or a missing value as unlimited', () => {
+    expect(toRedemptionLimit(5)).toBe(5)
+    expect(toRedemptionLimit(-1)).toBeNull()
+    expect(toRedemptionLimit(0)).toBeNull()
+    expect(toRedemptionLimit(undefined)).toBeNull()
+    expect(mapCouponToForm(storedCoupon())).toMatchObject({
+      maxRedemptions: 5,
+      maxRedemptionsPerCustomer: 1,
+    })
+    expect(
+      mapCouponToForm(
+        storedCoupon({ maxRedemptions: -1, maxRedemptionsPerCustomer: -1 })
+      )
+    ).toMatchObject({ maxRedemptions: null, maxRedemptionsPerCustomer: null })
+    expect(createCouponForm()).toMatchObject({
+      maxRedemptions: null,
+      maxRedemptionsPerCustomer: null,
+    })
+  })
+
+  it('sends set limits on create', () => {
+    const payload = mapCouponFormToPayload({
+      ...createCouponForm(),
+      name: 'Winter',
+      maxRedemptions: 100,
+      maxRedemptionsPerCustomer: 1,
+    })
+    expect(payload.maxRedemptions).toBe(100)
+    expect(payload.maxRedemptionsPerCustomer).toBe(1)
+  })
+
+  it('omits unlimited limits on create so the API default applies', () => {
+    const payload = mapCouponFormToPayload({
+      ...createCouponForm(),
+      name: 'Winter',
+    })
+    expect(payload).not.toHaveProperty('maxRedemptions')
+    expect(payload).not.toHaveProperty('maxRedemptionsPerCustomer')
+  })
+
+  it('omits the per-customer limit on create for anonymous audiences', () => {
+    const payload = mapCouponFormToPayload({
+      ...createCouponForm(),
+      name: 'Winter',
+      appliesTo: 'ALL_CUSTOMERS',
+      maxRedemptions: 10,
+      maxRedemptionsPerCustomer: 2,
+    })
+    expect(payload.maxRedemptions).toBe(10)
+    expect(payload).not.toHaveProperty('maxRedemptionsPerCustomer')
+  })
+
+  it('writes a changed limit and keeps the rest as stored', () => {
+    const coupon = storedCoupon()
+    const payload = mapCouponFormToPayload(
+      formFor(coupon, { maxRedemptions: 10 }),
+      coupon
+    )
+    expect(payload).toEqual({ ...coupon, maxRedemptions: 10 })
+  })
+
+  it('sends -1 for a cleared limit', () => {
+    const coupon = storedCoupon()
+    const payload = mapCouponFormToPayload(
+      formFor(coupon, {
+        maxRedemptions: null,
+        maxRedemptionsPerCustomer: null,
+      }),
+      coupon
+    )
+    expect(payload.maxRedemptions).toBe(-1)
+    expect(payload.maxRedemptionsPerCustomer).toBe(-1)
+  })
+
+  it('sends an unlimited per-customer limit when the audience allows anonymous use', () => {
+    const coupon = storedCoupon()
+    ;(['ALL_CUSTOMERS', 'SEGMENTS', 'CATEGORIES'] as const).forEach(
+      (appliesTo) => {
+        const payload = mapCouponFormToPayload(
+          formFor(coupon, {
+            appliesTo,
+            segments: ['S1'],
+            includedCategories: ['C1'],
+          }),
+          coupon
+        )
+        expect(payload.maxRedemptionsPerCustomer).toBe(-1)
+        expect(payload.maxRedemptions).toBe(5)
+      }
+    )
+  })
+
+  it('keeps a stored per-customer limit of an anonymous coupon the user did not touch', () => {
+    const coupon = storedCoupon({
+      allowAnonymous: true,
+      maxRedemptionsPerCustomer: 3,
+    })
+    expect(mapCouponFormToPayload(mapCouponToForm(coupon), coupon)).toEqual(
+      coupon
     )
   })
 })

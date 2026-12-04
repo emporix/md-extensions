@@ -1,19 +1,19 @@
 # Integrations
 
 Last scanned: 05d8d1d (2026-11-06)
-Sources: `agentic-ai/src/services`, `agentic-ai/src/components/tool`, `algolia-synonyms/src`, `brands/src`, `brands/package.json`, `customer-groups/src`, `customer-groups/package.json`, `dashboard/src/dashboard/api`, `dashboard/src/dashboard/widgets/OrdersByCountryMapWidget/OrdersByCountryMapWidget.tsx`, `dashboard/src/vite-env.d.ts`, `labels/src`, `labels/package.json`, `companies/src`, `companies/package.json`, `categories/src`, `categories/package.json`, `classifications/src`, `classifications/package.json`, `status-codes/src`, `catalogs/src`, `catalogs/package.json`, `coupons/src`, `coupons/package.json`, `status-codes/package.json`, `orders/src`, `orders/package.json`, `products/src/api`, `products/src/hooks/api`, `products/src/context`, `products/src/helpers/hostUrls.ts`, `products/package.json`, `returns/src`, `returns/package.json`, `statistics/src/api.ts`, `users-and-groups/src`, `users-and-groups/package.json`, `.github/workflows`
+Sources: `agentic-ai/src/services`, `agentic-ai/src/components/tool`, `algolia-synonyms/src`, `brands/src`, `brands/package.json`, `customer-groups/src`, `customer-groups/package.json`, `dashboard/src/dashboard/api`, `dashboard/src/dashboard/widgets/OrdersByCountryMapWidget/OrdersByCountryMapWidget.tsx`, `dashboard/src/vite-env.d.ts`, `labels/src`, `labels/package.json`, `companies/src`, `companies/package.json`, `categories/src`, `categories/package.json`, `classifications/src`, `classifications/package.json`, `status-codes/src`, `system-preferences/src`, `catalogs/src`, `catalogs/package.json`, `coupons/src`, `coupons/package.json`, `status-codes/package.json`, `orders/src`, `orders/package.json`, `products/src/api`, `products/src/hooks/api`, `products/src/context`, `products/src/helpers/hostUrls.ts`, `products/package.json`, `returns/src`, `returns/package.json`, `statistics/src/api.ts`, `users-and-groups/src`, `users-and-groups/package.json`, `.github/workflows`
 
-Twenty UI extensions call the Emporix HTTP API. Nineteen take the base URL from `VITE_API_URL`. `algolia-synonyms` takes it from the host callback field `emporixApiUrl`. No `.env*` file was opened. Env names below are names only. No literal API key, token, or tenant id was found in source; UI strings in `agentic-ai/src/translations/en/index.ts` label fields such as an API key and a client secret and are not values. HTTP paths inside `@emporix/api-calls` were not read (`node_modules` skipped), so those paths are unknown.
+Twenty-one UI extensions call the Emporix HTTP API. Twenty take the base URL from `VITE_API_URL`. `algolia-synonyms` takes it from the host callback field `emporixApiUrl`. No `.env*` file was opened. Env names below are names only. No literal API key, token, or tenant id was found in source; UI strings in `agentic-ai/src/translations/en/index.ts` label fields such as an API key and a client secret and are not values. HTTP paths inside `@emporix/api-calls` were not read (`node_modules` skipped), so those paths are unknown.
 
 Firebase Hosting deploy and preview workflows under `.github/workflows/*firebase*.yaml` are deployment only and are not a runtime API.
 
-`vite.config.ts` `corsOrigins` entries (`https://admin.emporix.io`, `https://dev-admin.emporix.io`, `https://stage-admin.emporix.io`, `http://localhost:4200`) are allowed browser origins for the remote, not outbound calls.
+`vite.config.ts` `corsOrigins` entries (`https://admin.emporix.io`, `https://dev-admin.emporix.io`, `https://stage-admin.emporix.io`, `https://admin-preprod.emporix.io`, `http://localhost:4200`) are allowed browser origins for the remote, not outbound calls.
 
 ## Shared Emporix client
 
 ### `@emporix/api-calls` (axios)
 
-`quotes` 1.7.1 (its own calls on `./next`, see **quotes** below), `taxes` 1.7.1 (its own tax and country calls on `./next`, client as in `quotes`), `sites-settings` 1.7.1 (its own site, payment-mode and country calls on `./next`, see **sites-settings** below), `categories` and `classifications` 1.5.3, `coupons` 1.7.1 (its audit log on `./next`), `companies` 1.7.1 (its audit log on `./next`, see **companies** below), `customers` 1.7.1 (its audit log on `./next`), `products` 1.7.1 (its audit log on `./next`), `returns` and `status-codes` 1.5.1, `orders` 1.7.1 (its audit log on `./next`), `labels` 1.2.14, `customer-groups` 1.7.1 (its audit log on `./next`), `brands` 1.2.1, `users-and-groups` 1.7.1 (its audit log on `./next`) (`*/package.json`). Each `src/api/bootstrap.ts` calls `createApiClient` with `baseURL` `VITE_API_URL` and throws `VITE_API_URL is not configured` when that value is missing. The access token and tenant come from the host via `setApiCredentials` / `useApiCredentials`. Retry and the concrete URL paths live in the package and are unknown here.
+`quotes` 1.7.1 (its own calls on `./next`, see **quotes** below), `taxes` 1.7.1 (its own tax and country calls on `./next`, client as in `quotes`), `sites-settings` 1.7.1 (its own site, payment-mode and country calls on `./next`, see **sites-settings** below), `system-preferences` 1.7.1 (its configuration calls on `./next` and `./platform`, see **system-preferences** below), `catalogs` 1.10.0, `categories` and `classifications` 1.11.0, `coupons` 1.7.1 (its audit log on `./next`), `companies` 1.7.1 (its audit log on `./next`, see **companies** below), `customers` 1.7.1 (its audit log on `./next`), `products` 1.7.1 (its audit log on `./next`), `returns` and `status-codes` 1.5.1, `orders` 1.7.1 (its audit log on `./next`), `labels` 1.10.0, `customer-groups` 1.7.1 (its audit log on `./next`), `brands` 1.10.0, `users-and-groups` 1.7.1 (its audit log on `./next`) (`*/package.json`). Each `src/api/bootstrap.ts` calls `createApiClient` with `baseURL` `VITE_API_URL` and throws `VITE_API_URL is not configured` when that value is missing. The access token and tenant come from the host via `setApiCredentials` / `useApiCredentials`. Retry and the concrete URL paths live in the package and are unknown here.
 
 Screens that only check permissions call `getAccessControlsTemplates` and `getScopesForUser` (`*/src/context/PermissionsProvider.tsx` in orders, returns, brands, labels, status-codes, coupons, companies, categories, classifications, and quotes). `products/src/context/PermissionsProvider.tsx` also loads tenant access controls and templates, and renders its children only after the load. `hooks/api/iam.ts` in those ten also imports user, group, scope, and access-control mutators. No file outside that hook imports `useIamApi` except `PermissionsProvider`, so those mutators have no caller outside the hook.
 
@@ -35,7 +35,7 @@ Bearer token plus an Emporix tenant header. The api-calls client also sends lang
 
 Paths on that base URL:
 
-- AI service (`agentic-ai/src/services/agentService.ts`, `toolsService.ts`, `tokensService.ts`, `oauthService.ts`, `mcpService.ts`, `modelsService.ts`, `logService.ts`, `jobService.ts`, `conversationsService.ts`, `analyticsService.ts`): `/ai-service/{tenant}/agentic/agents` (GET, PUT, PATCH, DELETE with optional `?force=true`), `/ai-service/{tenant}/agentic/agents/export` (POST), `/ai-service/{tenant}/agentic/agents/import` (POST), `/ai-service/{tenant}/agentic/templates` (GET), `/ai-service/{tenant}/agentic/templates/{id}/agents` (POST), `/ai-service/{tenant}/agentic/chat` (POST), `/ai-service/{tenant}/agentic/chat-stream` (POST SSE; optional `session-id` header), `/ai-service/{tenant}/agentic/commerce-events` (GET), `/ai-service/{tenant}/agentic/tools` (GET, PUT, PATCH, DELETE, optional `force`), `/ai-service/{tenant}/agentic/tokens` (GET, PUT, DELETE, optional `force`), `/ai-service/{tenant}/agentic/oauths` (GET, PUT, PATCH, DELETE, optional `force`), `/ai-service/{tenant}/agentic/mcp-servers` (GET, PUT, PATCH, DELETE, optional `force`), `/ai-service/{tenant}/agentic/models` (GET), `/ai-service/{tenant}/agentic/oauth/installations/slack` (GET), `/ai-service/{tenant}/agentic/oauth/installations/teams` and `.../teams/status` (GET), `/ai-service/{tenant}/agentic/logs/requests` and `/ai-service/{tenant}/agentic/logs/sessions` (GET), `/ai-service/{tenant}/jobs` (GET), `/ai-service/{tenant}/agentic/conversations` (GET), `/ai-service/{tenant}/agentic/analytics` (GET, in-memory cache in `analyticsService.ts`).
+- AI service (`agentic-ai/src/services/agentService.ts`, `toolsService.ts`, `tokensService.ts`, `oauthService.ts`, `mcpService.ts`, `modelsService.ts`, `logService.ts`, `jobService.ts`, `conversationsService.ts`, `analyticsService.ts`): `/ai-service/{tenant}/agentic/agents` (GET, PUT, PATCH, DELETE with optional `?force=true`), `/ai-service/{tenant}/agentic/agents/export` (POST), `/ai-service/{tenant}/agentic/agents/import` (POST), `/ai-service/{tenant}/agentic/templates` (GET), `/ai-service/{tenant}/agentic/templates/{id}/agents` (POST), `/ai-service/{tenant}/agentic/chat` (POST; optional `session-id` header; used as the fallback when `chat-stream` answers 400), `/ai-service/{tenant}/agentic/chat-stream` (POST SSE; optional `session-id` header), `/ai-service/{tenant}/agentic/commerce-events` (GET), `/ai-service/{tenant}/agentic/tools` (GET, PUT, PATCH, DELETE, optional `force`), `/ai-service/{tenant}/agentic/tokens` (GET, PUT, DELETE, optional `force`), `/ai-service/{tenant}/agentic/oauths` (GET, PUT, PATCH, DELETE, optional `force`), `/ai-service/{tenant}/agentic/mcp-servers` (GET, PUT, PATCH, DELETE, optional `force`), `/ai-service/{tenant}/agentic/models` (GET), `/ai-service/{tenant}/agentic/oauth/installations/slack` (GET), `/ai-service/{tenant}/agentic/oauth/installations/teams` and `.../teams/status` (GET), `/ai-service/{tenant}/agentic/logs/requests` and `/ai-service/{tenant}/agentic/logs/sessions` (GET), `/ai-service/{tenant}/jobs` (GET), `/ai-service/{tenant}/agentic/conversations` (GET), `/ai-service/{tenant}/agentic/analytics` (GET, in-memory cache in `analyticsService.ts`).
 - Feature toggle (`featureToggleService.ts`): GET `/feature-toggle/{tenant}/features?pageNumber=1&pageSize=1000`.
 - IAM (`iamScopesService.ts`): GET `/iam/{tenant}/scopes` and `/iam/{tenant}/users/me/scopes`.
 - Indexing (`indexingService.ts`): GET and POST `/indexing/{tenant}/reindex-jobs`.
@@ -64,10 +64,11 @@ Two outbound systems. No `VITE_` read under `algolia-synonyms/src`.
 
 ## brands
 
-Same shared api-calls client as above (`brands/package.json` `@emporix/api-calls` 1.2.1). Extra calls beyond sites, configuration, feature toggles, and the two IAM permission reads:
+Same shared api-calls client as above (`brands/package.json` `@emporix/api-calls` 1.10.0). Extra calls beyond sites, configuration, feature toggles, and the two IAM permission reads:
 
 - Brands: `fetchBrands`, `deleteBrand` (`brands/src/components/brands/BrandsTable.tsx`); `fetchBrand`, `createBrand`, `editBrand` (`brands/src/pages/Brand.page.tsx`).
-- Media: `postFileAsset`, `putAsset`, `delAsset`, `downloadAsset`, `fetchAsset`, `getAssetsForId` (`brands/src/hooks/api/mediaAssets.ts`), used from `AssetsViewer.tsx`, `MediaAssetUpload.tsx`, and `Brand.page.tsx`.
+- Media: `postFileAsset`, `putAsset`, `delAsset`, `downloadAsset`, `fetchAsset`, `getAssetsForId` (`brands/src/hooks/api/mediaAssets.ts`), used from `AssetsViewer.tsx`, `MediaAssetUpload.tsx`, `Brand.page.tsx`, and the mixin reference selector.
+- Mixins (COP-7646, engine copied from `categories`): schemas `getSchemasCall` (type `BRAND`), `getSchemaCall`, `getReferencesCall`, `getReferenceCall` (`brands/src/hooks/api/schema.ts`); mixin JSON `getMixinsSchemaCall(url)` with the absolute schema URL; mixin reference fields read products, orders, carts, customers, legal entities, segments, price lists, media assets, categories, custom entities and instances through `brands/src/hooks/api/*.ts` and `brands/src/context/ReferenceOptionsProvider.tsx`. A tab save is a `PUT` of the whole entity (see the module file).
 
 Paths for those symbols are inside `@emporix/api-calls` and are unknown. No direct Cloudinary or Algolia client was found under `brands/src`.
 
@@ -107,11 +108,12 @@ Paths (all under that base URL):
 
 ## labels
 
-Shared api-calls client (`labels/package.json` `@emporix/api-calls` 1.2.14), plus sites, configuration, feature toggles, and the IAM permission reads.
+Shared api-calls client (`labels/package.json` `@emporix/api-calls` 1.10.0), plus sites, configuration, feature toggles, and the IAM permission reads.
 
 - Label list: the one local call, `GET label/labels` in `labels/src/api/labels.ts`, with `pageNumber`, `pageSize`, `sort=field:ASC|DESC`, `q=name:~(…)`, headers `x-total-count: true` and `Accept-Language` set to the UI language. It is local because api-calls `fetchLabels` sends filter params the service ignores (`labels/src/helpers/labels.helpers.ts`).
 - Delete: `removeLabelImageFromCloudinary` (api-calls) when the label has an image, then `deleteLabel`; on any failure `deleteLabel` is retried once (`labels/src/helpers/labels.helpers.ts`).
 - Media: `getAssetsForId` and `postFileAsset` with ref type `LABEL` (`labels/src/hooks/api/mediaAssets.ts`, `labels/src/models/Assets.model.ts`).
+- Mixins (COP-7646, engine copied from `categories`): schemas `getSchemasCall` (type `LABEL`), `getSchemaCall`, `getReferencesCall`, `getReferenceCall` (`labels/src/hooks/api/schema.ts`); mixin JSON `getMixinsSchemaCall(url)` with the absolute schema URL; mixin reference fields read products, orders, carts, customers, legal entities, segments, price lists, media assets, categories, custom entities and instances through `labels/src/hooks/api/*.ts` and `labels/src/context/ReferenceOptionsProvider.tsx`. A tab save is a `PUT` of the whole entity (see the module file).
 
 ## coupons
 
@@ -131,11 +133,12 @@ Shared api-calls client (`status-codes/package.json` `@emporix/api-calls` 1.5.1)
 
 ## catalogs
 
-Shared api-calls client (`catalogs/package.json` `@emporix/api-calls` 1.5.3), plus sites (`getSitesCall` through `SitesProvider`), configuration (incl. `ext_catalogs` table configuration via `updateSingleConfiguration`), feature toggles, and the IAM permission reads.
+Shared api-calls client (`catalogs/package.json` `@emporix/api-calls` 1.10.0), plus sites (`getSitesCall` through `SitesProvider`), configuration (incl. `ext_catalogs` table configuration via `updateSingleConfiguration`), feature toggles, and the IAM permission reads.
 
 - Catalogs (Catalog Service): `fetchCatalogs` (sort, paging, and the filter fields `name.<lang>`, `publishedSite`, `visibilityFrom`, `visibilityTo`, `metadataUpdatedAt` as query params), `fetchCatalog`, `createNewCatalog` (returns the new id), `modifyCatalog` (`PUT` by the id in the body; deletes `status` from the object), `removeCatalog`, all bound to the host tenant in `catalogs/src/hooks/api/catalogs.ts`, which URL-encodes the id for get and delete (update sends it as is). Paths per api-calls: `catalog/{tenant}/catalogs[/{id}]`.
 - Categories selector: `getCategories` and `fetchCategory` (`catalogs/src/hooks/api/categories.ts`, copied from `coupons`).
-- No media, no direct HTTP.
+- Mixins (COP-7646, engine copied from `categories`): schemas `getSchemasCall` (type `CATALOG`), `getSchemaCall`, `getReferencesCall`, `getReferenceCall` (`catalogs/src/hooks/api/schema.ts`); mixin JSON `getMixinsSchemaCall(url)` with the absolute schema URL; mixin reference fields read products, orders, carts, customers, legal entities, segments, price lists, media assets, categories, custom entities and instances through `catalogs/src/hooks/api/*.ts` and `catalogs/src/context/ReferenceOptionsProvider.tsx`. A tab save is a `PUT` of the whole entity (see the module file). Media assets are read only by the mixin reference selector (`catalogs/src/hooks/api/mediaAssets.ts`).
+- No direct HTTP.
 
 ## orders
 
@@ -224,7 +227,7 @@ Shared api-calls client (`customers/package.json` `@emporix/api-calls` 1.7.1), p
 
 ## categories
 
-Shared api-calls client (`categories/package.json` `@emporix/api-calls` ^1.5.3), plus sites, configuration (table config `ext_categories` via `updateSingleConfiguration` in `context/ConfigurationProvider.tsx`), feature toggles, schemas and mixins, the IAM permission reads, and the mixin reference selectors (copied from `orders` / `products`).
+Shared api-calls client (`categories/package.json` `@emporix/api-calls` ^1.11.0), plus sites, configuration (table config `ext_categories` via `updateSingleConfiguration` in `context/ConfigurationProvider.tsx`), feature toggles, schemas and mixins, the IAM permission reads, and the mixin reference selectors (copied from `orders` / `products`).
 
 - Category Service, bound to the host tenant in `categories/src/hooks/api/categories.ts`: `getCategories` (paged list; `STANDARD`, unpublished included), `fetchCategory`, `createNewCategory` (returns the id), `modifyCategory` (PUT, whole category), `patchCategoryCall` (tree quick edit, moves, renumbering, mixins; needs `metadata.version`, re-read with `fetchCategory` first in the tree), `deleteSingleCategory` (with subcategories), `getSubcategoriesCall`, `getCategoryParentsCall`.
 - Category trees, in `categories/src/hooks/api/categoryTree.ts`: `getCategoryTreesCall` (`type` filter depends on backend change COP-6124), `rebuildCategoryTreeCall` (per root category), `getCategoryParentsCall` with unpublished ancestors. `categoryTreeRebuild.ts` resolves the roots of changed categories (404 from `/parents` = root) and rebuilds them after every create, update, move and delete, ignoring roots that answer 404.
@@ -233,7 +236,7 @@ Shared api-calls client (`categories/package.json` `@emporix/api-calls` ^1.5.3),
 
 ## classifications
 
-Shared api-calls client (`classifications/package.json` `@emporix/api-calls` ^1.5.3), plus sites, configuration (table config `ext_classifications` read with `fetchSingleConfiguration` and written with `updateSingleConfiguration` in `hooks/useClassificationsTableConfig.ts`, since `fetchBasicConfiguration` does not return that key), feature toggles and the IAM permission reads. No media, no mixins engine and no reference selectors.
+Shared api-calls client (`classifications/package.json` `@emporix/api-calls` ^1.11.0), plus sites, configuration (table config `ext_classifications` read with `fetchSingleConfiguration` and written with `updateSingleConfiguration` in `hooks/useClassificationsTableConfig.ts`, since `fetchBasicConfiguration` does not return that key), feature toggles and the IAM permission reads. No media, no mixins engine and no reference selectors.
 
 - Category Service, bound to the host tenant in `classifications/src/hooks/api/categories.ts`: `getCategories` (paged list with unpublished included, and the parent selector with published only; `CLASSIFICATION`), `fetchCategory`, `createNewCategory` (returns the id), `modifyCategory` (PUT, whole category with `type: CLASSIFICATION` and `ownClassificationMixins`), `patchCategoryCall` (tree quick edit, moves, renumbering; needs `metadata.version`, re-read with `fetchCategory` first), `deleteSingleCategory` (with subcategories); `getSubcategoriesCall` and `getCategoryParentsCall` are wrapped there without a caller.
 - Category trees, in `classifications/src/hooks/api/categoryTree.ts`: `getCategoryTreesCall` with `type: CLASSIFICATION` (the filter depends on backend change COP-6124), `rebuildCategoryTreeCall` (per root category), `getCategoryParentsCall` with unpublished ancestors. `categoryTreeRebuild.ts` resolves the roots of changed classifications (404 from `/parents` = root) and rebuilds them after every create, update, move and delete, ignoring roots that answer 404.
@@ -259,4 +262,11 @@ Shared api-calls client (`sites-settings/package.json` `@emporix/api-calls` 1.7.
 - Country Service `listCountriesCall` on `./next` (`sites-settings/src/hooks/api/countries.ts`), currencies `fetchCurrencies` (`currencies.ts`).
 - Audit Logs (Changelog) Service as in `customers` (`sites-settings/src/hooks/api/changelog.ts`, entity `site`).
 - Host callback: after a successful create, update, mixin save or delete the remote calls the optional `appState.onSitesChanged` (`sites-settings/src/hooks/useNotifySitesChanged.ts`); the Management Dashboard passes its `SitesProvider.refreshSites`.
+- No media, no direct HTTP.
+
+## system-preferences
+
+Shared api-calls client (`system-preferences/package.json` `@emporix/api-calls` 1.7.1), plus configuration, feature toggles and the IAM permission reads as in `status-codes`.
+
+- Configuration Service, bound to the host tenant in `system-preferences/src/hooks/api/configuration.ts`: `getConfigurationCall` (`./next`) per listed key (404 = not set), `createConfigurationsCall` (`./next`, `secured: true` for `openAiApiToken`), `upsertConfiguration` (`./platform`, PUT then POST on 404), `deleteConfigurationCall` (`./next`, clear a secured key). Keys: `system-preferences/src/configs/systemPreferences.ts`.
 - No media, no direct HTTP.

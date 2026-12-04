@@ -1,11 +1,28 @@
 import type { fetchCatalog } from '@emporix/api-calls'
 import type Localized from './Localized.model'
+import type { Mixins } from './Mixins.model'
 
 /**
  * A catalog of the Catalog Service. The type comes from the api-calls
- * signature, which exports the call but not its model.
+ * signature of `fetchCatalog`; the package has exported a `Catalog` model as
+ * well since 1.6.0.
  */
-export type Catalog = Awaited<ReturnType<typeof fetchCatalog>>
+type ApiCatalog = Awaited<ReturnType<typeof fetchCatalog>>
+
+/**
+ * api-calls declares `mixins` / `metadata.mixins` since 1.10.0; the local type
+ * keeps them explicit. The Catalog Service replaces
+ * `mixins` / `metadata.mixins` on PUT, so a save must send the loaded ones
+ * back; `toCatalogPayload` does that by spreading the loaded catalog.
+ */
+export type Catalog = Omit<ApiCatalog, 'metadata'> & {
+  metadata: ApiCatalog['metadata'] & {
+    /** Mixin schema URLs by name. */
+    mixins?: Record<string, string>
+  }
+  /** Mixin values by name. */
+  mixins?: Mixins
+}
 
 export type CatalogFormFields = {
   id: string
@@ -69,6 +86,27 @@ export const toCatalogPayload = (
   else delete (payload as Partial<Catalog>).id
   return payload
 }
+
+/**
+ * Body for saving one mixin tab: the loaded catalog with that mixin replaced
+ * as a whole and its schema URL set. The Catalog Service replaces `mixins` /
+ * `metadata.mixins` on PUT, so a field cleared in the tab is gone after the
+ * save, while every other mixin (the AI provenance one included) and every
+ * other field go back as loaded.
+ */
+export const toCatalogMixinPayload = (
+  loaded: Catalog,
+  key: string,
+  value: Mixins,
+  schemaUrl: string
+): Catalog => ({
+  ...loaded,
+  mixins: { ...loaded.mixins, [key]: value },
+  metadata: {
+    ...loaded.metadata,
+    mixins: { ...loaded.metadata?.mixins, [key]: schemaUrl },
+  },
+})
 
 /** MD "Published to": one site code, a count for several, `-` for none. */
 export const publishedToLabel = (

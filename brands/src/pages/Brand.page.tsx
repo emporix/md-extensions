@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
 import { Controller, useForm } from 'react-hook-form'
 import { createBrand, editBrand, fetchBrand } from '@emporix/api-calls'
 import {
@@ -11,12 +11,17 @@ import {
   SectionBox,
   Tabs,
   useToast,
+  type TabItem,
 } from '@emporix/component-library'
 
 import HeaderSection from '../components/shared/HeaderSection'
 import FormGrid from '../components/shared/FormGrid'
 import AssetsViewer from '../components/shared/AssetsViewer'
 import MediaAssetUpload from '../components/shared/MediaAssetUpload'
+import useMixinsForm, {
+  MIXINS_LOADING_TAB_ID,
+} from '../components/mixins/useMixinsForm'
+import type { MixinsFormMetadata } from '../components/mixins/helpers'
 import { getApiErrorDetails, makeCall } from '../helpers/api'
 import { useUIBlocker } from '../context/UIBlcoker'
 import { usePermissions } from '../context/PermissionsProvider'
@@ -27,9 +32,13 @@ import { useTabs } from '../hooks/useTabs'
 import { MediaRefIdType, type Asset } from '../models/Assets.model'
 import {
   createBrandForm,
+  toBrandMixinPayload,
+  toBrandPayload,
   type Brand,
   type BrandFormFields,
 } from '../models/Brand.model'
+import type { Mixins } from '../models/Mixins.model'
+import { SchemaType } from '../models/Schema.model'
 import { EmployeeDomains } from '../configs/accessControls'
 import { brandDetailPath, listPath } from '../constants/paths'
 import styles from './BrandPage.module.scss'
@@ -39,7 +48,7 @@ const TABS = ['details', 'media']
 const BrandPage = () => {
   const { t } = useTranslation()
   const { id } = useParams()
-  const { activeTab, onTabChange } = useTabs(TABS, true)
+  const [searchParams] = useSearchParams()
   const { navigate } = useCustomNavigate()
   const { showSuccess, showError } = useToast()
   const { blockPanel } = useUIBlocker()
@@ -95,7 +104,7 @@ const BrandPage = () => {
   }, [id, refresh])
 
   const submit = async (data: BrandFormFields) => {
-    const payload: Brand = { ...brand, ...data }
+    const payload = toBrandPayload(brand, data)
 
     try {
       if (id) {
@@ -119,7 +128,71 @@ const BrandPage = () => {
     }
   }
 
-  const tabs = useMemo(
+  // Latest closure, so `useMixinsForm` keeps a stable `onEdit`.
+  const saveMixinRef = useRef<
+    (data: Mixins, metadata: MixinsFormMetadata) => Promise<void>
+  >(async () => undefined)
+  saveMixinRef.current = async (data, { key, url }) => {
+    if (!brand) return
+    try {
+      const updated = await makeCall(
+        () => editBrand(toBrandMixinPayload(brand, key, data, url)),
+        blockPanel
+      )
+      setBrand(updated)
+      // New version and mixins; unsaved edits in the details form stay.
+      reset(createBrandForm(updated), {
+        keepDirtyValues: true,
+        keepDirty: true,
+      })
+      showSuccess(t('brands.toasts.successUpdate'))
+    } catch (e: unknown) {
+      showError(t('brands.toasts.errorUpdate'), getApiErrorDetails(e))
+    }
+  }
+
+  const { loadMixins, mixinsTabs, isMixinsLoading } = useMixinsForm({
+    type: SchemaType.BRAND,
+    onEdit: (data, metadata) => saveMixinRef.current(data, metadata),
+    managerPermissions: canManage,
+  })
+
+  // Reload mixin tabs only when their data changes, so saving the details
+  // does not discard unsaved edits in a mixin tab.
+  const mixinsKey = brand
+    ? JSON.stringify([
+        brand.id,
+        brand.mixins ?? {},
+        brand.metadata?.mixins ?? {},
+      ])
+    : undefined
+
+  useEffect(() => {
+    if (!brand) return
+    void loadMixins(brand.metadata?.mixins ?? {}, brand.mixins ?? {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mixinsKey])
+
+  // Mixins belong to a saved brand, as in MD.
+  const shownMixinsTabs = useMemo(
+    () => (id ? mixinsTabs : []),
+    [id, mixinsTabs]
+  )
+  const tabIds = useMemo(
+    () => [...TABS, ...shownMixinsTabs.map((tab) => tab.id)],
+    [shownMixinsTabs]
+  )
+  const { activeTab, onTabChange } = useTabs(tabIds, true)
+
+  // While mixins (re)load, a `?tab=<mixin>` URL has no matching tab yet:
+  // keep the loading placeholder selected instead of jumping to the details.
+  const urlTab = searchParams.get('tab')
+  const activeTabId =
+    isMixinsLoading && urlTab && !tabIds.includes(urlTab)
+      ? MIXINS_LOADING_TAB_ID
+      : (activeTab ?? TABS[0])
+
+  const tabs = useMemo<TabItem[]>(
     () => [
       {
         id: 'details',
@@ -194,8 +267,9 @@ const BrandPage = () => {
           </>
         ) : null,
       },
+      ...shownMixinsTabs,
     ],
-    [assets, canManage, control, id, setRefreshValue, t]
+    [assets, canManage, control, id, setRefreshValue, shownMixinsTabs, t]
   )
 
   return (
@@ -222,9 +296,12 @@ const BrandPage = () => {
         }
       />
       <Tabs
+        scrollable
+        keepMounted
         tabs={tabs}
-        activeTabId={activeTab ?? 'details'}
+        activeTabId={activeTabId}
         onTabChange={onTabChange}
+        data-testid="brand-tabs"
       />
     </>
   )

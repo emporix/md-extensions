@@ -79,8 +79,9 @@ const useCatalogsTableColumns = (): CatalogColumn[] => {
         field: 'name',
         sortable: true,
         filter: true,
-        // MD filtered by the UI language while showing the content language.
-        filterField: `name.${i18n.language}`,
+        // Narrowed to the content language when the request is built
+        // (`withContentLanguage`); MD filtered by the UI language.
+        filterField: 'name',
         filterMatchMode: FilterMatchMode.CONTAINS,
         ...noFilterMenu,
         body: (catalog: Catalog) => getContentLangValue(catalog.name),

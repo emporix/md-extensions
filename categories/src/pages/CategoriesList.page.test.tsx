@@ -103,7 +103,7 @@ const categories = [
   category('shirts', 'Shirts', { parentId: 'clothes', published: false }),
 ]
 
-const renderList = (path = '/', options?: { hashRouter?: boolean }) =>
+const renderList = (path = '/', options?: Parameters<typeof renderAt>[3]) =>
   renderAt(
     path,
     { list: <CategoriesListPage />, detail: <div /> },
@@ -222,7 +222,9 @@ describe('Categories list', () => {
 
     await waitFor(() =>
       expect(vi.mocked(getCategories).mock.lastCall?.[1]).toMatchObject({
-        filters: { localizedName: { value: 'sho', matchMode: 'contains' } },
+        filters: {
+          'localizedName.en': { value: 'sho', matchMode: 'contains' },
+        },
       })
     )
   })
@@ -331,6 +333,326 @@ describe('Categories list', () => {
       expect(screen.getByTestId('search').textContent).toContain('view=tree')
     )
     expect(await screen.findByTestId('categories-tree')).toBeTruthy()
+  })
+
+  // Scenario 9 (COP-7480): the service keeps the tree a category had as a
+  // root after it got a parent.
+  it('shows a category once in the tree when the service still lists its old root tree', async () => {
+    const node = (id: string, position: number, subcategories: object[]) => ({
+      id,
+      position,
+      published: true,
+      localizedName: { en: id.charAt(0).toUpperCase() + id.slice(1) },
+      subcategories,
+    })
+    vi.mocked(getCategoryTreesCall).mockResolvedValue([
+      node('clothes', 0, [node('shoes', 0, [node('boots', 0, [])])]),
+      node('food', 1, []),
+      // `shoes` was a root before it got the parent `clothes`.
+      node('shoes', 4, [node('boots', 0, [])]),
+    ] as never)
+    renderList('/?view=tree&categoryId=shoes', { hashRouter: true })
+
+    await screen.findByText('Food')
+    const tree = screen.getByTestId('categories-tree')
+    const topLevel = [
+      ...tree.querySelectorAll(
+        '.p-tree-container > .p-treenode > .p-treenode-content'
+      ),
+    ].map((treeNode) => treeNode.textContent?.trim())
+    expect(topLevel).toEqual(['Clothes', 'Food'])
+    // The selected category is revealed under its parent, once.
+    expect(await within(tree).findAllByText('Shoes')).toHaveLength(1)
+  })
+
+  // Scenario 8 (COP-7480): `validityFrom` / `validityTo` are not Category
+  // Service fields; a filter on them matched nothing.
+  describe('validity filters', () => {
+    const calendarInputs = () =>
+      [
+        ...table().querySelectorAll<HTMLInputElement>(
+          'thead .p-calendar input'
+        ),
+      ].slice(0, 2)
+
+    /** Picks `days` in the calendar the input opens (its latest panel). */
+    const pickDays = async (input: HTMLInputElement, days: string[]) => {
+      fireEvent.focus(input)
+      fireEvent.click(input)
+      for (const day of days) {
+        const cell = await waitFor(() => {
+          const panels = document.querySelectorAll('.p-datepicker')
+          const found = [
+            ...(panels[panels.length - 1]?.querySelectorAll<HTMLElement>(
+              'td:not(.p-datepicker-other-month) span'
+            ) ?? []),
+          ].find((span) => span.textContent?.trim() === day)
+          if (!found) throw new Error('no day in the calendar')
+          return found
+        })
+        fireEvent.click(cell)
+      }
+    }
+
+    /** A day of the month the calendar opens on, as its local midnight. */
+    const dayOfShownMonth = (day: number) => {
+      const today = new Date()
+      return new Date(today.getFullYear(), today.getMonth(), day).toISOString()
+    }
+
+    const lastFilters = () =>
+      (vi.mocked(getCategories).mock.lastCall?.[1].filters ?? {}) as Record<
+        string,
+        { value: unknown; matchMode?: string }
+      >
+
+    it('filters the validity dates on the fields the service knows', async () => {
+      renderList()
+      await screen.findByText('Shoes')
+
+      await waitFor(() =>
+        expect(Object.keys(lastFilters())).toEqual(
+          expect.arrayContaining(['validity.from', 'validity.to'])
+        )
+      )
+      expect(lastFilters()).not.toHaveProperty('validityFrom')
+      expect(lastFilters()).not.toHaveProperty('validityTo')
+    })
+
+    // Valid from and Valid to are the two ends of one range: Valid from is the
+    // picked day on (gte), Valid to up to the end of the picked day (lte)
+    it('sends the day picked in Valid from as gte and in Valid to as lte', async () => {
+      renderList()
+      await screen.findByText('Shoes')
+      const [validFrom, validTo] = calendarInputs()
+
+      await pickDays(validFrom, ['11'])
+      await waitFor(() =>
+        expect(lastFilters()['validity.from']).toMatchObject({
+          value: dayOfShownMonth(11),
+          matchMode: 'gte',
+        })
+      )
+
+      await pickDays(validTo, ['17'])
+      await waitFor(() =>
+        expect(lastFilters()['validity.to']).toMatchObject({
+          value: dayOfShownMonth(17),
+          matchMode: 'lte',
+        })
+      )
+      expect(lastFilters()['validity.from']).toMatchObject({
+        value: dayOfShownMonth(11),
+        matchMode: 'gte',
+      })
+    })
+  })
+
+  // COP-7488 / COP-7332: the host passes the content language as the tenant
+  // configuration spells it (`de-at`), the service stores BCP-47 keys (`de-AT`).
+  describe('content language', () => {
+    const regional = [
+      category('shoes', 'Shoes', {
+        localizedName: { en: 'Shoes', 'de-AT': 'Schuhe' },
+      }),
+      category('shirts', 'Shirts'),
+      category('blank', 'Blank', { localizedName: {} }),
+    ]
+
+    const header = (text: string) => {
+      const cell = within(table())
+        .getAllByRole('columnheader')
+        .find((th) => th.textContent?.includes(text))
+      if (!cell) throw new Error(`no ${text} header`)
+      return cell
+    }
+
+    const nameCell = (rowIndex: number) => {
+      const column = within(table())
+        .getAllByRole('columnheader')
+        .findIndex((th) => th.textContent?.includes('Category Name'))
+      const rows = within(table()).getAllByRole('row').slice(-regional.length)
+      return rows[rowIndex].querySelectorAll('td')[column]
+    }
+
+    const lastQuery = () => vi.mocked(getCategories).mock.lastCall?.[1]
+
+    beforeEach(() => {
+      vi.mocked(getCategories).mockResolvedValue({
+        values: regional as never,
+        totalRecords: regional.length,
+      })
+    })
+
+    // Scenario 1
+    it('shows the name saved under de-AT when the content language is de-at', async () => {
+      renderList('/', { contentLanguage: 'de-at' })
+
+      expect(await screen.findByText('Schuhe')).toBeTruthy()
+    })
+
+    // Scenario 1
+    it('labels tree nodes with the name saved under de-AT', async () => {
+      vi.mocked(getCategoryTreesCall).mockResolvedValue([
+        {
+          id: 'clothes',
+          position: 0,
+          published: true,
+          localizedName: { en: 'Clothes', 'de-AT': 'Kleidung' },
+          subcategories: [],
+        },
+      ] as never)
+      renderList('/?view=tree', { hashRouter: true, contentLanguage: 'de-at' })
+
+      expect(await screen.findByText('Kleidung')).toBeTruthy()
+    })
+
+    // The filter input of the column whose header reads `text`
+    const filterFor = (text: string) => {
+      const [titles, filterRow] = [...table().querySelectorAll('thead tr')]
+      const index = [...titles.querySelectorAll('th')].findIndex((th) =>
+        th.textContent?.includes(text)
+      )
+      const input = (filterRow ?? titles)
+        .querySelectorAll('th')
+        [index]?.querySelector('input')
+      if (!input) throw new Error(`no ${text} filter`)
+      return input
+    }
+
+    // Scenario 2: no other language stands in for a missing name
+    it('shows -- for a row without a name in the content language', async () => {
+      renderList('/', { contentLanguage: 'de-at' })
+      await screen.findByText('Schuhe')
+
+      expect(nameCell(1).textContent).toBe('--')
+      expect(nameCell(2).textContent).toBe('--')
+    })
+
+    // Scenario 2
+    it('labels a tree node without a name in the content language --', async () => {
+      vi.mocked(getCategoryTreesCall).mockResolvedValue([
+        {
+          id: 'clothes',
+          position: 0,
+          published: true,
+          localizedName: { en: 'Clothes', 'de-AT': 'Kleidung' },
+          subcategories: [],
+        },
+        {
+          id: 'food',
+          position: 1,
+          published: true,
+          localizedName: { en: 'Food' },
+          subcategories: [],
+        },
+      ] as never)
+      renderList('/?view=tree', { hashRouter: true, contentLanguage: 'de-at' })
+      await screen.findByText('Kleidung')
+
+      const labels = [...document.querySelectorAll('.p-treenode-label')].map(
+        (label) => label.textContent?.trim()
+      )
+      expect(labels).toEqual(['Kleidung', '--'])
+    })
+
+    // Scenario 2: the Name and Slug filters match the values the list shows
+    it('filters by the name and the slug in the content language', async () => {
+      renderList('/', { contentLanguage: 'de-at' })
+      await screen.findByText('Schuhe')
+
+      fireEvent.change(filterFor('Category Name'), { target: { value: 'sch' } })
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          filters: {
+            'localizedName.de-AT': { value: 'sch', matchMode: 'contains' },
+          },
+        })
+      )
+
+      fireEvent.change(filterFor('Slug'), { target: { value: 'schu' } })
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          filters: {
+            'localizedSlug.de-AT': { value: 'schu', matchMode: 'contains' },
+          },
+        })
+      )
+      expect(lastQuery()?.filters).not.toHaveProperty('localizedName')
+      expect(lastQuery()?.filters).not.toHaveProperty('localizedSlug')
+    })
+
+    // Scenario 4
+    it('sorts by the name and the slug in the content language', async () => {
+      renderList('/', { contentLanguage: 'de-at' })
+      await screen.findByText('Schuhe')
+
+      fireEvent.click(header('Category Name'))
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          sortField: 'localizedName.de-AT',
+          sortOrder: 1,
+        })
+      )
+
+      fireEvent.click(header('Slug'))
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          sortField: 'localizedSlug.de-AT',
+          sortOrder: 1,
+        })
+      )
+    })
+  })
+
+  // The list opens newest first, and the click after Z–A returns to that order
+  describe('sort order', () => {
+    const lastQuery = () => vi.mocked(getCategories).mock.lastCall?.[1]
+
+    const nameHeader = () => {
+      const cell = within(table())
+        .getAllByRole('columnheader')
+        .find((th) => th.textContent?.includes('Category Name'))
+      if (!cell) throw new Error('no Category Name header')
+      return cell
+    }
+
+    it('opens with the newest categories first', async () => {
+      renderList()
+      await screen.findByText('Shoes')
+
+      expect(vi.mocked(getCategories).mock.calls[0]?.[1]).toMatchObject({
+        sortField: 'metadata.createdAt',
+        sortOrder: -1,
+      })
+    })
+
+    it('returns to newest first on the third click of a sorted column', async () => {
+      renderList()
+      await screen.findByText('Shoes')
+
+      fireEvent.click(nameHeader())
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          sortField: 'localizedName.en',
+          sortOrder: 1,
+        })
+      )
+      fireEvent.click(nameHeader())
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          sortField: 'localizedName.en',
+          sortOrder: -1,
+        })
+      )
+      fireEvent.click(nameHeader())
+      await waitFor(() =>
+        expect(lastQuery()).toMatchObject({
+          sortField: 'metadata.createdAt',
+          sortOrder: -1,
+        })
+      )
+    })
   })
 
   // Scenario 10

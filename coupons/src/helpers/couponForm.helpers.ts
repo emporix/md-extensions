@@ -2,6 +2,7 @@ import type { Coupon, DiscountType, MoneyAmount } from '@emporix/api-calls'
 import { fillMissingCouponCurrencies } from './couponCurrency.helpers'
 import {
   CouponAppliesTo,
+  allowsAnonymousRedemption,
   getCouponAppliesTo,
   getCouponAppliesToFlags,
   getCouponAppliesToListKeys,
@@ -32,6 +33,10 @@ export interface CouponFormFields {
   excludedCategories: string[]
   vendorRestricted: boolean
   vendors: string[]
+  /** `null` means unlimited (`-1` in the API). */
+  maxRedemptions: number | null
+  /** `null` means unlimited (`-1` in the API). */
+  maxRedemptionsPerCustomer: number | null
 }
 
 export type CouponListFieldName =
@@ -43,6 +48,9 @@ export type CouponListFieldName =
 type CouponRestrictions = Coupon['restrictions']
 
 export const DEFAULT_DISCOUNT_CALCULATION_TYPE = 'SUBTOTAL'
+
+/** The API value for "no limit"; also its default when the field is omitted. */
+export const UNLIMITED_REDEMPTIONS = -1
 
 export const createCouponForm = (): CouponFormFields => ({
   code: '',
@@ -62,6 +70,8 @@ export const createCouponForm = (): CouponFormFields => ({
   excludedCategories: [],
   vendorRestricted: false,
   vendors: [],
+  maxRedemptions: null,
+  maxRedemptionsPerCustomer: null,
 })
 
 export const toNumberOrNull = (value: unknown): number | null => {
@@ -89,6 +99,23 @@ export const isSameIdList = (a: string[], b: string[]): boolean => {
   const ids = new Set(a)
   return b.every((id) => ids.has(id))
 }
+
+/** A stored limit of 1 or more; `-1`, a missing or any other value is unlimited. */
+export const toRedemptionLimit = (value: unknown): number | null => {
+  const limit = toNumberOrNull(value)
+  return limit !== null && limit > 0 ? limit : null
+}
+
+/**
+ * The per-customer limit the coupon really gets: the API rejects it on coupons
+ * anonymous users can redeem, so those always send unlimited.
+ */
+export const getEffectiveMaxRedemptionsPerCustomer = (
+  form: Pick<CouponFormFields, 'appliesTo' | 'maxRedemptionsPerCustomer'>
+): number | null =>
+  allowsAnonymousRedemption(form.appliesTo)
+    ? null
+    : form.maxRedemptionsPerCustomer
 
 const isSameMoney = (a: CouponMoneyFields, b: CouponMoneyFields): boolean =>
   a.amount === b.amount && a.currency === b.currency
@@ -124,6 +151,10 @@ export const mapCouponToForm = (coupon: Coupon): CouponFormFields => {
     excludedCategories: restrictions.excludedCategories ?? [],
     vendorRestricted: coupon.vendorRestricted ?? vendors.length > 0,
     vendors,
+    maxRedemptions: toRedemptionLimit(coupon.maxRedemptions),
+    maxRedemptionsPerCustomer: toRedemptionLimit(
+      coupon.maxRedemptionsPerCustomer
+    ),
   }
 }
 
@@ -222,6 +253,40 @@ const applyVendors = (
 }
 
 /**
+ * On create a limit is sent only when set (the API defaults to unlimited). On edit
+ * a limit is rewritten only when its effective value changed; clearing it sends
+ * `-1`.
+ */
+const applyRedemptionLimits = (
+  payload: Partial<Coupon>,
+  form: CouponFormFields,
+  initial: CouponFormFields | undefined
+) => {
+  const limits: Array<
+    [
+      keyof Pick<Coupon, 'maxRedemptions' | 'maxRedemptionsPerCustomer'>,
+      number | null,
+      number | null,
+    ]
+  > = [
+    ['maxRedemptions', form.maxRedemptions, initial?.maxRedemptions ?? null],
+    [
+      'maxRedemptionsPerCustomer',
+      getEffectiveMaxRedemptionsPerCustomer(form),
+      initial ? getEffectiveMaxRedemptionsPerCustomer(initial) : null,
+    ],
+  ]
+  limits.forEach(([key, value, initialValue]) => {
+    if (initial) {
+      if (value === initialValue) return
+      payload[key] = value ?? UNLIMITED_REDEMPTIONS
+    } else if (value !== null) {
+      payload[key] = value
+    }
+  })
+}
+
+/**
  * Builds the coupon payload from the form.
  *
  * On edit the payload starts from the stored coupon, because the API replaces the
@@ -287,6 +352,7 @@ export const mapCouponFormToPayload = (
 
   applyAppliesTo(payload, restrictions, form, initial)
   applyVendors(payload, restrictions, form, initial)
+  applyRedemptionLimits(payload, form, initial)
 
   if (coupon?.restrictions || Object.keys(restrictions).length > 0) {
     payload.restrictions = restrictions as CouponRestrictions

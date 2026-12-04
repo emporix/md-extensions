@@ -57,6 +57,16 @@ export const validateValidUntil = (
     ? `${KEY}.validityOrder`
     : true
 
+/** Empty is unlimited; otherwise a whole number of 1 or more. */
+export const validateRedemptionLimit = (
+  value: number | null
+): CouponValidationResult =>
+  value === null ||
+  value === undefined ||
+  (Number.isInteger(value) && value >= 1)
+    ? true
+    : `${KEY}.redemptionLimitMin`
+
 /**
  * Lives on the always-mounted `appliesTo` field, because the list selectors are
  * only mounted for the selected card.

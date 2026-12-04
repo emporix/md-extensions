@@ -1,3 +1,5 @@
+import type { DisplayMixin } from './DisplayMixin'
+
 export interface Entry {
   id: string
   label: string
@@ -24,14 +26,14 @@ export interface ColumnVisibility {
 export interface TableConfiguration {
   key: string
   columns: ColumnVisibility[]
-  /** Mixin columns — unused by Catalogs, preserved so saved config round-trips. */
-  mixins?: unknown[]
+  /** Mixins surfaced as extra table columns. */
+  mixins?: DisplayMixin[]
 }
 
 export interface TableConfig {
   table: {
     columns: ColumnVisibility[]
-    mixins?: unknown[]
+    mixins?: DisplayMixin[]
   }
 }
 

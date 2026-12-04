@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  allowsAnonymousRedemption,
   getCouponAppliesToFlags,
   getCouponAppliesToListKeys,
 } from './couponRestrictions.helpers'
@@ -32,5 +33,15 @@ describe('getCouponAppliesToListKeys', () => {
       'excludedCategories',
     ])
     expect(getCouponAppliesToListKeys('REGISTERED_CUSTOMERS')).toEqual([])
+  })
+})
+
+describe('allowsAnonymousRedemption', () => {
+  it('is true for the options that let anonymous users redeem', () => {
+    expect(allowsAnonymousRedemption('ALL_CUSTOMERS')).toBe(true)
+    expect(allowsAnonymousRedemption('SEGMENTS')).toBe(true)
+    expect(allowsAnonymousRedemption('CATEGORIES')).toBe(true)
+    expect(allowsAnonymousRedemption('REGISTERED_CUSTOMERS')).toBe(false)
+    expect(allowsAnonymousRedemption('SPECIFIC_CUSTOMERS')).toBe(false)
   })
 })

@@ -29,10 +29,20 @@ import BatchDeleteButton from '../shared/BatchDeleteButton'
 import TableExtensions from '../shared/TableExtensions'
 import { EmployeeDomains } from '../../configs/accessControls'
 import { catalogDetailPath } from '../../constants/paths'
+import { withContentLanguage } from '../../helpers/localized'
+import { useLocalizedValue } from '../../hooks/useLocalizedValue'
+import { displayOnlyMixinColumns } from '../../helpers/tables'
+import { SchemaType } from '../../models/Schema.model'
 import styles from './CatalogsTable.module.scss'
 
 /** Configuration key MD stored the column-visibility preference under. */
 export const CATALOGS_TABLE_CONFIG_KEY = 'ext_catalogs'
+
+/**
+ * The list opens newest first. The Catalog Service sorts by creation date as
+ * `createdAt`; it ignores `metadata.createdAt`.
+ */
+const INITIAL_PAGINATION = { sortField: 'createdAt' }
 
 /** Lazy table like MD: the service pages, sorts and filters. */
 const CatalogsTable = () => {
@@ -43,13 +53,14 @@ const CatalogsTable = () => {
   const { navigate } = useCustomNavigate()
   const { hasPermission } = usePermissions()
   const canManage = hasPermission(EmployeeDomains.CATALOGS_MANAGER)
-  const { tenant } = useDashboardContext()
-  const { fetchVisibleColumns } = useConfiguration()
+  const { tenant, contentLanguage } = useDashboardContext()
+  const { fetchVisibleColumns, getTableMixinColumns } = useConfiguration()
+  const { getUiLangValue } = useLocalizedValue()
   const { getCatalogsPage, deleteCatalog } = useCatalogsApi()
   const columns = useCatalogsTableColumns()
 
   const { paginationParams, onPageCallback, onFilterCallback, onSortCallback } =
-    usePagination()
+    usePagination(INITIAL_PAGINATION)
   const { currentPage, rows, sortField, sortOrder, filters } = paginationParams
   const filtersKey = JSON.stringify(filters ?? null)
 
@@ -72,7 +83,9 @@ const CatalogsTable = () => {
     // latest request may fill the table.
     const isLatest = trackRequest()
     makeCall(
-      () => getCatalogsPage(paginationParams),
+      // The name is sorted and filtered in the content language.
+      () =>
+        getCatalogsPage(withContentLanguage(paginationParams, contentLanguage)),
       (loading: boolean) => {
         if (isLatest()) setIsLoading(loading)
       }
@@ -88,7 +101,10 @@ const CatalogsTable = () => {
         setTotalCount(0)
         showError(t('catalogs.toasts.errorFetch'), getApiErrorDetails(e))
       })
-    // Depend on the pagination values, not the paginationParams object.
+    // Depend on the pagination values, not the paginationParams object. A new
+    // content language needs no entry here: usePagination starts the list over
+    // (page 1, no filter, newest first), and a request built before that reset
+    // would pair the old filter with the new language.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenant, refresh, currentPage, rows, sortField, sortOrder, filtersKey])
 
@@ -123,10 +139,16 @@ const CatalogsTable = () => {
     navigate(catalogDetailPath(catalog.id))
   }
 
-  const shownColumns = filterVisibleCatalogColumns(
-    columns,
-    fetchVisibleColumns(CATALOGS_TABLE_CONFIG_KEY)
-  )
+  const shownColumns = [
+    ...filterVisibleCatalogColumns(
+      columns,
+      fetchVisibleColumns(CATALOGS_TABLE_CONFIG_KEY)
+    ),
+    ...displayOnlyMixinColumns(
+      getTableMixinColumns(CATALOGS_TABLE_CONFIG_KEY),
+      getUiLangValue
+    ),
+  ]
 
   const pagination: DataTablePaginationState = {
     ...paginationParams,
@@ -147,6 +169,7 @@ const CatalogsTable = () => {
           tableConfigurationKey={CATALOGS_TABLE_CONFIG_KEY}
           tableColumns={[...CATALOG_COLUMN_KEYS]}
           tableName="catalogs.table.columns"
+          schemaType={SchemaType.CATALOG}
           managerPermission={canManage}
         />
       </div>

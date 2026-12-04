@@ -43,14 +43,34 @@ describe('getCouponSaveErrors', () => {
 
   it('sends unknown fields and duplicates to the toast', () => {
     const error = new ValidationError([
-      { field: 'maxRedemptions', message: 'too low' },
+      { field: 'issuedTo', message: 'unknown customer' },
       { field: 'restrictions.validFor[1]', message: 'first' },
       { field: 'restrictions.validFor[2]', message: 'second' },
     ])
     expect(getCouponSaveErrors(error)).toEqual({
       fieldErrors: [{ name: 'appliesTo', message: 'first' }],
-      unmapped: ['maxRedemptions: too low', 'restrictions.validFor[2]: second'],
+      unmapped: [
+        'issuedTo: unknown customer',
+        'restrictions.validFor[2]: second',
+      ],
     })
+  })
+
+  it('maps redemption limits to their fields on the rules tab', () => {
+    const error = axiosError(400, {
+      details: [
+        { field: 'maxRedemptions', message: 'too low' },
+        { field: 'maxRedemptionsPerCustomer', message: 'not for anonymous' },
+      ],
+    })
+    const { fieldErrors } = getCouponSaveErrors(error)
+    expect(fieldErrors).toEqual([
+      { name: 'maxRedemptions', message: 'too low' },
+      { name: 'maxRedemptionsPerCustomer', message: 'not for anonymous' },
+    ])
+    expect(getFirstInvalidCouponTab(fieldErrors.map((e) => e.name))).toBe(
+      'rules'
+    )
   })
 
   it('maps currencies to their amount fields and other fields to the toast', () => {

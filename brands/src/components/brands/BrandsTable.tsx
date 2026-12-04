@@ -22,6 +22,9 @@ import TableExtensions from '../shared/TableExtensions'
 import { useConfiguration } from '../../context/ConfigurationProvider'
 import { EmployeeDomains } from '../../configs/accessControls'
 import { brandDetailPath } from '../../constants/paths'
+import { useLocalizedValue } from '../../hooks/useLocalizedValue'
+import { displayOnlyMixinColumns } from '../../helpers/tables'
+import { SchemaType } from '../../models/Schema.model'
 import styles from './BrandsTable.module.scss'
 
 /** Configuration key the column-visibility preference is stored under. */
@@ -36,7 +39,8 @@ const BrandsTable = () => {
   const location = useLocation()
   const { hasPermission } = usePermissions()
   const canManage = hasPermission(EmployeeDomains.BRANDS_MANAGER)
-  const { fetchVisibleColumns } = useConfiguration()
+  const { fetchVisibleColumns, getTableMixinColumns } = useConfiguration()
+  const { getUiLangValue } = useLocalizedValue()
 
   const { paginationParams, onPageCallback, onFilterCallback, onSortCallback } =
     usePagination()
@@ -121,17 +125,20 @@ const BrandsTable = () => {
   }
 
   const visibleColumns = fetchVisibleColumns(CONFIGURATION_KEY)
+  const visibleMixins = getTableMixinColumns(CONFIGURATION_KEY)
 
   // An empty preference means "never configured" — show every column.
   const shownColumns = useMemo(
-    () =>
-      visibleColumns.length === 0
+    () => [
+      ...(visibleColumns.length === 0
         ? columns
         : columns.filter(
             (column) => column.field && visibleColumns.includes(column.field)
-          ),
+          )),
+      ...displayOnlyMixinColumns(visibleMixins, getUiLangValue),
+    ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [columns, visibleColumns.join(',')]
+    [columns, visibleColumns.join(','), visibleMixins, getUiLangValue]
   )
 
   return (
@@ -148,6 +155,7 @@ const BrandsTable = () => {
           tableConfigurationKey={CONFIGURATION_KEY}
           tableColumns={columns.map((column) => column.field ?? '')}
           tableName="brands.table.columns"
+          schemaType={SchemaType.BRAND}
           managerPermission={canManage}
         />
       </div>
