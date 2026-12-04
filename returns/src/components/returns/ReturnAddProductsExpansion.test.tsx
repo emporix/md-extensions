@@ -15,11 +15,12 @@ import type { ReturnEntry, ReturnReason } from '../../models/Returns.model'
 
 const wizard = vi.hoisted(() => ({
   reasons: [] as ReturnReason[],
+  selectedEntriesMap: new Map<string, ReturnEntry[]>(),
 }))
 
 vi.mock('../../contexts/ReturnForm.provider', () => ({
   useReturnForm: () => ({
-    selectedEntriesMap: new Map(),
+    selectedEntriesMap: wizard.selectedEntriesMap,
     reasons: wizard.reasons,
   }),
 }))
@@ -60,7 +61,23 @@ beforeEach(async () => {
     { code: 'DAMAGED', name: { en: 'Damaged item' } },
     { code: 'WRONG_ITEM', name: { en: 'Wrong item' } },
   ]
+  wizard.selectedEntriesMap = new Map()
 })
+
+/** The review step: the chosen lines of O-1, as the products step left them. */
+const reviewOf = (reason: { code: string; details: string }) => {
+  const [mug] = order.entries
+  wizard.selectedEntriesMap = new Map([
+    ['O-1', [{ ...mug, quantity: 1, reason } as unknown as ReturnEntry]],
+  ])
+  render(
+    <ReturnAddProductsExpansion
+      order={{ ...order, entries: [mug] }}
+      onSelect={vi.fn()}
+      readonly
+    />
+  )
+}
 
 afterEach(() => {
   cleanup()
@@ -114,6 +131,26 @@ describe('ReturnAddProductsExpansion', () => {
       code: 'R-17',
       details: '',
     })
+  })
+
+  it('shows the chosen line reason code and details on the review step', () => {
+    reviewOf({ code: 'DAMAGED', details: 'Lid broken' })
+
+    const row = rowOf('Mug')
+    expect(within(row).getByText('DAMAGED - Damaged item')).toBeTruthy()
+    expect(within(row).getByText('Lid broken')).toBeTruthy()
+    expect(screen.getByText('Reason code')).toBeTruthy()
+    expect(screen.getByText('Reason details')).toBeTruthy()
+    // Read-only: no dropdown or input to change them.
+    expect(screen.queryByTestId('reason-code-E-1-control')).toBeNull()
+    expect(within(row).queryByRole('textbox')).toBeNull()
+  })
+
+  it('shows a typed line code as it is on the review step without a reason list', () => {
+    wizard.reasons = []
+    reviewOf({ code: 'R-17', details: '' })
+
+    expect(within(rowOf('Mug')).getByText('R-17')).toBeTruthy()
   })
 
   it('shows no empty row between the headers and the lines', () => {

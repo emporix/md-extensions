@@ -10,6 +10,7 @@ import {
 
 import { useReturnForm } from '../../contexts/ReturnForm.provider'
 import ReasonCodeField from './ReasonCodeField'
+import { describeReasonCode } from '../../helpers/returnReasons.helpers'
 import type { Order } from '../../models/Order.model'
 import type { ReturnEntry } from '../../models/Returns.model'
 
@@ -75,11 +76,18 @@ const ReturnAddProductsExpansion = ({
         columnKey: 'returnCode',
         header: t('returns.details.returnCode'),
         field: 'reason.code',
-        hidden: readonly,
         body: (entry: ReturnEntry) => {
           const selected = selectedEntries.find((item) => item.id === entry.id)
           if (!selected) {
             return '--'
+          }
+          if (readonly) {
+            // Review: the line's chosen code, named from the list when it is on it.
+            return describeReasonCode(
+              reasons,
+              selected.reason?.code,
+              i18n.language
+            )
           }
           return (
             <div onClick={stopRowEvent} onKeyDown={stopRowEvent}>
@@ -108,11 +116,13 @@ const ReturnAddProductsExpansion = ({
         columnKey: 'returnReason',
         header: t('returns.details.returnReason'),
         field: 'reason.details',
-        hidden: readonly,
         body: (entry: ReturnEntry) => {
           const selected = selectedEntries.find((item) => item.id === entry.id)
           if (!selected) {
             return '--'
+          }
+          if (readonly) {
+            return selected.reason?.details ?? ''
           }
           return (
             <div onClick={stopRowEvent} onKeyDown={stopRowEvent}>

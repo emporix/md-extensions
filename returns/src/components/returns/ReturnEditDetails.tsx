@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Controller, type Control, type FieldErrors } from 'react-hook-form'
-import { BsBoxArrowUpRight, BsPersonFill } from 'react-icons/bs'
+import { BsPersonFill } from 'react-icons/bs'
+import { FiExternalLink } from 'react-icons/fi'
 import {
   Calendar,
   DataTable,
@@ -235,7 +236,14 @@ const ReturnEditDetails = ({
               }
             >
               {t('returns.details.viewOrder')}
-              <BsBoxArrowUpRight aria-hidden data-testid="view-order-icon" />
+              {/* A stroke icon at bold-label weight; the thin Bootstrap outline
+                  looked hairline next to the 700 uppercase label. */}
+              <FiExternalLink
+                size={13}
+                strokeWidth={2.5}
+                aria-hidden
+                data-testid="view-order-icon"
+              />
             </SecondaryButton>
           </div>
         )}
