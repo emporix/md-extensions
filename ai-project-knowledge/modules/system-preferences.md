@@ -7,9 +7,11 @@ Management Dashboard (MD) System Preferences as a Vite federated remote, extract
 
 ## Preferences
 
-`SYSTEM_PREFERENCES` (`system-preferences/src/configs/systemPreferences.ts`) is MD's list of 33 keys, in MD order. Each has a `type` (`TEXT`, `PASSWORD`, `BOOLEAN`, `NUMBER`, `ENUM`, `LIST`), a translation `nameKey`, and optionally a `descriptionKey` (shown as an info tooltip), a `defaultValue` (shown while the tenant has no value), `options` (enums) and `secured`. Only `openAiApiToken` is `secured` (`PASSWORD`). Adding a preference means adding an entry and its EN and DE `systemPreferences.preferences.*` texts.
+`SYSTEM_PREFERENCES` (`system-preferences/src/configs/systemPreferences.ts`) is MD's list of 33 keys, in MD order, plus `customerAccountScope` (34 in all). Each has a `type` (`TEXT`, `PASSWORD`, `BOOLEAN`, `NUMBER`, `ENUM`, `LIST`), a translation `nameKey`, and optionally a `descriptionKey` (shown as an info tooltip), a `defaultValue` (shown while the tenant has no value), `options` (enums) and `secured`. Only `openAiApiToken` is `secured` (`PASSWORD`). Adding a preference means adding an entry and its EN and DE `systemPreferences.preferences.*` texts.
 
 Two indexing keys need care (from MD COP-7629). `indexing_indexedProducts` (ENUM `ALL` | `DEFAULT_SITE` | `VISIBLE`) has no default on purpose: the indexing service applies a per-search-provider default and reads the plain string within about 10 minutes; it decides which sites skip the published, price and availability checks. `indexing_siteAwareFieldsStrategy` is `TEXT` and saves a plain string, while the indexing service reads an object `{strategy}`, so a value saved here falls back to `SPLIT` there; fixing that is a separate ticket.
+
+`customerAccountScope` (ENUM `TENANT` | `SITE`, default `TENANT`, with a description tooltip) comes right after `customerActiveOnCreation`. COP-7256 added it to MD's host module while COP-7194 was moving that module here, so the remote did not copy it and it was added here instead. `TENANT`: a customer email address belongs to one customer in the whole tenant. `SITE`: the same address can belong to a separate customer on each site, and each customer belongs to the site it was created for. The description warns that changing the scope on a tenant that already has customers stops those customers from logging in. Saved as a plain string. The `customers`, `companies` and `quotes` remotes and MD segments read it and treat only exactly `SITE` as site scope.
 
 ## API
 
@@ -40,7 +42,7 @@ Row editing is Prime row editing through the CL `DataTable` pass-through (`editM
 - A failed save shows "Failed to create / update system preference" with the API detail messages (else its message, `preferenceErrorDetails`); the row keeps its value.
 - **Clear value** (trash) shows only while editing a stored secured key (`canClear`); after the CL `ConfirmBox` it deletes the key, closes the row editor and shows the row empty. A failure shows "Failed to delete system preference".
 
-Pinned by `system-preferences/src/pages/SystemPreferences.page.test.tsx`, `system-preferences/src/helpers/systemPreferences.helpers.test.ts` and `system-preferences/src/configs/systemPreferences.test.ts` (which replaces MD's source-text tests for the site-deletion and webhook keys).
+Pinned by `system-preferences/src/pages/SystemPreferences.page.test.tsx`, `system-preferences/src/helpers/systemPreferences.helpers.test.ts` and `system-preferences/src/configs/systemPreferences.test.ts` (which replaces MD's source-text tests for the site-deletion, webhook and `customerAccountScope` keys). The page test's `customerAccountScope` block pins the `TENANT` default and that a create or update saves the chosen option as a plain string.
 
 ## Translations
 
