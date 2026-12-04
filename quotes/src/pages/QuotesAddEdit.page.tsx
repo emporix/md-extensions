@@ -8,6 +8,7 @@ import QuotesTabGeneral from '../components/quotes/QuotesTabGeneral'
 import QuotesTabProducts from '../components/quotes/QuotesTabProducts'
 import QuotesTabPreview from '../components/quotes/QuotesTabPreview'
 import QuotesTabApproval from '../components/quotes/QuotesTabApproval'
+import QuotesTabHistory from '../components/quotes/QuotesTabHistory'
 import QuoteStatusBadge from '../components/quotes/QuoteStatusBadge'
 import QuotesTabGeneralStatus from '../components/quotes/QuotesTabGeneralStatus'
 import { hasQuoteStatusDetails } from '../helpers/quoteStatus.helpers'
@@ -21,6 +22,7 @@ import { useTabs } from '../hooks/useTabs'
 import { useQuotesApi } from '../hooks/api/quotes'
 import { useQuoteData } from '../context/Quote.provider'
 import { useSites } from '../context/SitesProvider'
+import { useFeatureToggles } from '../context/FeatureTogglesProvider'
 import { useUIBlocker } from '../context/UIBlocker'
 import { usePermissions } from '../context/PermissionsProvider'
 import { QuoteEditOp, QuoteUpdateRequest } from '../models/Quotes.model'
@@ -31,6 +33,9 @@ import { quotesListPath } from '../constants/paths'
 import styles from './Quotes.page.module.scss'
 
 const TABS = ['general', 'products', 'preview', 'approval']
+const HISTORY_TAB = 'history'
+// The Communication History tab is shown only while this toggle is on.
+const HISTORY_TOGGLE = 'quote-history'
 const AUDIT_LOG_TAB = 'audit-log'
 
 /**
@@ -43,7 +48,8 @@ const QuotesAddEditPage = () => {
   const { t } = useTranslation()
   const { quoteId } = useParams()
   const [searchParams] = useSearchParams()
-  const { quote, isQuoteCompleted, refreshData } = useQuoteData()
+  const { quote, isQuoteCompleted, isQuoteReadOnly, refreshData } =
+    useQuoteData()
   const { updateCurrentSite, sites } = useSites()
   const toast = useToast()
   const { blockPanel } = useUIBlocker()
@@ -51,6 +57,9 @@ const QuotesAddEditPage = () => {
   const { hasPermission } = usePermissions()
   const canManage = hasPermission(EmployeeDomains.QUOTES_MANAGER)
   const canViewAuditLog = hasPermission(EmployeeDomains.AUDIT_LOG_VIEWER)
+  const { isToggleValid, togglesLoading } = useFeatureToggles()
+  // Hidden while the toggles load, so the tab never flashes in and out.
+  const showHistory = !togglesLoading && isToggleValid(HISTORY_TOGGLE)
 
   // The mixin forms load for each loaded quote, also after a save refreshed
   // it. MD keyed this on `refreshData`, which is new on every render, so it
@@ -74,7 +83,7 @@ const QuotesAddEditPage = () => {
   const getQuoteSubtitle = () => {
     if (quote && isQuoteCompleted) {
       return (
-        <div className={styles.subtitle}>
+        <div className={styles.subtitle} data-testid="quote-subtitle">
           {quoteId}
           <QuoteStatusBadge
             className={styles.statusBadge}
@@ -120,9 +129,9 @@ const QuotesAddEditPage = () => {
   const { loadMixins, mixinsTabs, isMixinsLoading } = useMixinsForm({
     type: SchemaType.QUOTE,
     onEdit: saveMixin,
-    // A completed quote is read-only on every tab (MD left the mixins
-    // editable).
-    managerPermissions: canManage && !isQuoteCompleted,
+    // A completed or open quote is read-only on every tab (MD left the
+    // mixins editable).
+    managerPermissions: canManage && !isQuoteReadOnly,
   })
 
   // Keyed on the ids: the mixin tabs are rebuilt on every render (MD passes a
@@ -132,32 +141,67 @@ const QuotesAddEditPage = () => {
     () => [
       ...TABS,
       ...(JSON.parse(mixinTabIds) as string[]),
+      ...(showHistory ? [HISTORY_TAB] : []),
       ...(canViewAuditLog ? [AUDIT_LOG_TAB] : []),
     ],
-    [mixinTabIds, canViewAuditLog]
+    [mixinTabIds, canViewAuditLog, showHistory]
   )
+  // MD's `?tab=<index>` counted the History tab. While it is hidden, an index
+  // that pointed at it opens General and later indexes keep their tab.
+  const mdTabIds = useMemo(
+    () =>
+      showHistory
+        ? tabIds
+        : [
+            ...tabIds.filter((id) => id !== AUDIT_LOG_TAB),
+            HISTORY_TAB,
+            ...(canViewAuditLog ? [AUDIT_LOG_TAB] : []),
+          ],
+    [tabIds, showHistory, canViewAuditLog]
+  )
+  const tabIdOfIndex = (index: number) => {
+    const id = mdTabIds[index]
+    return id === HISTORY_TAB && !showHistory ? TABS[0] : id
+  }
   const { activeTab, onTabChange } = useTabs(tabIds, true)
 
-  // While the mixins load, a `?tab=<mixin>` has no tab yet: keep the loading
-  // placeholder selected instead of opening General (an index like MD's
-  // `?tab=4` resolves on its own, as in MD).
   const urlTab = searchParams.get('tab')
+  const isIndex = !!urlTab && /^\d+$/.test(urlTab)
   // Follow the URL as soon as its tab exists. `useTabs` syncs its state in an
   // effect, so right after a mixins reload it still points at General for one
   // render, which would mount General and send its requests (MD's index-based
   // TabView stayed on the tab).
   const urlTabId = !urlTab
     ? undefined
-    : /^\d+$/.test(urlTab)
-      ? tabIds[Number(urlTab)]
+    : isIndex
+      ? tabIdOfIndex(Number(urlTab))
       : tabIds.includes(urlTab)
         ? urlTab
         : undefined
-  const activeTabId =
+  // While the mixins load, a `?tab=<mixin>` has no tab yet: keep the loading
+  // placeholder selected instead of opening General (also for an index past
+  // the fixed tabs, which the placeholder shifts).
+  // Known limitation, not handled here: `isMixinsLoading` is only true once
+  // `loadMixins` has started (a passive effect after the quote arrives), so a
+  // numeric or mixin-name `?tab=` is resolved against a list without mixin
+  // tabs for the first renders.
+  const waitsForMixins =
     isMixinsLoading &&
-    urlTab &&
-    !/^\d+$/.test(urlTab) &&
-    !tabIds.includes(urlTab)
+    !!urlTab &&
+    (isIndex ? Number(urlTab) >= TABS.length : !tabIds.includes(urlTab))
+  // While the toggles load, a link to History (by name or index) must not
+  // open General for a moment: keep the placeholder until the toggle is known.
+  // Known limitation: if the toggle request never resolves, a `?tab=history`
+  // deep link leaves the disabled "Loading" tab in the bar; other tabs stay
+  // clickable.
+  const waitsForToggle =
+    togglesLoading &&
+    !!urlTab &&
+    (isIndex
+      ? mdTabIds[Number(urlTab)] === HISTORY_TAB
+      : urlTab === HISTORY_TAB)
+  const activeTabId =
+    waitsForMixins || waitsForToggle
       ? MIXINS_LOADING_TAB_ID
       : (urlTabId ?? activeTab ?? TABS[0])
 
@@ -186,6 +230,26 @@ const QuotesAddEditPage = () => {
       content: <QuotesTabApproval />,
     },
     ...mixinsTabs,
+    ...(waitsForToggle && !isMixinsLoading
+      ? [
+          {
+            id: MIXINS_LOADING_TAB_ID,
+            label: t('global.loading'),
+            content: null,
+            disabled: true,
+          },
+        ]
+      : []),
+    ...(showHistory
+      ? [
+          {
+            id: HISTORY_TAB,
+            label: t('quotes.tabs.history.title'),
+            disabled: !quoteId,
+            content: quote ? <QuotesTabHistory quote={quote} /> : null,
+          },
+        ]
+      : []),
     ...(canViewAuditLog
       ? [
           {

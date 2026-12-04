@@ -11,6 +11,8 @@ export default {
     company: 'Company',
     quoteNumber: 'Quote number',
     totalPrice: 'Total price',
+    priceMissing: 'Quote incomplete - prices missing',
+    addressMissing: 'Quote incomplete - no address for tax calculation',
     status: 'Status',
     versionNumber: 'Version Number',
     creationDate: 'Creation date',
@@ -43,6 +45,12 @@ export default {
   },
   dialog: {
     addCustomer: 'Add Customer',
+    negotiation: {
+      title: 'Start negotiation',
+      reason: 'Reason (optional)',
+      comment: 'Comment',
+      submit: 'Start negotiation',
+    },
     status: {
       titleUpdate: 'Change quote status',
       titleDecline: 'Decline quote',
@@ -65,18 +73,23 @@ export default {
     errorDelete: 'Error while deleting quote {{quoteId}} ',
     successApprove: 'Quote approved',
     successDecline: 'Quote declined',
+    errorNoShipToCountry:
+      'No ship-to countries are set for the site of this quote. Set them in the site settings and try again.',
+    shippingUpdated: 'Shipping cost was updated because the totals changed',
+    successNegotiation: 'Negotiation started',
     successUpdate: 'Quote updated',
     errorUpdate: 'Error while updating quote',
     errorChangeStatus: 'Status cannot be changed',
     errorFetchReasons: 'Error while loading the reasons',
     errorFetchShippingMethods: 'Error while loading the shipping methods',
     errorFetchPrices: 'Error while loading the prices',
-    errorNoPrice:
-      "No price for the quote's site, currency and shipping country: {{products}}",
     errorNoTaxClass: 'Price without a tax class: {{products}}',
     errorPdf: 'Error while displaying PDF, try later',
     successDraftCreate: 'Quote draft created successfully',
     successCreate: 'Quote created!',
+    successPending: 'Quote saved as pending!',
+    successSendToCustomer: 'Quote sent to the customer!',
+    errorSendToCustomer: 'The quote could not be sent',
     errorCreate: 'Error while creating quote',
     errorLegalEntities: 'Cannot load companies',
     errorFetchCustomers:
@@ -84,6 +97,7 @@ export default {
     siteRestrictionError:
       'You do not have permission to access Quotes for site {{siteCode}}. Please contact your administrator for further assistance.',
   },
+  priceOnRequest: 'No price',
   tabs: {
     general: {
       title: 'General',
@@ -100,6 +114,8 @@ export default {
       billingAddress: 'Billing Address',
       sameAddresses: 'Same as shipping',
       noLocations: 'No shipping location for the selected company',
+      noLocationsYet:
+        'No locations yet - add them before the customer can accept the quote',
       noLocationsButton: 'Add new location',
       noAddresses: 'No shipping address for the selected customer',
       noAddressesButton: 'Add new address',
@@ -130,6 +146,15 @@ export default {
       validity: 'Validity',
       comment: 'Comment',
       subtotal: 'Subtotal',
+      fallbackCountryNotice:
+        'The quote has no address, so prices were matched for {{country}}. Products without a price may be priced for other countries.',
+      unpricedWarning_one: 'Totals exclude {{count}} unpriced item',
+      unpricedWarning_other: 'Totals exclude {{count}} unpriced items',
+      taxClassPlaceholder: 'Select tax class',
+      taxClassesLoadError:
+        'Tax classes could not be loaded, so a class cannot be chosen. The catalog tax class of the product is used if there is one.',
+      taxClassesEmpty:
+        'No tax classes for the country of the shipping address.',
       shippingCost: 'Shipping Cost',
       total: 'Total',
       shippingMethod: 'Shipping Method',
@@ -143,11 +168,31 @@ export default {
         tax: 'Tax',
         discount: 'Discount',
         grossPrice: 'Gross Price',
+        taxClass: 'Tax class',
       },
+    },
+    history: {
+      title: 'Communication History',
+      changeDate: 'Change Date',
+      event: 'Event',
+      changedBy: 'Changed By',
+      status: 'Status',
+      comment: 'Comment',
+      initialRequest: 'Initial Quote Request',
+      statusChanged: 'Status Changed to {{status}}',
+      loadError: 'The quote history could not be loaded',
     },
     approval: {
       title: 'Approval',
+      startNegotiationBtn: 'Start negotiation',
       createBtn: 'Create Quote',
+      pendingBtn: 'Save as Pending Quote',
+      sendToCustomerBtn: 'Send quote to customer',
+      incompleteIntro: 'The quote cannot be created yet:',
+      missingItems: 'The quote has no products',
+      missingPrice_one: '{{count}} product has no price',
+      missingPrice_other: '{{count}} products have no price',
+      missingAddress: 'The billing or shipping address is missing',
       approveBtn: 'Approve Quote',
       declineBtn: 'Decline Quote',
     },

@@ -5,6 +5,7 @@ import {
   Dropdown,
   FilterMatchMode,
   MoneyValue,
+  Tooltip,
   type DataTableColumnFilterElementOptions,
   type DataTableColumnProps,
 } from '@emporix/component-library'
@@ -12,6 +13,7 @@ import { Quote, QuoteStatus } from '../models/Quotes.model'
 import { numericColumn } from '../components/shared/NumericColumn'
 import NumberFilterTemplate from '../components/shared/NumberFilterTemplate'
 import { DateFilterTemplate } from '../components/shared/DateFilterTemplate'
+import { getQuoteOpenBlockers } from '../helpers/quotePricing.helpers'
 import QuoteStatusBadge from '../components/quotes/QuoteStatusBadge'
 import styles from './useQuotesColumns.module.scss'
 
@@ -55,7 +57,7 @@ const useQuotesColumns = () => {
         showFilterMenu: false,
         showClearButton: false,
         headerStyle: { minWidth: '160px', whiteSpace: 'nowrap' },
-        style: { whiteSpace: 'nowrap' }
+        style: { whiteSpace: 'nowrap' },
       },
       {
         columnKey: 'metadata.createdAt',
@@ -94,12 +96,36 @@ const useQuotesColumns = () => {
           <NumberFilterTemplate filterOptions={options} decimalPlaces={2} />
         ),
         body: (rowData: Quote) => {
+          // COP-7125: the gross is null while the tax is unknown (no address,
+          // unpriced items); the net total is shown instead. Sorting and
+          // filtering still use the gross.
+          // Why the quote is incomplete, shown on hover over the total: a
+          // missing price first, then the missing address (no tax).
+          const { unpricedItems, addressMissing } =
+            getQuoteOpenBlockers(rowData)
+          const incompleteReason =
+            unpricedItems > 0
+              ? t(`${TABLE_NAME}.priceMissing`)
+              : addressMissing
+                ? t(`${TABLE_NAME}.addressMissing`)
+                : ''
           return (
-            <MoneyValue
-              currency={rowData.totalPrice.currency}
-              value={rowData.totalPrice.grossValue}
-              locale={i18n.language}
-            />
+            <Tooltip
+              content={incompleteReason}
+              disabled={!incompleteReason}
+              position="top"
+            >
+              <span className={styles.totalPrice}>
+                <MoneyValue
+                  currency={rowData.totalPrice?.currency}
+                  value={
+                    rowData.totalPrice?.grossValue ??
+                    rowData.totalPrice?.netValue
+                  }
+                  locale={i18n.language}
+                />
+              </span>
+            </Tooltip>
           )
         },
       },

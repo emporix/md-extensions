@@ -2,11 +2,19 @@
  * @vitest-environment jsdom
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { createHashRouter, RouterProvider, type DataRouter } from 'react-router'
 import i18n from './translations/i18n'
 import { EmployeeDomains } from './configs/accessControls'
 import { DashboardProvider } from './context/Dashboard.context'
+import FeatureTogglesProvider from './context/FeatureTogglesProvider'
 import type { AppState } from './models/AppState.model'
 import { DEFAULT_APP_CURRENCY } from './constants/currency'
 import { quotesRoutes } from './Quotes.routes'
@@ -46,6 +54,7 @@ const setMixinsState = (
   mixins.version++
   mixins.listeners.forEach((listener) => listener())
 }
+const featureToggles = vi.hoisted(() => ({ getAll: vi.fn() }))
 const generalMounts = vi.hoisted(() => ({ count: 0 }))
 
 vi.mock('./hooks/api/quotes', () => ({ useQuotesApi: () => api }))
@@ -60,6 +69,14 @@ vi.mock('./context/PermissionsProvider', () => ({
     hasPermission: (domain: string) => permissions.granted.includes(domain),
     userScopes: [],
   }),
+}))
+vi.mock('./hooks/api/featureToggles', () => ({
+  useFeatureTogglesApi: () => ({
+    getAllFeatureToggleValues: featureToggles.getAll,
+  }),
+}))
+vi.mock('./components/quotes/QuotesTabHistory', () => ({
+  default: () => <div data-testid="history-tab" />,
 }))
 vi.mock('./context/SitesProvider', () => ({ useSites: () => sites.value }))
 // The mixins subsystem is tested on its own; the page hands it the quote.
@@ -156,9 +173,19 @@ vi.mock('./components/quotes/QuotesTabProducts', () => ({
 vi.mock('./components/quotes/QuotesTabPreview', () => ({
   default: () => <div data-testid="preview-tab" />,
 }))
-vi.mock('./components/quotes/QuotesTabApproval', () => ({
-  default: () => <div data-testid="approval-tab" />,
-}))
+/** "Start negotiation" reloads the quote through `refreshData`. */
+vi.mock('./components/quotes/QuotesTabApproval', async () => {
+  const { useQuoteData } = await import('./context/Quote.provider')
+  const ApprovalTabStub = () => {
+    const { refreshData } = useQuoteData()
+    return (
+      <div data-testid="approval-tab">
+        <button data-testid="approval-refresh" onClick={() => refreshData()} />
+      </div>
+    )
+  }
+  return { default: ApprovalTabStub }
+})
 
 const quote = (id: string) => ({
   id,
@@ -217,7 +244,9 @@ const renderAt = async (path: string, tenant = 'tenant-a') => {
   router = createHashRouter(quotesRoutes)
   const tree = (currentTenant: string) => (
     <DashboardProvider appState={appStateFor(currentTenant)}>
-      <RouterProvider router={router as DataRouter} />
+      <FeatureTogglesProvider>
+        <RouterProvider router={router as DataRouter} />
+      </FeatureTogglesProvider>
     </DashboardProvider>
   )
   const result = render(tree(tenant))
@@ -245,6 +274,8 @@ describe('Quotes routes', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en')
     permissions.granted = []
+    featureToggles.getAll.mockReset()
+    featureToggles.getAll.mockResolvedValue([])
     api.getQuoteById.mockImplementation((id: string) => later(() => quote(id)))
   })
 
@@ -342,11 +373,49 @@ describe('Quotes routes', () => {
       expect(mixins.lastOptions?.managerPermissions).toBe(false)
     })
 
-    it('lets a Quotes Manager edit the mixin tabs of an open quote', async () => {
+    // COP-7125: an open quote is changed through "Start negotiation" only.
+    it('makes the mixin tabs read-only on an open quote', async () => {
       permissions.granted = [EmployeeDomains.QUOTES_MANAGER]
       await renderAt('/Q1')
 
-      expect(mixins.lastOptions?.managerPermissions).toBe(true)
+      expect(mixins.lastOptions?.managerPermissions).toBe(false)
+    })
+
+    it.each(['IN_PROGRESS', 'CREATING', 'AWAITING'])(
+      'lets a Quotes Manager edit the mixin tabs of a %s quote',
+      async (status) => {
+        permissions.granted = [EmployeeDomains.QUOTES_MANAGER]
+        api.getQuoteById.mockImplementation((id: string) =>
+          later(() => ({ ...quote(id), status: { value: status } }))
+        )
+        await renderAt('/Q1')
+
+        expect(mixins.lastOptions?.managerPermissions).toBe(true)
+      }
+    )
+
+    it('keeps the plain heading of an open quote (no status badge)', async () => {
+      await renderAt('/Q1')
+
+      expect(byTestId('quote-subtitle')).toBeNull()
+    })
+
+    // COP-7125: "Start negotiation" reloads the quote through `refreshData`.
+    it('makes an open quote editable after it reloads as in progress, without a remount', async () => {
+      permissions.granted = [EmployeeDomains.QUOTES_MANAGER]
+      await renderAt('/Q1?tab=approval')
+      expect(mixins.lastOptions?.managerPermissions).toBe(false)
+      const tab = byTestId('approval-tab')
+
+      api.getQuoteById.mockImplementation((id: string) =>
+        later(() => ({ ...quote(id), status: { value: 'IN_PROGRESS' } }))
+      )
+      await click(byTestId('approval-refresh'))
+
+      await waitFor(() =>
+        expect(mixins.lastOptions?.managerPermissions).toBe(true)
+      )
+      expect(byTestId('approval-tab')).toBe(tab)
     })
 
     // COP-7116: MD reloaded the mixins (schema and reference requests) on
@@ -375,6 +444,256 @@ describe('Quotes routes', () => {
       router?.dispose()
       await renderAt('/Q1?tab=approval')
       expect(byTestId('approval-tab')).not.toBeNull()
+    })
+
+    describe('Communication History toggle `quote-history`', () => {
+      const TOGGLE_ON = [{ code: 'quote-history', isEnabled: true }]
+      const tabOrder = () =>
+        screen
+          .getAllByTestId(/^quote-tabs-tab-/)
+          .map((element) =>
+            element.getAttribute('data-testid')?.replace('quote-tabs-tab-', '')
+          )
+      const mixinTab = (id: string) => ({
+        id,
+        label: id,
+        content: <div data-testid={`mixin-${id}`} />,
+      })
+      const closeAndRenderAt = async (path: string) => {
+        cleanup()
+        router?.dispose()
+        return renderAt(path)
+      }
+
+      it('shows the tab between Approval and Audit Log when the toggle is on', async () => {
+        featureToggles.getAll.mockResolvedValue(TOGGLE_ON)
+        permissions.granted = [EmployeeDomains.AUDIT_LOG_VIEWER]
+        await renderAt('/Q1')
+
+        expect(tabOrder()).toEqual([
+          'general',
+          'products',
+          'preview',
+          'approval',
+          'history',
+          'audit-log',
+        ])
+      })
+
+      it('opens History for `?tab=history` and for its index when on', async () => {
+        featureToggles.getAll.mockResolvedValue(TOGGLE_ON)
+        await renderAt('/Q1?tab=history')
+        expect(byTestId('history-tab')).not.toBeNull()
+
+        await closeAndRenderAt('/Q1?tab=4')
+        expect(byTestId('history-tab')).not.toBeNull()
+      })
+
+      let consoleError: { mockRestore: () => void } | undefined
+      afterEach(() => {
+        consoleError?.mockRestore()
+        consoleError = undefined
+      })
+
+      it.each([
+        ['missing', () => Promise.resolve([]), false],
+        [
+          'off',
+          () => Promise.resolve([{ code: 'quote-history', isEnabled: false }]),
+          false,
+        ],
+        ['failed', () => Promise.reject(new Error('boom')), false],
+        ['on', () => Promise.resolve(TOGGLE_ON), true],
+      ])(
+        'the tab visibility when the toggle is %s',
+        async (_name, load, visible) => {
+          consoleError = vi
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined)
+          featureToggles.getAll.mockImplementation(load)
+          permissions.granted = [EmployeeDomains.AUDIT_LOG_VIEWER]
+          await renderAt('/Q1?tab=history')
+
+          expect(tabOrder().includes('history')).toBe(visible)
+          expect(byTestId('history-tab') !== null).toBe(visible)
+          expect(byTestId('general-tab') !== null).toBe(!visible)
+        }
+      )
+
+      it('opens General for the index that pointed at History when hidden', async () => {
+        permissions.granted = [EmployeeDomains.AUDIT_LOG_VIEWER]
+        await renderAt('/Q1?tab=4')
+
+        expect(byTestId('general-tab')).not.toBeNull()
+        expect(byTestId('audit-log')).toBeNull()
+      })
+
+      it('opens General for the History index when hidden without the Audit Log permission', async () => {
+        await renderAt('/Q1?tab=4')
+
+        expect(byTestId('general-tab')).not.toBeNull()
+        expect(byTestId('history-tab')).toBeNull()
+      })
+
+      it('still opens the Audit Log for its index when hidden', async () => {
+        permissions.granted = [EmployeeDomains.AUDIT_LOG_VIEWER]
+        await renderAt('/Q1?tab=5')
+
+        expect(byTestId('audit-log')).not.toBeNull()
+      })
+
+      it('keeps the Audit Log gated only by its permission', async () => {
+        featureToggles.getAll.mockResolvedValue(TOGGLE_ON)
+        await renderAt('/Q1')
+
+        expect(screen.queryByTestId('quote-tabs-tab-audit-log')).toBeNull()
+        expect(tab('history')).toBeTruthy()
+      })
+
+      it('maps the indexes after the mixin tabs (History 4+n, Audit Log 5+n)', async () => {
+        featureToggles.getAll.mockResolvedValue(TOGGLE_ON)
+        permissions.granted = [EmployeeDomains.AUDIT_LOG_VIEWER]
+        setMixinsState(false, [mixinTab('m1'), mixinTab('m2')])
+        await renderAt('/Q1?tab=4')
+        expect(byTestId('mixin-m1')).not.toBeNull()
+
+        await closeAndRenderAt('/Q1?tab=6')
+        expect(byTestId('history-tab')).not.toBeNull()
+
+        await closeAndRenderAt('/Q1?tab=7')
+        expect(byTestId('audit-log')).not.toBeNull()
+      })
+
+      it('maps the indexes after the mixin tabs when History is hidden', async () => {
+        permissions.granted = [EmployeeDomains.AUDIT_LOG_VIEWER]
+        setMixinsState(false, [mixinTab('m1'), mixinTab('m2')])
+        await renderAt('/Q1?tab=6')
+        expect(byTestId('general-tab')).not.toBeNull()
+
+        await closeAndRenderAt('/Q1?tab=7')
+        expect(byTestId('audit-log')).not.toBeNull()
+      })
+
+      it('does not mount General for an Audit Log index while the mixins load', async () => {
+        permissions.granted = [EmployeeDomains.AUDIT_LOG_VIEWER]
+        setMixinsState(true, [
+          { id: 'mixins-loading', label: 'Loading', content: null },
+        ])
+        await renderAt('/Q1?tab=5')
+        expect(generalMounts.count).toBe(0)
+
+        act(() => setMixinsState(false, []))
+        await flush()
+
+        expect(generalMounts.count).toBe(0)
+        expect(byTestId('audit-log')).not.toBeNull()
+      })
+
+      describe('while the toggles load', () => {
+        it('opens History without mounting General once the toggle is on', async () => {
+          const pending = deferred<unknown[]>()
+          featureToggles.getAll.mockReturnValue(pending.promise)
+          await renderAt('/Q1?tab=history')
+          expect(generalMounts.count).toBe(0)
+          expect(byTestId('history-tab')).toBeNull()
+
+          await act(async () => pending.resolve(TOGGLE_ON))
+          await flush()
+
+          expect(generalMounts.count).toBe(0)
+          expect(byTestId('history-tab')).not.toBeNull()
+        })
+
+        it('keeps General unmounted for the History index until loaded', async () => {
+          const pending = deferred<unknown[]>()
+          featureToggles.getAll.mockReturnValue(pending.promise)
+          await renderAt('/Q1?tab=4')
+          expect(generalMounts.count).toBe(0)
+
+          await act(async () => pending.resolve(TOGGLE_ON))
+          await flush()
+
+          expect(generalMounts.count).toBe(0)
+          expect(byTestId('history-tab')).not.toBeNull()
+        })
+
+        it('opens General once the toggle turns out off', async () => {
+          const pending = deferred<unknown[]>()
+          featureToggles.getAll.mockReturnValue(pending.promise)
+          await renderAt('/Q1?tab=history')
+          expect(generalMounts.count).toBe(0)
+
+          await act(async () => pending.resolve([]))
+          await flush()
+
+          expect(byTestId('general-tab')).not.toBeNull()
+          expect(byTestId('history-tab')).toBeNull()
+        })
+
+        it.each([
+          ['toggle first', 'toggle'],
+          ['mixins first', 'mixins'],
+        ])(
+          'opens History without mounting General while the toggle and the mixins load (%s)',
+          async (_name, first) => {
+            const pending = deferred<unknown[]>()
+            featureToggles.getAll.mockReturnValue(pending.promise)
+            setMixinsState(true, [
+              { id: 'mixins-loading', label: 'Loading', content: null },
+            ])
+            await renderAt('/Q1?tab=history')
+            expect(generalMounts.count).toBe(0)
+
+            const resolveToggle = async () => {
+              await act(async () => pending.resolve(TOGGLE_ON))
+              await flush()
+            }
+            const loadMixins = async () => {
+              act(() => setMixinsState(false, []))
+              await flush()
+            }
+            if (first === 'toggle') {
+              await resolveToggle()
+              expect(generalMounts.count).toBe(0)
+              await loadMixins()
+            } else {
+              await loadMixins()
+              expect(generalMounts.count).toBe(0)
+              expect(byTestId('history-tab')).toBeNull()
+              await resolveToggle()
+            }
+
+            expect(generalMounts.count).toBe(0)
+            expect(byTestId('history-tab')).not.toBeNull()
+          }
+        )
+
+        it('renders no loading tab for a pending toggle without `?tab=`', async () => {
+          const pending = deferred<unknown[]>()
+          featureToggles.getAll.mockReturnValue(pending.promise)
+          await renderAt('/Q1')
+
+          expect(
+            screen.queryByTestId('quote-tabs-tab-mixins-loading')
+          ).toBeNull()
+          expect(byTestId('general-tab')).not.toBeNull()
+        })
+
+        it('stays on the tab the user clicked before the toggle loaded', async () => {
+          const pending = deferred<unknown[]>()
+          featureToggles.getAll.mockReturnValue(pending.promise)
+          await renderAt('/Q1?tab=history')
+
+          await click(tab('products'))
+          expect(byTestId('products-tab')).not.toBeNull()
+
+          await act(async () => pending.resolve(TOGGLE_ON))
+          await flush()
+
+          expect(byTestId('products-tab')).not.toBeNull()
+          expect(byTestId('history-tab')).toBeNull()
+        })
+      })
     })
 
     it('opens a quote linked with a `backTo` query', async () => {
