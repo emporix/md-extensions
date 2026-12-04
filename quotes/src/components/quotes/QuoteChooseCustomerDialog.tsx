@@ -12,7 +12,6 @@ import { createRequestTracker, getApiErrorDetails } from '../../helpers/api'
 import { useCustomerApi } from '../../hooks/api/customers'
 import { Customer } from '../../models/Customer.model'
 import useQuoteCustomersColumns from '../../hooks/useQuoteCustomersColumns'
-import { useIsSiteAccountScope } from '../../hooks/useCustomerAccountScope'
 import { useQuoteData } from '../../context/Quote.provider'
 import { Customer as QuoteDataCustomer } from '../../models/Quotes.model'
 import styles from './QuoteChooseCustomerDialog.module.scss'
@@ -22,6 +21,11 @@ interface Props {
   onCustomerSelect?: (customer: Customer) => void
   /** The quote's site; in `SITE` scope only its customers are listed. */
   siteCode?: string
+  /**
+   * The tenant's `customerAccountScope` is `SITE`, read once by the quote form
+   * (`useIsSiteAccountScope`); false while it loads or cannot be read.
+   */
+  isSiteScope: boolean
 }
 
 /**
@@ -32,10 +36,9 @@ interface Props {
  * or with no owning site); in tenant scope every customer, as in MD.
  */
 const QuoteChooseCustomerDialog = (props: Props) => {
-  const { onHide, onCustomerSelect, siteCode } = props
+  const { onHide, onCustomerSelect, siteCode, isSiteScope } = props
   const { t } = useTranslation()
   const { syncCustomers, syncSiteCustomers } = useCustomerApi()
-  const isSiteScope = useIsSiteAccountScope()
   const { showError } = useToast()
   const {
     paginationParams,
@@ -45,7 +48,7 @@ const QuoteChooseCustomerDialog = (props: Props) => {
     totalCount,
     setTotalCount,
   } = usePagination()
-  const { columns } = useQuoteCustomersColumns()
+  const { columns } = useQuoteCustomersColumns(isSiteScope)
 
   const [isLoadingCustomers, setIsLoadingCustomers] = useState(false)
   const [customers, setCustomers] = useState<Customer[]>([])
@@ -59,9 +62,9 @@ const QuoteChooseCustomerDialog = (props: Props) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload on table state, scope and site
   }, [paginationParams, isSiteScope, siteCode])
 
-  // The scope loads after the dialog opens, so a first unfiltered request can
-  // still be running when the site-filtered one starts: only the latest
-  // request may fill the table.
+  // The quote form can still be loading the scope when the dialog opens, so a
+  // first unfiltered request can still be running when the site-filtered one
+  // starts: only the latest request may fill the table.
   const trackRequest = useRef(createRequestTracker()).current
 
   const loadCustomers = async () => {

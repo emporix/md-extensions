@@ -825,6 +825,7 @@ const QuotesTabGeneral = (props: StylableProps) => {
       {isMembersDialogOpened && (
         <QuoteChooseCustomerDialog
           siteCode={currentSite?.code}
+          isSiteScope={isSiteScope}
           onHide={() => setIsMembersDialogOpened(false)}
           onCustomerSelect={(selectedCustomer) => {
             if (selectedCustomer?.id) {

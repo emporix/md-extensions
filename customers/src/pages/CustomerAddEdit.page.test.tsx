@@ -250,6 +250,8 @@ const optionLabels = (testId: string) => {
 }
 const customerLoaded = () =>
   waitFor(() => expect(input('customer-first-name').value).toBe('Ann'))
+/** The form replaces the loader once the account scope is known. */
+const formShown = () => screen.findByTestId('customer-save')
 const lastPayload = (mock: ReturnType<typeof vi.fn>) =>
   mock.mock.calls[mock.mock.calls.length - 1][0]
 /** The label right above the box a toggle sits in, if that is what is there. */
@@ -311,8 +313,9 @@ describe('Customer add / edit', () => {
 
   // Scenario 5
   describe('create', () => {
-    it('shows the title and autogenerate toggles under their labels', () => {
+    it('shows the title and autogenerate toggles under their labels', async () => {
       renderPage('/add')
+      await formShown()
 
       expect(
         labelAbove(screen.getByTestId('customer-title'))?.textContent
@@ -326,6 +329,7 @@ describe('Customer add / edit', () => {
 
     it('creates a customer and opens it', async () => {
       renderPage('/add')
+      await formShown()
       // Addresses only exist on a saved customer.
       expect(
         (screen.getByTestId('customer-tabs-tab-addresses') as HTMLButtonElement)
@@ -357,6 +361,7 @@ describe('Customer add / edit', () => {
 
     it('requires a contact email', async () => {
       renderPage('/add')
+      await formShown()
       typeInto('customer-first-name', 'Cleo')
 
       await waitFor(() => expect(saveButton().disabled).toBe(true))
@@ -364,6 +369,7 @@ describe('Customer add / edit', () => {
 
     it('blocks save for a password shorter than 6 characters', async () => {
       renderPage('/add')
+      await formShown()
       typeInto('customer-email', 'cleo@example.com')
       typeInto('customer-password', 'abc')
       await waitFor(() => expect(saveButton().disabled).toBe(true))
@@ -378,6 +384,7 @@ describe('Customer add / edit', () => {
 
     it('masks the password and reveals it with the eye', async () => {
       renderPage('/add')
+      await formShown()
       typeInto('customer-password', 'secret1')
       expect(input('customer-password').type).toBe('password')
 
@@ -393,6 +400,7 @@ describe('Customer add / edit', () => {
 
     it('autogenerates a 12-character password', async () => {
       renderPage('/add')
+      await formShown()
       typeInto('customer-email', 'cleo@example.com')
       fireEvent.click(input('customer-autogenerate'))
 
@@ -412,6 +420,7 @@ describe('Customer add / edit', () => {
       })
       vi.spyOn(console, 'error').mockImplementation(() => undefined)
       renderPage('/add')
+      await formShown()
       typeInto('customer-email', 'cleo@example.com')
       await waitFor(() => expect(saveButton().disabled).toBe(false))
       fireEvent.click(saveButton())
@@ -700,6 +709,25 @@ describe('Customer add / edit', () => {
 
       await waitFor(() => expect(api.createCustomer).toHaveBeenCalled())
       expect(lastPayload(api.createCustomer)).not.toHaveProperty('siteCode')
+    })
+
+    it('keeps the form behind the loader until the account scope is known', async () => {
+      let resolveScope: (config: { value: string }) => void = () => undefined
+      configurationApi.getCustomerAccountScope.mockReturnValue(
+        new Promise((resolve) => {
+          resolveScope = resolve
+        })
+      )
+      renderPage('/add')
+      await scopeLoaded()
+
+      // Neither the TENANT layout nor a Save button before the scope is known.
+      expect(preferredSiteDropdown()).toBeNull()
+      expect(screen.queryByTestId('customer-save')).toBeNull()
+
+      resolveScope({ value: 'SITE' })
+      await waitFor(() => expect(owningSiteDropdown()).not.toBeNull())
+      expect(preferredSiteDropdown()).toBeNull()
     })
 
     it('hides the owning site when the account scope cannot be read', async () => {

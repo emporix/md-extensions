@@ -26,10 +26,8 @@ const toast = vi.hoisted(() => ({
 vi.mock('../../hooks/api/customers', () => ({
   useCustomerApi: () => customersApi,
 }))
-const accountScope = vi.hoisted(() => ({ isSite: false }))
-vi.mock('../../hooks/useCustomerAccountScope', () => ({
-  useIsSiteAccountScope: () => accountScope.isSite,
-}))
+/** The scope the quote form passes down as `isSiteScope`. */
+const accountScope = { isSite: false }
 vi.mock('@emporix/component-library', async () => {
   const actual = await vi.importActual<
     typeof import('@emporix/component-library')
@@ -62,6 +60,7 @@ const renderDialog = (siteCode?: string) => {
         onHide={onHide}
         onCustomerSelect={onCustomerSelect}
         siteCode={siteCode}
+        isSiteScope={accountScope.isSite}
       />
     </MemoryRouter>
   )
@@ -148,7 +147,11 @@ describe('QuoteChooseCustomerDialog', () => {
     })
     const dialog = () => (
       <MemoryRouter initialEntries={['/add']}>
-        <QuoteChooseCustomerDialog onHide={vi.fn()} siteCode="main" />
+        <QuoteChooseCustomerDialog
+          onHide={vi.fn()}
+          siteCode="main"
+          isSiteScope={accountScope.isSite}
+        />
       </MemoryRouter>
     )
     // The scope is still loading when the dialog opens (tenant scope).

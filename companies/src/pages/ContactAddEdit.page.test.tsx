@@ -417,6 +417,32 @@ describe('Contact add / edit', () => {
       )
     })
 
+    it('keeps Save disabled until the account scope is known', async () => {
+      let resolveScope: (config: { value: string }) => void = () => undefined
+      configurationApi.getCustomerAccountScope.mockReturnValue(
+        new Promise((resolve) => {
+          resolveScope = resolve
+        })
+      )
+      renderAt('/c1/assignments/contact')
+      await companyLoaded()
+
+      fillNewContact()
+      // Discard enables once the form is changed and valid; Save still waits.
+      await waitFor(() =>
+        expect(button('contact-discard').disabled).toBe(false)
+      )
+      expect(button('contact-save').disabled).toBe(true)
+
+      resolveScope({ value: 'SITE' })
+      await waitFor(() =>
+        expect(screen.getByTestId('owningSite-control')).toBeTruthy()
+      )
+      await waitFor(() => expect(button('contact-save').disabled).toBe(true))
+      pickOption('owningSite', 1)
+      await waitFor(() => expect(button('contact-save').disabled).toBe(false))
+    })
+
     it('requires an owning site and creates the customer with it when the account scope is SITE', async () => {
       siteScope()
       renderAt('/c1/assignments/contact')

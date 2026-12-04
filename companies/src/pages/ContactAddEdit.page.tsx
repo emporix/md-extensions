@@ -146,6 +146,10 @@ const ContactAddEditPage = () => {
   const { getSyncBetweenRestrictionsAndSiteCodes, getCustomerAccountScope } =
     useConfigurationApi()
   const [accountScope, setAccountScope] = useState<unknown>()
+  // `accountScope` is `undefined` both while loading and for a missing key,
+  // so readiness is its own flag (a failed read counts as known: hidden).
+  // Save waits for it so a create cannot skip the owning site SITE requires.
+  const [isScopeKnown, setIsScopeKnown] = useState(false)
   const [enableSync, setEnableSync] = useState(false)
   const owningSiteMode = getOwningSiteMode(
     accountScope,
@@ -167,6 +171,7 @@ const ContactAddEditPage = () => {
       .catch((error) =>
         console.error('Error fetching customerAccountScope:', error)
       )
+      .finally(() => current && setIsScopeKnown(true))
     getSyncBetweenRestrictionsAndSiteCodes()
       .then((config) => {
         if (current && config && typeof config.value === 'boolean') {
@@ -357,7 +362,7 @@ const ContactAddEditPage = () => {
             </SecondaryButton>
             <PrimaryButton
               data-testid="contact-save"
-              disabled={!hasChanges || !isValid || readOnly}
+              disabled={!hasChanges || !isValid || readOnly || !isScopeKnown}
               onClick={handleSubmit(submit)}
             >
               {t('global.save')}

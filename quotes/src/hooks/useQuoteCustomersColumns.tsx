@@ -8,18 +8,19 @@ import {
   type DataTableColumnProps,
 } from '@emporix/component-library'
 import { Customer } from '../models/Customer.model'
-import { useIsSiteAccountScope } from './useCustomerAccountScope'
 import styles from './useQuoteCustomersColumns.module.scss'
 
 const COLUMN_PATH = 'segments.tables.customers.columns'
 
 type ActiveOption = { label: string; value: boolean }
 
-/** Columns of the quote's customer dialog (MD `useQuoteCustomersColumns`). */
-const useQuoteCustomersTableColumns = () => {
+/**
+ * Columns of the quote's customer dialog (MD `useQuoteCustomersColumns`).
+ * The owning site exists only in SITE scope (`isSiteScope`, read once by the
+ * quote form); a tenant-scoped customer has none.
+ */
+const useQuoteCustomersTableColumns = (isSiteScope: boolean) => {
   const { i18n, t } = useTranslation()
-  // The owning site exists only in SITE scope; a tenant-scoped customer has none.
-  const isSiteScope = useIsSiteAccountScope()
   const activeOptions = useMemo<ActiveOption[]>(() => {
     return [
       { label: t('global.active'), value: true },

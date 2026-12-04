@@ -60,9 +60,11 @@ vi.mock('../../hooks/api/customers', () => ({
   useCustomerApi: () => customersApi,
 }))
 const accountScope = vi.hoisted(() => ({ value: 'TENANT' }))
-const getSingleConfiguration = vi.hoisted(() => async () => ({
-  value: accountScope.value,
-}))
+const getSingleConfiguration = vi.hoisted(() =>
+  vi.fn<(key: string) => Promise<{ value: string }>>(async () => ({
+    value: accountScope.value,
+  }))
+)
 vi.mock('../../hooks/api/configuration', () => ({
   useConfigurationApi: () => ({
     getSingleConfiguration,
@@ -913,6 +915,14 @@ describe('QuotesTabGeneral', () => {
         expect.anything(),
         'main'
       )
+      // The form reads the scope once and hands it to the dialog and its
+      // columns, so the dialog never starts with the unfiltered list.
+      expect(customersApi.syncCustomers).not.toHaveBeenCalled()
+      expect(
+        getSingleConfiguration.mock.calls.filter(
+          ([key]) => key === 'customerAccountScope'
+        )
+      ).toHaveLength(1)
     })
 
     it('drops a customer owned by another site, with its addresses, when the site is switched', async () => {

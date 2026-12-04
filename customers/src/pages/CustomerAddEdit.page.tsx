@@ -139,6 +139,9 @@ const CustomerAddEdit = () => {
   >([])
   const [enableSync, setEnableSync] = useState(false)
   const [accountScope, setAccountScope] = useState<unknown>()
+  // `accountScope` is `undefined` both while loading and for a missing key,
+  // so readiness is its own flag (a failed read counts as known: hidden).
+  const [isScopeKnown, setIsScopeKnown] = useState(false)
   const owningSiteMode = getOwningSiteMode(accountScope, !customerId)
   const trackRequest = useRef(createRequestTracker()).current
 
@@ -276,6 +279,7 @@ const CustomerAddEdit = () => {
       .catch((error) =>
         console.error('Error fetching customerAccountScope:', error)
       )
+      .finally(() => current && setIsScopeKnown(true))
     return () => {
       current = false
     }
@@ -516,7 +520,9 @@ const CustomerAddEdit = () => {
       ? MIXINS_LOADING_TAB_ID
       : (activeTab ?? TABS[0])
 
-  if (isLoading) {
+  // Until the scope is known the form would render the TENANT layout and a
+  // create could be saved without the owning site the SITE scope requires.
+  if (isLoading || !isScopeKnown) {
     return <ProgressSpinner />
   }
 
