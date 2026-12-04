@@ -165,6 +165,44 @@ describe('ReturnAddProductsExpansion', () => {
     expect(within(row).queryByRole('textbox')).toBeNull()
   })
 
+  it('shows the latest line reason on the review step after it changes', () => {
+    const [mug] = order.entries
+    const lineWith = (code: string, details: string) =>
+      new Map([
+        [
+          'O-1',
+          [
+            {
+              ...mug,
+              quantity: 1,
+              reason: { code, details },
+            } as unknown as ReturnEntry,
+          ],
+        ],
+      ])
+    const onSelect = vi.fn()
+    wizard.selectedEntriesMap = lineWith('DAMAGED', 'Lid broken')
+    // A new element each time, as a context change re-renders the real step.
+    const review = () => (
+      <ReturnAddProductsExpansion
+        order={{ ...order, entries: [mug] }}
+        onSelect={onSelect}
+        readonly
+      />
+    )
+    const { rerender } = render(review())
+
+    // The operator goes back to the products step and picks another reason.
+    wizard.selectedEntriesMap = lineWith('WRONG_ITEM', 'Wrong colour')
+    rerender(review())
+
+    const row = rowOf('Mug')
+    expect(within(row).getByText('WRONG_ITEM - Wrong item')).toBeTruthy()
+    expect(within(row).getByText('Wrong colour')).toBeTruthy()
+    // Review never writes the lines back.
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
   it('shows a typed line code as it is on the review step without a reason list', () => {
     wizard.reasons = []
     reviewOf({ code: 'R-17', details: '' })

@@ -35,8 +35,19 @@ const ReturnAddProductsExpansion = ({
     selectedEntriesMap.get(order.id) ?? []
   )
   const hasSyncedRef = useRef(false)
+  // Review shows the lines as the products step holds them now. Its own state
+  // would keep them as they were when this row was first expanded.
+  const shownEntries = useMemo(
+    () =>
+      readonly ? (selectedEntriesMap.get(order.id) ?? []) : selectedEntries,
+    [readonly, selectedEntriesMap, order.id, selectedEntries]
+  )
 
   useEffect(() => {
+    // Review only reads the lines; it must not write a stale copy back.
+    if (readonly) {
+      return
+    }
     // Skip the initial empty mount sync — it used to write `{ items: [] }` into
     // the form for every expanded order and block Save via items.min(1).
     if (!hasSyncedRef.current) {
@@ -77,7 +88,7 @@ const ReturnAddProductsExpansion = ({
         header: t('returns.details.returnCode'),
         field: 'reason.code',
         body: (entry: ReturnEntry) => {
-          const selected = selectedEntries.find((item) => item.id === entry.id)
+          const selected = shownEntries.find((item) => item.id === entry.id)
           if (!selected) {
             return '--'
           }
@@ -119,7 +130,7 @@ const ReturnAddProductsExpansion = ({
         header: t('returns.details.returnReason'),
         field: 'reason.details',
         body: (entry: ReturnEntry) => {
-          const selected = selectedEntries.find((item) => item.id === entry.id)
+          const selected = shownEntries.find((item) => item.id === entry.id)
           if (!selected) {
             return '--'
           }
@@ -154,7 +165,7 @@ const ReturnAddProductsExpansion = ({
         header: t('returns.details.item.quantity'),
         hidden: readonly,
         body: (entry: ReturnEntry) => {
-          const selected = selectedEntries.find((item) => item.id === entry.id)
+          const selected = shownEntries.find((item) => item.id === entry.id)
           if (!selected) {
             return entry.amount
           }
@@ -197,7 +208,7 @@ const ReturnAddProductsExpansion = ({
       },
     ],
 
-    [i18n.language, t, selectedEntries, readonly, order.currency, reasons]
+    [i18n.language, t, shownEntries, readonly, order.currency, reasons]
   )
 
   return (
