@@ -9,6 +9,7 @@ import {
 } from '@emporix/component-library'
 
 import { useReturnForm } from '../../contexts/ReturnForm.provider'
+import ReasonCodeField from './ReasonCodeField'
 import type { Order } from '../../models/Order.model'
 import type { ReturnEntry } from '../../models/Returns.model'
 
@@ -28,7 +29,7 @@ const ReturnAddProductsExpansion = ({
   readonly = false,
 }: ReturnAddProductsExpansionProps) => {
   const { t, i18n } = useTranslation()
-  const { selectedEntriesMap } = useReturnForm()
+  const { selectedEntriesMap, reasons } = useReturnForm()
   const [selectedEntries, setSelectedEntries] = useState<ReturnEntry[]>(
     selectedEntriesMap.get(order.id) ?? []
   )
@@ -82,10 +83,11 @@ const ReturnAddProductsExpansion = ({
           }
           return (
             <div onClick={stopRowEvent} onKeyDown={stopRowEvent}>
-              <InputText
+              <ReasonCodeField
+                reasons={reasons}
                 value={selected.reason?.code ?? ''}
-                onChange={(e) => {
-                  const next = e.target.value
+                data-testid={`reason-code-${entry.id}`}
+                onChange={(next) => {
                   setSelectedEntries((prev) =>
                     prev.map((item) =>
                       item.id === entry.id
@@ -183,7 +185,7 @@ const ReturnAddProductsExpansion = ({
       },
     ],
 
-    [i18n.language, t, selectedEntries, readonly, order.currency]
+    [i18n.language, t, selectedEntries, readonly, order.currency, reasons]
   )
 
   return (
@@ -207,6 +209,8 @@ const ReturnAddProductsExpansion = ({
       }}
       pagination={{ totalRecords: data.length }}
       paginator={false}
+      // No column filters, so no empty filter row under the headers.
+      showFilter={false}
     />
   )
 }

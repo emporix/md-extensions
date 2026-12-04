@@ -1,3 +1,4 @@
+import type Localized from './Localized.model'
 import { Metadata } from './Metadata.model'
 import { Mixins } from './Mixins.model'
 import { Entry, TaxedPrice } from './Order.model'
@@ -22,6 +23,12 @@ export enum ReturnStatusColor {
 export interface Reason {
   code?: string
   details?: string
+}
+
+/** One entry of the tenant's reason list (configuration key `return_reasons`). */
+export interface ReturnReason {
+  code: string
+  name?: Localized | string
 }
 
 export interface Requestor {

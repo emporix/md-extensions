@@ -30,9 +30,10 @@
   }
 }
 
+// Code and details share the row, so a selected reason's name and code fit.
 .codeField {
-  flex: 0 0 25%;
-  max-width: 25%;
+  flex: 0 0 50%;
+  max-width: 50%;
   padding: 0.5rem;
   box-sizing: border-box;
   min-width: 0;
@@ -44,8 +45,8 @@
 }
 
 .detailsField {
-  flex: 0 0 75%;
-  max-width: 75%;
+  flex: 0 0 50%;
+  max-width: 50%;
   padding: 0.5rem;
   box-sizing: border-box;
   min-width: 0;
@@ -93,8 +94,16 @@
   width: 100%;
 }
 
+// The actions cell is not a flex box, so the button is pinned right here.
+.rowActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .viewOrderButton {
-  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   background: transparent;
   border: none;
   box-shadow: none;

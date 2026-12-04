@@ -1,7 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   DataTable,
+  FilterMatchMode,
+  Message,
+  StatusBadge,
   type DataTableColumnProps,
   type DataTableFilterEvent,
   type DataTablePaginationState,
@@ -13,11 +16,17 @@ import { usePermissions } from '../../context/PermissionsProvider'
 import usePagination, {
   DEFAULT_PAGINATION_PROPS,
 } from '../../hooks/usePagination'
+import { useSites } from '../../context/SitesProvider'
+import {
+  buildOrderListFilters,
+  isAnonymousOrder,
+  orderCustomerName,
+  requestorDisplayName,
+} from '../../helpers/returnWizard.helpers'
 import type { Order } from '../../models/Order.model'
 import { EmployeeDomains, VendorDomains } from '../../configs/accessControls'
 import { HOST_CUSTOMER_PATH } from '../../constants/paths'
-
-const ANONYMOUS_CUSTOMER_ID = 'ANONYMOUS'
+import styles from './ReturnAddOrders.module.scss'
 
 const ReturnAddOrders = ({ isActive }: { readonly isActive: boolean }) => {
   const {
@@ -25,12 +34,13 @@ const ReturnAddOrders = ({ isActive }: { readonly isActive: boolean }) => {
     orders,
     selectedOrders,
     selectedCustomer,
+    requestor,
     toggleOrder,
     totalOrdersCount,
-    chooseAnonymousEmail,
     fetchCustomerOrders,
   } = useReturnForm()
   const { t } = useTranslation()
+  const { sites } = useSites()
   const { hasPermission } = usePermissions()
   const canViewOrders =
     hasPermission(EmployeeDomains.ORDERS_VIEWER) ||
@@ -58,41 +68,31 @@ const ReturnAddOrders = ({ isActive }: { readonly isActive: boolean }) => {
     })
   }
 
+  const narrowingRef = useRef<string>()
+
   useEffect(() => {
-    const params = { ...paginationParams }
-    const filters = { ...(params.filters ?? {}) }
-
-    if (selectedCustomer) {
-      filters['customer.id'] = {
-        value: selectedCustomer.id,
-        matchMode: 'equals',
-      }
-    } else {
-      // With no customer picked, only anonymous orders are eligible — and once
-      // one is selected, restrict to that guest's email.
-      filters['customer.id'] = {
-        value: ANONYMOUS_CUSTOMER_ID,
-        matchMode: 'equals',
-      }
-      if (selectedOrders.length !== 0) {
-        filters['customer.email'] = {
-          value: selectedOrders[0].customer.email,
-          matchMode: 'equals',
-        }
-      }
+    // The filters a pick, a deselect, or a customer adds, without typed ones.
+    const narrowing = JSON.stringify(
+      buildOrderListFilters(undefined, selectedCustomer, selectedOrders)
+    )
+    const narrowingChanged =
+      narrowingRef.current !== undefined && narrowingRef.current !== narrowing
+    narrowingRef.current = narrowing
+    // A later page of the previous list may not exist in the new one.
+    if (narrowingChanged && paginationParams.currentPage !== 1) {
+      setPaginationParams({ ...paginationParams, first: 0, currentPage: 1 })
+      return
     }
-
-    params.filters = filters
-    void fetchCustomerOrders(params)
+    void fetchCustomerOrders({
+      ...paginationParams,
+      filters: buildOrderListFilters(
+        paginationParams.filters,
+        selectedCustomer,
+        selectedOrders
+      ),
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paginationParams, selectedCustomer, isActive, selectedOrders])
-
-  useEffect(() => {
-    if (!selectedCustomer && selectedOrders.length !== 0) {
-      chooseAnonymousEmail(selectedOrders[0].customer.email)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedOrders])
 
   const columns: DataTableColumnProps[] = [
     {
@@ -102,6 +102,24 @@ const ReturnAddOrders = ({ isActive }: { readonly isActive: boolean }) => {
       filterField: 'id',
       sortable: true,
       filter: true,
+    },
+    {
+      columnKey: 'customer',
+      header: t('returns.create.orders.customer'),
+      // The order's customer name; "contains", so a last name finds the order.
+      field: 'customer.name',
+      filterField: 'customer.name',
+      filter: true,
+      filterMatchMode: FilterMatchMode.CONTAINS,
+      body: (order: Order) =>
+        isAnonymousOrder(order) ? (
+          <StatusBadge
+            status={t('returns.create.orders.anonymous')}
+            data-testid={`anonymous-order-${order.id}`}
+          />
+        ) : (
+          orderCustomerName(order)
+        ),
     },
     {
       columnKey: 'customer.email',
@@ -120,40 +138,68 @@ const ReturnAddOrders = ({ isActive }: { readonly isActive: boolean }) => {
     totalRecords: totalCount,
   }
 
-  const header = canViewOrders
-    ? selectedCustomer
-      ? `${selectedCustomer.firstName} ${selectedCustomer.lastName}`
-      : t('returns.create.notSelectedCustomer')
-    : undefined
+  // Says whose orders the list shows, and from which site once one is picked:
+  // "Ann Lee's orders", then "Ann Lee's orders - Main Site".
+  const listInfo = () => {
+    if (requestor.kind === 'none') {
+      return t('returns.create.notSelectedCustomer')
+    }
+    const siteCode = selectedOrders[0]?.siteCode
+    // The site's name when the tenant's sites are loaded, else its code.
+    const site = siteCode
+      ? sites?.find((entry) => entry.code === siteCode)?.name || siteCode
+      : undefined
+    if (requestor.kind === 'anonymous') {
+      return site
+        ? t('returns.create.anonymousOrdersOfSite', {
+            email: requestor.email,
+            site,
+          })
+        : t('returns.create.anonymousOrders', { email: requestor.email })
+    }
+    const name = requestorDisplayName(requestor)
+    return site
+      ? t('returns.create.customerOrdersOfSite', { name, site })
+      : t('returns.create.customerOrders', { name })
+  }
 
   return (
-    <DataTable
-      dataKey="id"
-      header={header}
-      value={orders}
-      columns={columns}
-      selection={selectedOrders}
-      onSelectionChange={(selection) => toggleOrder(selection as Order[])}
-      selectionMode="multiple"
-      pagination={pagination}
-      lazy={true}
-      sortField="created"
-      sortOrder={-1}
-      onFilter={onFilterCallback}
-      onPage={onPageCallback}
-      loading={isLoading}
-      emptyTemplate={canViewOrders ? '' : t('global.noPermissions')}
-      rowActions={(order: Order) =>
-        order.customer.id !== ANONYMOUS_CUSTOMER_ID ? (
-          <TableActions
-            onEdit={() =>
-              // Customer details live in the host, not in this remote.
-              window.location.assign(HOST_CUSTOMER_PATH(order.customer.id))
-            }
-          />
-        ) : null
-      }
-    />
+    <>
+      {canViewOrders && (
+        <Message
+          className={styles.listInfo}
+          severity="info"
+          text={listInfo()}
+          data-testid="orders-list-info"
+        />
+      )}
+      <DataTable
+        dataKey="id"
+        value={orders}
+        columns={columns}
+        selection={selectedOrders}
+        onSelectionChange={(selection) => toggleOrder(selection as Order[])}
+        selectionMode="multiple"
+        pagination={pagination}
+        lazy={true}
+        sortField="created"
+        sortOrder={-1}
+        onFilter={onFilterCallback}
+        onPage={onPageCallback}
+        loading={isLoading}
+        emptyTemplate={canViewOrders ? '' : t('global.noPermissions')}
+        rowActions={(order: Order) =>
+          isAnonymousOrder(order) ? null : (
+            <TableActions
+              onEdit={() =>
+                // Customer details live in the host, not in this remote.
+                window.location.assign(HOST_CUSTOMER_PATH(order.customer.id))
+              }
+            />
+          )
+        }
+      />
+    </>
   )
 }
 

@@ -13,8 +13,10 @@ import { useReturnForm } from '../../contexts/ReturnForm.provider'
 import TableActions from '../shared/TableActions'
 import FormGrid from '../shared/FormGrid'
 import FormGridRow from '../shared/FormGridRow'
+import ReasonCodeField from './ReasonCodeField'
 import ReturnAddProductsExpansion from './ReturnAddProductsExpansion'
 import TotalMoneyValue from './TotalMoneyValue'
+import { useRequestorLabel } from '../../hooks/useRequestorLabel'
 import type { Order } from '../../models/Order.model'
 import { HOST_CUSTOMER_PATH } from '../../constants/paths'
 import styles from './ReturnAddProducts.module.scss'
@@ -25,8 +27,10 @@ interface ReturnAddProductsProps {
 
 const ReturnAddProducts = ({ review = false }: ReturnAddProductsProps) => {
   const { t } = useTranslation()
+  const requestorLabel = useRequestorLabel()
   const {
-    selectedCustomer,
+    requestor,
+    reasons,
     isLoading,
     selectedOrders,
     selectProduct,
@@ -74,7 +78,8 @@ const ReturnAddProducts = ({ review = false }: ReturnAddProductsProps) => {
               name="reason.code"
               render={({ field }) => (
                 <div className={styles.codeField}>
-                  <InputText
+                  <ReasonCodeField
+                    reasons={reasons}
                     label={t('returns.details.returnCode')}
                     error={errors.reason?.code?.message}
                     data-testid="code-input"
@@ -105,12 +110,14 @@ const ReturnAddProducts = ({ review = false }: ReturnAddProductsProps) => {
           {review && (
             <div className={styles.customerField}>
               <FieldLabel>{t('returns.create.selectedCustomer')}</FieldLabel>
-              {selectedCustomer ? (
-                `${selectedCustomer.firstName} ${selectedCustomer.lastName}`
-              ) : (
+              {requestor.kind === 'none' ? (
                 <div className={styles.noCustomer}>
-                  {t('returns.create.noCustomerSelected')}
+                  {t('returns.create.noSelectedCustomer')}
                 </div>
+              ) : (
+                <span data-testid="review-requestor">
+                  {requestorLabel(requestor)}
+                </span>
               )}
             </div>
           )}
