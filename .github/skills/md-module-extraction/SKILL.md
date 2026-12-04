@@ -42,7 +42,7 @@ Step-by-step workflow for porting an MD module to `md-extensions`.
 4. Pick a **unique local Vite port** (claim from `MIGRATED_MODULES.md` "Next free local port").
 5. Run audit greps (playbook §7 + below).
 6. Verify CL exports every PrimeReact / MdDataTable replacement: inventory `primereact` imports, then look up each path in **`docs/CL_WIDGET_STATUS.md`**. Prefer **CL ≥ 2.2.0** for `ConfirmBox` / `BackButton` / `DateValue`, **CL ≥ 2.3.0** for `SectionBox`, **CL ≥ 2.4.0** for `Editor` / `FileUpload` / `ProgressBar`, **CL ≥ 2.5.0** for `InputSwitch` / `StatusBadge` / `Tabs` `disabled`+`keepMounted`, **CL ≥ 2.7.0** for `Calendar`.
-7. Align `@emporix/api-calls` semver with call signatures used by the module.
+7. Use `@emporix/api-calls` ≥ 1.6, take the module's own calls from `./next` (`md-extension-migration` § API), and align semver with the calls the module uses.
 8. Decide Mode A (permanent `url:`) vs Mode B (GateComponent + toggle). Prefer Mode A when there is no useful built-in fallback.
 9. **Feature-parity audit** and **CL widget-gap check** (below) — both belong *before* Phase 2, not before Phase 5.
 
@@ -104,13 +104,13 @@ Key checks: `strictPort: true`, `"dev": "vite --mode dev"`, `VITE_API_URL` (not 
 - `scripts/customize-ai-rules-index.mjs` hardcodes the template's own domain in the generated directory map — `Domain types (AppState, Product, ApiError)`. Replace `Product` with your module's model. **This defect has already propagated into shipped remotes** (`customer-groups` still carries it), so do not treat a sibling remote's copy as clean.
 - The template `README.md` still documents `primereact` / `primeflex` as direct dependencies to remove — flatly contradicting "never add primereact to a remote". Rewrite the README from an aligned remote's rather than patching sentence by sentence.
 
-### `@emporix/api-calls` exports functions, not model types
+### `@emporix/api-calls` types come from `./next` and `./platform`
 
-Its public entrypoint re-exports the **call functions** (`postFileAsset`, `getAssetsForId`, `fetchBasicConfiguration`, …) but **none of the model interfaces** — `Asset`, `MediaRefIdType`, `MediaAccess`, `RefId`, `Configuration`, `ColumnVisibility`, `TableConfiguration` are all unavailable to import.
+`./next` exports each call together with its request and response types (`Brand`, `MediaAsset`, `Configuration`, …), and `./platform` exports the dashboard models (`BasicConfiguration`, `TableConfiguration`, `ColumnVisibility`). Import them from there instead of declaring copies in `src/models/`.
 
-Declare them in your remote's `src/models/` (copy the shapes from MD), and keep them **structurally compatible with the call signatures** — e.g. Brands' `metadata` fields are required in api-calls, so a looser shared `Metadata` type will not be assignable. Prefer that over `as unknown as` casts at the call boundary.
+A hook that still uses root calls (deprecated, kept until its domain moves to `./next`) takes their types from the root as well. A model that no entry point exports stays a copy in the remote's `src/models/` and stays **structurally compatible with the call signatures** — e.g. Brands' `metadata` fields are required in api-calls, so a looser shared `Metadata` type will not be assignable. Prefer that over `as unknown as` casts at the call boundary.
 
-For table configuration, use the generic `updateSingleConfiguration(tenant, key, { key, value })` that MD uses, not the purpose-built `updateTableConfiguration` — MD's persisted shape is what existing saved preferences depend on.
+For table configuration, use `upsertConfiguration(key, { value }, options)` from `./platform`, which replaces the generic `updateSingleConfiguration(tenant, key, { key, value })` that MD uses, not the purpose-built `updateTableConfiguration` — MD's persisted shape is what existing saved preferences depend on.
 
 ## Phase 1 — Tier 1 infrastructure
 
