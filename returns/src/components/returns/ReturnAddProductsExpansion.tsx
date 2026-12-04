@@ -93,6 +93,8 @@ const ReturnAddProductsExpansion = ({
             <div onClick={stopRowEvent} onKeyDown={stopRowEvent}>
               <ReasonCodeField
                 reasons={reasons}
+                label={t('returns.details.returnCode')}
+                hideLabel
                 value={selected.reason?.code ?? ''}
                 data-testid={`reason-code-${entry.id}`}
                 onChange={(next) => {

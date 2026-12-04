@@ -230,6 +230,7 @@ const ReturnEditDetails = ({
             <SecondaryButton
               disabled={!canViewOrders}
               className={styles.viewOrderButton}
+              data-testid={`view-order-${returnOrder.id}`}
               onClick={() =>
                 // Order details live in the host, not in this remote.
                 window.location.assign(HOST_ORDER_PATH(returnOrder.id))

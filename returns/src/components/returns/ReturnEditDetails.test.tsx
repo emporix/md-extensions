@@ -177,6 +177,7 @@ describe('ReturnEditDetails', () => {
     )
 
     const button = screen.getByRole('button', { name: 'View order' })
+    expect(screen.getByTestId('view-order-O-1')).toBe(button)
     expect((button as HTMLButtonElement).disabled).toBe(false)
     expect(within(button).getByTestId('view-order-icon')).toBeTruthy()
   })

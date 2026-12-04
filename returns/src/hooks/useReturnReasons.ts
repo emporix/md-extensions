@@ -31,7 +31,13 @@ export const useReturnReasons = (): ReturnReason[] => {
       .catch((error: unknown) => {
         // No key means the tenant has not configured a list.
         if (!isNotFound(error)) {
-          console.error(error)
+          // Status and message only: the Axios error carries the request
+          // config, bearer token included.
+          console.error('Could not read the return reasons', {
+            status:
+              error instanceof AxiosError ? error.response?.status : undefined,
+            message: error instanceof Error ? error.message : String(error),
+          })
         }
         if (active) {
           setReasons([])

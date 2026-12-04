@@ -41,6 +41,7 @@ const anonymousOrder: Order = {
 
 const wizard = vi.hoisted(() => ({
   fetchCustomerOrders: vi.fn(),
+  cancelOrderRequests: vi.fn(),
   toggleOrder: vi.fn(),
   selectedOrders: [] as Order[],
   selectedCustomer: null as Customer | null,
@@ -57,6 +58,7 @@ vi.mock('../../contexts/ReturnForm.provider', () => ({
     toggleOrder: wizard.toggleOrder,
     totalOrdersCount: wizard.totalOrdersCount,
     fetchCustomerOrders: wizard.fetchCustomerOrders,
+    cancelOrderRequests: wizard.cancelOrderRequests,
   }),
 }))
 vi.mock('../../context/PermissionsProvider', () => ({
@@ -235,6 +237,8 @@ describe('ReturnAddOrders', () => {
       ([request]) => request.filters['customer.id'] && request.currentPage !== 1
     )
     expect(narrowedOnLaterPage).toEqual([])
+    // The page-2 request still in flight must not fill the table meanwhile.
+    expect(wizard.cancelOrderRequests).toHaveBeenCalled()
   })
 
   it("keeps a selected customer's orders", async () => {

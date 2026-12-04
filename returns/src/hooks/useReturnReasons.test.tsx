@@ -79,14 +79,26 @@ describe('useReturnReasons', () => {
     expect(consoleError).not.toHaveBeenCalled()
   })
 
-  it('has no list and logs the error when the read fails otherwise', async () => {
+  it('has no list and logs only the status and message when the read fails otherwise', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const refused = httpError(403)
+    refused.config = {
+      headers: new AxiosHeaders({ Authorization: 'Bearer secret-token' }),
+    }
     configuration.getSingleConfiguration.mockRejectedValue(refused)
 
     const { result } = renderHook(() => useReturnReasons())
 
-    await waitFor(() => expect(consoleError).toHaveBeenCalledWith(refused))
+    await waitFor(() =>
+      expect(consoleError).toHaveBeenCalledWith(
+        'Could not read the return reasons',
+        { status: 403, message: 'failed' }
+      )
+    )
+    // The request config, with its bearer token, never reaches the console.
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain(
+      'secret-token'
+    )
     expect(result.current).toEqual([])
   })
 

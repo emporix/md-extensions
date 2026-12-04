@@ -357,6 +357,42 @@ describe('ReturnFormProvider', () => {
     ])
   })
 
+  it('ignores an order of another customer once a customer is selected', async () => {
+    renderWizard()
+    await act(() => {
+      context().selectCustomer(bob)
+    })
+
+    // A row of the previous list can still be on screen until the new list loads.
+    await pickOrders([annFirstOrder])
+    expect(context().selectedOrders).toEqual([])
+
+    await pickOrders([bobOrder])
+    expect(context().selectedOrders).toEqual([bobOrder])
+  })
+
+  it('drops an order list that was requested before the customer changed', async () => {
+    let answerOlder: (value: unknown) => void = () => undefined
+    api.syncOrders.mockImplementationOnce(
+      () => new Promise((resolve) => (answerOlder = resolve))
+    )
+    renderWizard()
+
+    let older: Promise<unknown> = Promise.resolve()
+    act(() => {
+      older = context().fetchCustomerOrders({ currentPage: 1 })
+    })
+    await act(() => {
+      context().selectCustomer(bob)
+    })
+    await act(async () => {
+      answerOlder({ values: [annFirstOrder], totalRecords: 1 })
+      await older
+    })
+
+    expect(context().orders).toEqual([])
+  })
+
   it("ignores a second pick of another customer's order", async () => {
     renderWizard()
     await pickOrders([annFirstOrder])

@@ -4,6 +4,7 @@ import { Dropdown, InputText } from '@emporix/component-library'
 
 import { toReasonOptions } from '../../helpers/returnReasons.helpers'
 import type { ReturnReason } from '../../models/Returns.model'
+import styles from './ReasonCodeField.module.scss'
 
 interface ReasonCodeFieldProps {
   readonly reasons: readonly ReturnReason[]
@@ -12,6 +13,8 @@ interface ReasonCodeFieldProps {
   readonly label?: string
   readonly error?: string
   readonly readOnly?: boolean
+  /** Names the field for screen readers only, e.g. in a table cell under its column header. */
+  readonly hideLabel?: boolean
   readonly 'data-testid'?: string
 }
 
@@ -27,6 +30,7 @@ const ReasonCodeField = ({
   label,
   error,
   readOnly = false,
+  hideLabel = false,
   'data-testid': testId,
 }: ReasonCodeFieldProps) => {
   const { t, i18n } = useTranslation()
@@ -38,7 +42,8 @@ const ReasonCodeField = ({
   if (reasons.length === 0) {
     return (
       <InputText
-        label={label}
+        label={hideLabel ? undefined : label}
+        aria-label={hideLabel ? label : undefined}
         error={error}
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
@@ -61,6 +66,7 @@ const ReasonCodeField = ({
       showClear
       clearAriaLabel={t('returns.details.clearReasonCode')}
       disabled={readOnly}
+      className={hideLabel ? styles.hiddenLabel : undefined}
       data-testid={testId}
     />
   )

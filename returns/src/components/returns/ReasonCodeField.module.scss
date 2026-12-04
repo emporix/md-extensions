@@ -1,0 +1,14 @@
+// Keeps the field's label for screen readers but hides it in a table cell,
+// where the column header already names the field. The component library
+// puts the label on the combobox as its aria-label.
+.hiddenLabel > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -38,6 +38,7 @@ const ReturnAddOrders = ({ isActive }: { readonly isActive: boolean }) => {
     toggleOrder,
     totalOrdersCount,
     fetchCustomerOrders,
+    cancelOrderRequests,
   } = useReturnForm()
   const { t } = useTranslation()
   const { sites } = useSites()
@@ -80,6 +81,8 @@ const ReturnAddOrders = ({ isActive }: { readonly isActive: boolean }) => {
     narrowingRef.current = narrowing
     // A later page of the previous list may not exist in the new one.
     if (narrowingChanged && paginationParams.currentPage !== 1) {
+      // The old page's request may still answer; it must not fill the table.
+      cancelOrderRequests()
       setPaginationParams({ ...paginationParams, first: 0, currentPage: 1 })
       return
     }

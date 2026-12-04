@@ -110,6 +110,25 @@ describe('ReturnAddProductsExpansion', () => {
     ])
   })
 
+  it("names a selected line's reason code control for screen readers", () => {
+    render(<ReturnAddProductsExpansion order={order} onSelect={vi.fn()} />)
+    fireEvent.click(within(rowOf('Mug')).getByRole('checkbox'))
+
+    expect(
+      within(rowOf('Mug')).getByRole('combobox', { name: 'Reason code' })
+    ).toBeTruthy()
+  })
+
+  it('names the typed line code field for screen readers without a reason list', () => {
+    wizard.reasons = []
+    render(<ReturnAddProductsExpansion order={order} onSelect={vi.fn()} />)
+    fireEvent.click(within(rowOf('Mug')).getByRole('checkbox'))
+
+    expect(
+      within(rowOf('Mug')).getByRole('textbox', { name: 'Reason code' })
+    ).toBeTruthy()
+  })
+
   it('has no reason field on a line that is not selected', () => {
     render(<ReturnAddProductsExpansion order={order} onSelect={vi.fn()} />)
 

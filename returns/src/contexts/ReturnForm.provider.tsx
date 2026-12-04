@@ -65,6 +65,8 @@ interface ReturnFormContextType {
   fetchCustomerOrders: (
     paginParams: Partial<PaginationProps>
   ) => Promise<unknown>
+  /** Makes order lists still in flight unable to fill the table. */
+  cancelOrderRequests: () => void
   toggleOrder: (orders: Order[]) => unknown
   selectProduct: (orderId: string, entries: ReturnEntry[]) => unknown
   onSubmit: () => Promise<unknown>
@@ -93,6 +95,7 @@ const ReturnFormContext = createContext<ReturnFormContextType>({
   fetchCustomers: notImplemented,
   selectCustomer: notImplemented,
   fetchCustomerOrders: async () => notImplemented(),
+  cancelOrderRequests: notImplemented,
   toggleOrder: notImplemented,
   selectProduct: notImplemented,
   onSubmit: async () => notImplemented(),
@@ -255,13 +258,19 @@ export const ReturnFormProvider = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCustomer?.id])
 
+  const latestOrdersRequest = useRef(0)
+
+  const cancelOrderRequests = useCallback(() => {
+    latestOrdersRequest.current = nextRequestId(latestOrdersRequest.current)
+  }, [])
+
   const selectCustomer = (customer: Customer | null) => {
+    // A list requested for the previous customer must not land after this.
+    cancelOrderRequests()
     setSelectedCustomer(customer)
     setSelectedEntriesMap(new Map<string, ReturnEntry[]>())
     setSelectedOrders([])
   }
-
-  const latestOrdersRequest = useRef(0)
 
   const fetchCustomerOrders = useCallback(
     async (paginParams: Partial<PaginationProps>) => {
@@ -281,12 +290,17 @@ export const ReturnFormProvider = ({
 
   const toggleOrder = useCallback(
     (next: Order[]) => {
-      const kept = keepOrdersOfOneReturn(next, selectedOrders)
+      // Rows of the previous customer's list can still be on screen until the
+      // new list loads; with a customer selected only their orders are kept.
+      const ofCustomer = selectedCustomer
+        ? next.filter((order) => order.customer?.id === selectedCustomer.id)
+        : next
+      const kept = keepOrdersOfOneReturn(ofCustomer, selectedOrders)
       setSelectedOrders(kept)
       // Lines of a deselected order leave the return; selecting it again starts empty.
       setSelectedEntriesMap((prev) => keepEntriesOfOrders(prev, kept))
     },
-    [selectedOrders]
+    [selectedOrders, selectedCustomer]
   )
 
   const totalPrice = useMemo(
@@ -342,6 +356,7 @@ export const ReturnFormProvider = ({
         fetchCustomers,
         selectCustomer,
         fetchCustomerOrders,
+        cancelOrderRequests,
         toggleOrder,
         selectProduct,
         selectedEntriesMap,
