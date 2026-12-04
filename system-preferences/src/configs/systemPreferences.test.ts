@@ -21,7 +21,7 @@ const translate = (bundle: unknown, path: string) =>
 describe('system preferences list', () => {
   it('lists every MD preference once, in MD order', () => {
     const keys = SYSTEM_PREFERENCES.map((preference) => preference.key)
-    expect(keys).toHaveLength(33)
+    expect(keys).toHaveLength(34)
     expect(new Set(keys).size).toBe(keys.length)
     expect(keys[0]).toBe('openAiApiToken')
     expect(keys.at(-1)).toBe('webhookNotificationEmails')
@@ -89,6 +89,37 @@ describe('deleteAvailabilitiesOnSiteDeletion system preference', () => {
     )
     expect(de.preferences[KEY].description).toBe(
       'Wenn dies aktiv ist, entfernt das Löschen einer Site die Produktverfügbarkeiten dieser Site. Wenn dies aus ist, bleiben diese Verfügbarkeiten erhalten.'
+    )
+  })
+})
+
+describe('customerAccountScope system preference', () => {
+  const KEY = 'customerAccountScope'
+
+  it('lists the setting after customerActiveOnCreation as a TENANT or SITE choice that defaults to TENANT', () => {
+    const keys = SYSTEM_PREFERENCES.map((preference) => preference.key)
+    expect(keys.indexOf(KEY)).toBe(keys.indexOf('customerActiveOnCreation') + 1)
+    expect(entryOf(KEY)).toEqual({
+      key: KEY,
+      nameKey: `systemPreferences.preferences.${KEY}.name`,
+      type: 'ENUM',
+      options: ['TENANT', 'SITE'],
+      defaultValue: 'TENANT',
+      descriptionKey: `systemPreferences.preferences.${KEY}.description`,
+    })
+  })
+
+  it('has the English name and description', () => {
+    expect(en.preferences[KEY].name).toBe('Customer account scope')
+    expect(en.preferences[KEY].description).toBe(
+      'TENANT: a customer email address belongs to one customer in the whole tenant. SITE: the same email address can belong to a separate customer on each site, and each customer belongs to the site it was created for. Changing the scope on a tenant that already has customers stops those customers from logging in.'
+    )
+  })
+
+  it('has the German name and description', () => {
+    expect(de.preferences[KEY].name).toBe('Geltungsbereich des Kundenkontos')
+    expect(de.preferences[KEY].description).toBe(
+      'TENANT: Eine E-Mail-Adresse gehört zu genau einem Kunden im gesamten Mandanten. SITE: Dieselbe E-Mail-Adresse kann auf jeder Site zu einem eigenen Kunden gehören, und jeder Kunde gehört zu der Site, für die er angelegt wurde. Wenn Sie den Geltungsbereich bei einem Mandanten mit bestehenden Kunden ändern, können sich diese Kunden nicht mehr anmelden.'
     )
   })
 })

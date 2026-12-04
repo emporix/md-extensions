@@ -43,6 +43,10 @@ vi.mock('../hooks/api/customerManagement', () => ({
 vi.mock('../hooks/api/customers', () => ({
   useCustomerApi: () => customersApi,
 }))
+const accountScope = vi.hoisted(() => ({ isSite: false }))
+vi.mock('../hooks/useCustomerAccountScope', () => ({
+  useIsSiteAccountScope: () => accountScope.isSite,
+}))
 vi.mock('../context/PermissionsProvider', () => ({
   usePermissions: () => ({
     hasPermission: (domain: string) => permissions.granted.includes(domain),
@@ -143,6 +147,7 @@ const customers = [
     contactEmail: 'bob@example.com',
     contactPhone: '',
     type: 'CUSTOMER',
+    siteCode: 'dealer_a',
   },
 ]
 const assignment = {
@@ -159,6 +164,7 @@ const waitForTable = () =>
 describe('Customer assignment add / edit', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en')
+    accountScope.isSite = false
     permissions.granted = [
       EmployeeDomains.COMPANIES_MANAGER,
       EmployeeDomains.CUSTOMERS_VIEWER,
@@ -229,6 +235,43 @@ describe('Customer assignment add / edit', () => {
     expect(screen.queryByTestId('customer-select-cust-2')).toBeNull()
     expect(radio('cust-1').checked).toBe(false)
     expect(screen.getByTestId('legalEntity').textContent).toBe('Acme')
+  })
+
+  it('has no owning-site column when the account scope is TENANT', async () => {
+    renderAt('/c1/assignments/customer')
+    await waitForTable()
+
+    expect(
+      screen.queryByText(i18n.t('customers.table.columns.siteCode'))
+    ).toBeNull()
+    expect(screen.queryByText('dealer_a')).toBeNull()
+  })
+
+  it('shows the owning site of each customer and filters on it when the account scope is SITE', async () => {
+    accountScope.isSite = true
+    renderAt('/c1/assignments/customer')
+    await waitForTable()
+
+    expect(
+      screen.getAllByText(i18n.t('customers.table.columns.siteCode')).length
+    ).toBeGreaterThan(0)
+    expect(screen.getByText('dealer_a')).toBeTruthy()
+
+    const filterInputs = screen
+      .getAllByRole('textbox')
+      .filter((element) => element.closest('thead'))
+    fireEvent.change(filterInputs[filterInputs.length - 1], {
+      target: { value: 'dealer_a' },
+    })
+    await waitFor(() =>
+      expect(customersApi.syncCustomers).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          filters: expect.objectContaining({
+            siteCode: expect.objectContaining({ value: 'dealer_a' }),
+          }),
+        })
+      )
+    )
   })
 
   it('assigns the selected customer and opens the new assignment', async () => {

@@ -13,6 +13,8 @@ import {
   updateCustomer,
   updateCustomerAddress,
 } from '@emporix/api-calls'
+import { listCustomersCall } from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
 import { PaginationProps } from '../usePagination'
 import {
   Customer,
@@ -22,6 +24,10 @@ import {
 import { usePermissions } from '../../context/PermissionsProvider'
 import { useDashboardContext } from '../../context/Dashboard.context'
 import { EmployeeDomains } from '../../configs/accessControls'
+import {
+  CUSTOMER_TYPE_CLAUSE,
+  siteCustomerClause,
+} from '../../helpers/quoteCustomerSite.helpers'
 import { toApiPagination } from '../../helpers/apiPagination'
 import { fetchAllRecords } from '../../helpers/paginationUtils'
 
@@ -46,6 +52,32 @@ export const useCustomerApi = () => {
       } else {
         return Promise.reject('no tenant')
       }
+    },
+    [tenant, canViewCustomers]
+  )
+
+  /**
+   * The customers of `siteCode`: owned by it or with no owning site, for a
+   * quote in `SITE` scope. Column filters, sorting and paging come from the
+   * table state, as `syncCustomers`.
+   */
+  const syncSiteCustomers = useCallback(
+    async (paginationParams: Partial<PaginationProps>, siteCode: string) => {
+      if (!canViewCustomers) {
+        return Promise.reject('no permissions')
+      }
+      if (!tenant) {
+        return Promise.reject('no tenant')
+      }
+      const params = fromDataTableState(paginationParams)
+      const q = [CUSTOMER_TYPE_CLAUSE, siteCustomerClause(siteCode), params.q]
+        .filter(Boolean)
+        .join(' ')
+      const { values, totalRecords } = await listCustomersCall(
+        { ...params, q, expand: 'mixin:*' },
+        { tenant }
+      )
+      return { values: values as unknown as Customer[], totalRecords }
     },
     [tenant, canViewCustomers]
   )
@@ -189,6 +221,7 @@ export const useCustomerApi = () => {
 
   return {
     syncCustomers,
+    syncSiteCustomers,
     getAllCustomers,
     syncCustomer,
     editCustomer,

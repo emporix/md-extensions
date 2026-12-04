@@ -141,6 +141,15 @@ export const SYSTEM_PREFERENCES: readonly SystemPreferenceDefinition[] = [
     type: 'BOOLEAN',
   },
   {
+    key: 'customerAccountScope',
+    nameKey: 'systemPreferences.preferences.customerAccountScope.name',
+    type: 'ENUM',
+    options: ['TENANT', 'SITE'],
+    defaultValue: 'TENANT',
+    descriptionKey:
+      'systemPreferences.preferences.customerAccountScope.description',
+  },
+  {
     key: 'companyContactPropagation',
     nameKey: 'systemPreferences.preferences.companyContactPropagation.name',
     type: 'ENUM',

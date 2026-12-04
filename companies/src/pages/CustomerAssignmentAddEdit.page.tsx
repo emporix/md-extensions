@@ -22,6 +22,7 @@ import HeaderSection from '../components/shared/HeaderSection'
 import InputField from '../components/shared/InputField'
 import { useCustomerManagementApi } from '../hooks/api/customerManagement'
 import { useCustomerApi } from '../hooks/api/customers'
+import { useIsSiteAccountScope } from '../hooks/useCustomerAccountScope'
 import useForm from '../hooks/useForm'
 import { useNavigationConfirm } from '../context/NavigationConfirmProvider'
 import usePagination from '../hooks/usePagination'
@@ -102,6 +103,7 @@ const CustomerAssignmentAddEditPage = () => {
     simpleNavigate(companiesListPath())
   }, [tenant])
   const { hasPermission } = usePermissions()
+  const isSiteScope = useIsSiteAccountScope()
   const canManage = hasPermission(EmployeeDomains.COMPANIES_MANAGER)
   const canViewCustomers = hasPermission(EmployeeDomains.CUSTOMERS_VIEWER)
   const canManageCustomers = hasPermission(EmployeeDomains.CUSTOMERS_MANAGER)
@@ -410,6 +412,14 @@ const CustomerAssignmentAddEditPage = () => {
       sortable: true,
       showFilterMenu: false,
     },
+    {
+      header: t('customers.table.columns.siteCode'),
+      field: 'siteCode',
+      filterField: 'siteCode',
+      filter: true,
+      sortable: true,
+      showFilterMenu: false,
+    },
   ]
 
   // Register a filter slot per filterable column (MdDataTable did this).
@@ -417,6 +427,11 @@ const CustomerAssignmentAddEditPage = () => {
     setFilters(columns)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- slots are static
   }, [])
+
+  // The owning site exists only in SITE scope; a tenant-scoped customer has none.
+  const visibleColumns = isSiteScope
+    ? columns
+    : columns.filter((column) => column.field !== 'siteCode')
 
   const pagination: DataTablePaginationState = {
     first: paginationParams.first,
@@ -528,7 +543,7 @@ const CustomerAssignmentAddEditPage = () => {
           dataKey="id"
           lazy
           value={customers}
-          columns={columns}
+          columns={visibleColumns}
           pagination={pagination}
           sortField={paginationParams.sortField}
           sortOrder={paginationParams.sortOrder}

@@ -36,6 +36,7 @@ const companiesApi = vi.hoisted(() => ({
 const customersApi = vi.hoisted(() => ({
   syncCustomer: vi.fn(),
   syncCustomers: vi.fn(),
+  syncSiteCustomers: vi.fn(),
 }))
 const toast = vi.hoisted(() => ({
   showToast: vi.fn(),
@@ -58,8 +59,15 @@ vi.mock('../../hooks/api/customerManagement', () => ({
 vi.mock('../../hooks/api/customers', () => ({
   useCustomerApi: () => customersApi,
 }))
+const accountScope = vi.hoisted(() => ({ value: 'TENANT' }))
+const getSingleConfiguration = vi.hoisted(() =>
+  vi.fn<(key: string) => Promise<{ value: string }>>(async () => ({
+    value: accountScope.value,
+  }))
+)
 vi.mock('../../hooks/api/configuration', () => ({
   useConfigurationApi: () => ({
+    getSingleConfiguration,
     getRestrictions: async () => ({ value: ['main'] }),
     getSyncBetweenRestrictionsAndSiteCodes: async () => ({ value: false }),
   }),
@@ -812,5 +820,148 @@ describe('QuotesTabGeneral', () => {
     expect(await screen.findByText('HQ')).toBeTruthy()
     expect(screen.getByText('Adresse')).toBeTruthy()
     expect(screen.queryByText('Address')).toBeNull()
+  })
+
+  describe('owning site of a B2C customer on a new quote', () => {
+    const mainSite = { code: 'main', currency: 'EUR' }
+    const outletSite = { code: 'outlet', currency: 'EUR' }
+    const elle = (siteCode?: string) => ({
+      id: 'CU1',
+      firstName: 'Elle',
+      lastName: 'J',
+      contactEmail: 'e@x.io',
+      siteCode,
+      addresses: [
+        {
+          id: 'AD1',
+          street: 'Main',
+          streetNumber: '1',
+          city: 'Berlin',
+          country: 'DE',
+          tags: ['shipping', 'billing'],
+        },
+      ],
+    })
+    const originalSites = sites.value
+    const tree = () => (
+      <DashboardProvider appState={appState}>
+        <MemoryRouter initialEntries={['/add']}>
+          <Routes>
+            <Route
+              path="/add"
+              element={
+                <QuoteDataProvider>
+                  <QuotesTabGeneral />
+                </QuoteDataProvider>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </DashboardProvider>
+    )
+    const customerName = () =>
+      (screen.getByTestId('quote-customer-name-input') as HTMLInputElement)
+        .value
+    const save = () =>
+      screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement
+
+    /** Picks Elle (owning `siteCode`) and her address on a new quote for `main`. */
+    const chooseElle = async (siteCode?: string) => {
+      const list = {
+        values: [{ id: 'CU1', firstName: 'Elle', lastName: 'J' }],
+        totalRecords: 1,
+      }
+      customersApi.syncCustomers.mockResolvedValue(list)
+      customersApi.syncSiteCustomers.mockResolvedValue(list)
+      customersApi.syncCustomer.mockResolvedValue(elle(siteCode))
+      const view = render(tree())
+      fireEvent.click(screen.getByLabelText('B2C'))
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Choose Customer' })
+      )
+      fireEvent.click(await screen.findByText('Elle'))
+      fireEvent.click(screen.getByRole('button', { name: 'Add Customer' }))
+      fireEvent.click(await screen.findByTestId('shippingAddressId-AD1-input'))
+      await waitFor(() => expect(customerName()).toBe('Elle J'))
+      await waitFor(() => expect(save().disabled).toBe(false))
+      return view
+    }
+    const switchSiteTo = (
+      rerender: (ui: React.ReactElement) => void,
+      site: typeof mainSite
+    ) => {
+      sites.value = { ...sites.value, currentSite: site }
+      rerender(tree())
+    }
+
+    beforeEach(() => {
+      accountScope.value = 'SITE'
+      sites.value = {
+        ...originalSites,
+        sites: [mainSite, outletSite],
+        currentSite: mainSite,
+      }
+    })
+
+    afterEach(() => {
+      accountScope.value = 'TENANT'
+      sites.value = originalSites
+    })
+
+    it('lists the customers of the quote site in the dialog', async () => {
+      await chooseElle('main')
+
+      expect(customersApi.syncSiteCustomers).toHaveBeenCalledWith(
+        expect.anything(),
+        'main'
+      )
+      // The form reads the scope once and hands it to the dialog and its
+      // columns, so the dialog never starts with the unfiltered list.
+      expect(customersApi.syncCustomers).not.toHaveBeenCalled()
+      expect(
+        getSingleConfiguration.mock.calls.filter(
+          ([key]) => key === 'customerAccountScope'
+        )
+      ).toHaveLength(1)
+    })
+
+    it('drops a customer owned by another site, with its addresses, when the site is switched', async () => {
+      const { rerender } = await chooseElle('main')
+
+      switchSiteTo(rerender, outletSite)
+
+      await waitFor(() => expect(customerName().trim()).toBe(''))
+      expect(screen.queryByTestId('shippingAddressId-AD1-input')).toBeNull()
+      expect(save().disabled).toBe(true)
+    })
+
+    it('keeps a customer with no owning site when the site is switched', async () => {
+      const { rerender } = await chooseElle(undefined)
+
+      switchSiteTo(rerender, outletSite)
+
+      await waitFor(() => expect(save().disabled).toBe(false))
+      expect(customerName()).toBe('Elle J')
+    })
+
+    it('keeps a customer owned by the new site when the site is switched', async () => {
+      const { rerender } = await chooseElle('outlet')
+
+      switchSiteTo(rerender, outletSite)
+
+      await waitFor(() => expect(save().disabled).toBe(false))
+      expect(customerName()).toBe('Elle J')
+    })
+
+    it('keeps the customer in tenant scope when the site is switched', async () => {
+      accountScope.value = 'TENANT'
+      const { rerender } = await chooseElle('main')
+
+      switchSiteTo(rerender, outletSite)
+
+      await waitFor(() => expect(save().disabled).toBe(false))
+      expect(customerName()).toBe('Elle J')
+      expect(customersApi.syncSiteCustomers).not.toHaveBeenCalled()
+    })
   })
 })
