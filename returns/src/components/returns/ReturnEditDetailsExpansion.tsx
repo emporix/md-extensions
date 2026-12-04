@@ -6,14 +6,21 @@ import {
   type DataTableColumnProps,
 } from '@emporix/component-library'
 
-import type { ReturnOrder, ReturnOrderItem } from '../../models/Returns.model'
+import { describeReasonCode } from '../../helpers/returnReasons.helpers'
+import type {
+  ReturnOrder,
+  ReturnOrderItem,
+  ReturnReason,
+} from '../../models/Returns.model'
 
 interface ReturnEditDetailsExpansionProps {
   readonly returnOrder: ReturnOrder
+  readonly reasons: readonly ReturnReason[]
 }
 
 const ReturnEditDetailsExpansion = ({
   returnOrder,
+  reasons,
 }: ReturnEditDetailsExpansionProps) => {
   const { t, i18n } = useTranslation()
 
@@ -34,6 +41,8 @@ const ReturnEditDetailsExpansion = ({
         columnKey: 'returnCode',
         header: t('returns.details.returnCode'),
         field: 'reason.code',
+        body: (item: ReturnOrderItem) =>
+          describeReasonCode(reasons, item.reason?.code, i18n.language),
       },
       {
         columnKey: 'returnReason',
@@ -61,7 +70,7 @@ const ReturnEditDetailsExpansion = ({
         ),
       },
     ],
-    [i18n.language, t]
+    [i18n.language, t, reasons]
   )
 
   return (
@@ -71,6 +80,8 @@ const ReturnEditDetailsExpansion = ({
       columns={columns}
       paginator={false}
       pagination={{ totalRecords: returnOrder.items.length }}
+      // No column filters, so no empty filter row under the headers.
+      showFilter={false}
     />
   )
 }

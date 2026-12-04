@@ -45,6 +45,27 @@ const TABLE_NAME = 'returns.table'
 /** Configuration key the column-visibility preference is stored under. */
 const TABLE_NAME_CONFIG_KEY = 'ext_returns'
 
+// Per-column minimum widths. Names and emails stay readable and the table
+// scrolls horizontally instead of squeezing them.
+const COLUMN_MIN_WIDTHS: Record<string, string> = {
+  'requestor.firstName': '180px',
+  'requestor.lastName': '180px',
+  'requestor.email': '250px',
+  id: '225px',
+}
+
+const withMinWidth = (column: DataTableColumnProps): DataTableColumnProps => {
+  const minWidth = COLUMN_MIN_WIDTHS[column.columnKey ?? '']
+  if (!minWidth) {
+    return column
+  }
+  return {
+    ...column,
+    headerStyle: { minWidth, ...(column.headerStyle ?? {}) },
+    bodyStyle: { minWidth, ...(column.bodyStyle ?? {}) },
+  }
+}
+
 type ReturnsTableProps = {
   readonly className?: string
   readonly selectedSiteCode?: string
@@ -182,6 +203,15 @@ const ReturnsTable = ({
         showClearButton: false,
       },
       {
+        columnKey: 'requestor.email',
+        header: t(`${TABLE_NAME}.customer.email`),
+        field: 'requestor.email',
+        filter: true,
+        sortable: true,
+        showFilterMenu: false,
+        showClearButton: false,
+      },
+      {
         columnKey: 'metadata.createdAt',
         header: t(`${TABLE_NAME}.createdDate`),
         field: 'metadata.createdAt',
@@ -290,7 +320,7 @@ const ReturnsTable = ({
     ]
 
     return parseTableColumns(
-      rawColumns,
+      rawColumns.map(withMinWidth),
       visibleColumns,
       visibleMixins,
       getUiLangValue,

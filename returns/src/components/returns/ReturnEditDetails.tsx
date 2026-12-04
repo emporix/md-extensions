@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Controller, type Control, type FieldErrors } from 'react-hook-form'
 import { BsPersonFill } from 'react-icons/bs'
+import { FiExternalLink } from 'react-icons/fi'
 import {
   Calendar,
   DataTable,
@@ -17,6 +18,7 @@ import {
 import FormGrid from '../shared/FormGrid'
 import FormGridRow from '../shared/FormGridRow'
 import EmptyContent from '../shared/EmptyContent'
+import ReasonCodeField from './ReasonCodeField'
 import ReturnEditDetailsExpansion from './ReturnEditDetailsExpansion'
 import TotalMoneyValue from './TotalMoneyValue'
 import { usePermissions } from '../../context/PermissionsProvider'
@@ -24,6 +26,7 @@ import { getArrayFromEnum } from '../../helpers/utils'
 import {
   ReturnDetails,
   ReturnOrder,
+  ReturnReason,
   ReturnStatus,
 } from '../../models/Returns.model'
 import { EmployeeDomains, VendorDomains } from '../../configs/accessControls'
@@ -33,12 +36,15 @@ import styles from './ReturnEditDetails.module.scss'
 
 interface ReturnEditDetailsProps {
   readonly returnDetails?: ReturnDetails
+  /** The tenant's reason list; empty when none is configured. */
+  readonly reasons: readonly ReturnReason[]
   readonly control: Control<ReturnDetails>
   readonly errors: FieldErrors<ReturnDetails>
 }
 
 const ReturnEditDetails = ({
   returnDetails,
+  reasons,
   control,
   errors,
 }: ReturnEditDetailsProps) => {
@@ -114,6 +120,14 @@ const ReturnEditDetails = ({
                 disabled
               />
             </div>
+            <div className={styles.halfField}>
+              <InputText
+                label={t('returns.details.customerEmail')}
+                value={returnDetails?.requestor?.email ?? ''}
+                readOnly
+                data-testid="customer-email-input"
+              />
+            </div>
           </FormGridRow>
           <FormGridRow>
             <Controller
@@ -121,7 +135,8 @@ const ReturnEditDetails = ({
               name="reason.code"
               render={({ field }) => (
                 <div className={styles.codeField}>
-                  <InputText
+                  <ReasonCodeField
+                    reasons={reasons}
                     label={t('returns.details.returnCode')}
                     error={errors.reason?.code?.message}
                     readOnly={!canManage}
@@ -201,6 +216,7 @@ const ReturnEditDetails = ({
         rowExpansionTemplate={(returnOrder) => (
           <ReturnEditDetailsExpansion
             returnOrder={returnOrder as ReturnOrder}
+            reasons={reasons}
           />
         )}
         sortField="created"
@@ -210,16 +226,27 @@ const ReturnEditDetails = ({
         pagination={{ totalRecords: returnDetails?.orders?.length ?? 0 }}
         emptyTemplate={<EmptyContent text={t('global.noDataFound')} />}
         rowActions={(returnOrder: ReturnOrder) => (
-          <SecondaryButton
-            disabled={!canViewOrders}
-            className={styles.viewOrderButton}
-            onClick={() =>
-              // Order details live in the host, not in this remote.
-              window.location.assign(HOST_ORDER_PATH(returnOrder.id))
-            }
-          >
-            {t('returns.details.viewOrder')}
-          </SecondaryButton>
+          <div className={styles.rowActions}>
+            <SecondaryButton
+              disabled={!canViewOrders}
+              className={styles.viewOrderButton}
+              data-testid={`view-order-${returnOrder.id}`}
+              onClick={() =>
+                // Order details live in the host, not in this remote.
+                window.location.assign(HOST_ORDER_PATH(returnOrder.id))
+              }
+            >
+              {t('returns.details.viewOrder')}
+              {/* A stroke icon at bold-label weight; the thin Bootstrap outline
+                  looked hairline next to the 700 uppercase label. */}
+              <FiExternalLink
+                size={13}
+                strokeWidth={2.5}
+                aria-hidden
+                data-testid="view-order-icon"
+              />
+            </SecondaryButton>
+          </div>
         )}
       />
 

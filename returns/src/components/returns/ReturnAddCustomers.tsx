@@ -86,6 +86,14 @@ const ReturnAddCustomers = () => {
       sortable: true,
       filter: true,
     },
+    {
+      columnKey: 'contactEmail',
+      header: t('global.email'),
+      field: 'contactEmail',
+      filterField: 'contactEmail',
+      sortable: true,
+      filter: true,
+    },
   ]
 
   const pagination: DataTablePaginationState = {

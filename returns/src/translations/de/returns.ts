@@ -15,7 +15,12 @@ export default {
     selectedCustomer: 'Selektierter Kunde',
     noSelectedCustomer: 'Kein Kunde selektiert',
     notSelectedCustomer:
-      'Kunde nicht ausgewählt - nur ANONYME Bestellungen sind sichtbar',
+      'Kunde nicht ausgewählt - Bestellungen aller Kunden sind sichtbar',
+    anonymousCustomer: 'Anonym ({{email}})',
+    customerOrders: 'Bestellungen von {{name}}',
+    customerOrdersOfSite: 'Bestellungen von {{name}} - {{site}}',
+    anonymousOrders: 'Anonyme Bestellungen von {{email}}',
+    anonymousOrdersOfSite: 'Anonyme Bestellungen von {{email}} - {{site}}',
     tabs: {
       first: 'Kunden',
       second: 'Bestellungen',
@@ -31,6 +36,8 @@ export default {
     orders: {
       orderNumber: 'Bestellung',
       orderNumberFilter: 'Filtern nach Bestellnummer',
+      customer: 'Kunde',
+      anonymous: 'Anonym',
     },
     createSuccess: 'Retoure erfolgreich erstellt',
   },
@@ -40,6 +47,7 @@ export default {
     customer: {
       firstName: 'Kunden Vorname',
       lastName: 'Kunden Nachname',
+      email: 'Kunden-E-Mail',
     },
     expiryDate: 'Retouren Datum',
     createdDate: 'Erstellungsdatum',
@@ -64,8 +72,11 @@ export default {
     createdDate: 'Erstellungsdatum',
     expiryDate: 'Retouren Ablaufdatum',
     returnCode: 'Begründungscode',
+    selectReasonCode: 'Begründung auswählen',
+    clearReasonCode: 'Begründungscode entfernen',
     status: 'Status',
     site: 'Site',
+    customerEmail: 'Kunden-E-Mail',
     returnReason: 'Begründungsdetails',
     products: 'Produkte',
     received: 'Erhalten',

@@ -15,7 +15,12 @@ export default {
     selectedCustomer: 'Selected customer',
     noSelectedCustomer: 'No customer selected',
     notSelectedCustomer:
-      'Customer not selected - only ANONYMOUS orders are visible',
+      'Customer not selected - orders of all customers are visible',
+    anonymousCustomer: 'Anonymous ({{email}})',
+    customerOrders: "{{name}}'s orders",
+    customerOrdersOfSite: "{{name}}'s orders - {{site}}",
+    anonymousOrders: 'Anonymous orders of {{email}}',
+    anonymousOrdersOfSite: 'Anonymous orders of {{email}} - {{site}}',
     tabs: {
       first: 'Customers',
       second: 'Orders',
@@ -31,6 +36,8 @@ export default {
     orders: {
       orderNumber: 'Order',
       orderNumberFilter: 'Filter by order number',
+      customer: 'Customer',
+      anonymous: 'Anonymous',
     },
     createSuccess: 'Return created successfully',
   },
@@ -40,6 +47,7 @@ export default {
     customer: {
       firstName: 'Customer first name',
       lastName: 'Customer last name',
+      email: 'Customer email',
     },
     expiryDate: 'Return date',
     createdDate: 'Created date',
@@ -64,8 +72,11 @@ export default {
     createdDate: 'Created date',
     expiryDate: 'Return expiry date',
     returnCode: 'Reason code',
+    selectReasonCode: 'Select a reason',
+    clearReasonCode: 'Clear reason code',
     status: 'Status',
     site: 'Site',
+    customerEmail: 'Customer email',
     returnReason: 'Reason details',
     products: 'Products',
     received: 'Received',

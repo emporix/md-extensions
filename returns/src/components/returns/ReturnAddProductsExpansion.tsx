@@ -9,6 +9,8 @@ import {
 } from '@emporix/component-library'
 
 import { useReturnForm } from '../../contexts/ReturnForm.provider'
+import ReasonCodeField from './ReasonCodeField'
+import { describeReasonCode } from '../../helpers/returnReasons.helpers'
 import type { Order } from '../../models/Order.model'
 import type { ReturnEntry } from '../../models/Returns.model'
 
@@ -28,13 +30,24 @@ const ReturnAddProductsExpansion = ({
   readonly = false,
 }: ReturnAddProductsExpansionProps) => {
   const { t, i18n } = useTranslation()
-  const { selectedEntriesMap } = useReturnForm()
+  const { selectedEntriesMap, reasons } = useReturnForm()
   const [selectedEntries, setSelectedEntries] = useState<ReturnEntry[]>(
     selectedEntriesMap.get(order.id) ?? []
   )
   const hasSyncedRef = useRef(false)
+  // Review shows the lines as the products step holds them now. Its own state
+  // would keep them as they were when this row was first expanded.
+  const shownEntries = useMemo(
+    () =>
+      readonly ? (selectedEntriesMap.get(order.id) ?? []) : selectedEntries,
+    [readonly, selectedEntriesMap, order.id, selectedEntries]
+  )
 
   useEffect(() => {
+    // Review only reads the lines; it must not write a stale copy back.
+    if (readonly) {
+      return
+    }
     // Skip the initial empty mount sync — it used to write `{ items: [] }` into
     // the form for every expanded order and block Save via items.min(1).
     if (!hasSyncedRef.current) {
@@ -74,18 +87,28 @@ const ReturnAddProductsExpansion = ({
         columnKey: 'returnCode',
         header: t('returns.details.returnCode'),
         field: 'reason.code',
-        hidden: readonly,
         body: (entry: ReturnEntry) => {
-          const selected = selectedEntries.find((item) => item.id === entry.id)
+          const selected = shownEntries.find((item) => item.id === entry.id)
           if (!selected) {
             return '--'
           }
+          if (readonly) {
+            // Review: the line's chosen code, named from the list when it is on it.
+            return describeReasonCode(
+              reasons,
+              selected.reason?.code,
+              i18n.language
+            )
+          }
           return (
             <div onClick={stopRowEvent} onKeyDown={stopRowEvent}>
-              <InputText
+              <ReasonCodeField
+                reasons={reasons}
+                label={t('returns.details.returnCode')}
+                hideLabel
                 value={selected.reason?.code ?? ''}
-                onChange={(e) => {
-                  const next = e.target.value
+                data-testid={`reason-code-${entry.id}`}
+                onChange={(next) => {
                   setSelectedEntries((prev) =>
                     prev.map((item) =>
                       item.id === entry.id
@@ -106,11 +129,13 @@ const ReturnAddProductsExpansion = ({
         columnKey: 'returnReason',
         header: t('returns.details.returnReason'),
         field: 'reason.details',
-        hidden: readonly,
         body: (entry: ReturnEntry) => {
-          const selected = selectedEntries.find((item) => item.id === entry.id)
+          const selected = shownEntries.find((item) => item.id === entry.id)
           if (!selected) {
             return '--'
+          }
+          if (readonly) {
+            return selected.reason?.details ?? ''
           }
           return (
             <div onClick={stopRowEvent} onKeyDown={stopRowEvent}>
@@ -140,7 +165,7 @@ const ReturnAddProductsExpansion = ({
         header: t('returns.details.item.quantity'),
         hidden: readonly,
         body: (entry: ReturnEntry) => {
-          const selected = selectedEntries.find((item) => item.id === entry.id)
+          const selected = shownEntries.find((item) => item.id === entry.id)
           if (!selected) {
             return entry.amount
           }
@@ -183,7 +208,7 @@ const ReturnAddProductsExpansion = ({
       },
     ],
 
-    [i18n.language, t, selectedEntries, readonly, order.currency]
+    [i18n.language, t, shownEntries, readonly, order.currency, reasons]
   )
 
   return (
@@ -207,6 +232,8 @@ const ReturnAddProductsExpansion = ({
       }}
       pagination={{ totalRecords: data.length }}
       paginator={false}
+      // No column filters, so no empty filter row under the headers.
+      showFilter={false}
     />
   )
 }

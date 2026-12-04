@@ -1,0 +1,9 @@
+// The blue of MD's info notices (Access Controls) and of the sibling remotes'
+// banners; the component library's own info colour is violet.
+.listInfo {
+  margin-bottom: 0.5rem;
+  color: var(--blue-3, #79a3da);
+  --color-message-info-bg: rgba(121, 163, 218, 0.15);
+  --color-message-info-border: rgba(121, 163, 218, 0.3);
+  --color-message-info-icon: var(--blue-3, #79a3da);
+}

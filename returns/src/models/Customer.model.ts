@@ -9,6 +9,8 @@ export interface Customer {
   firstName?: string
   lastName?: string
   email?: string
+  /** The address the customer service stores, filters and sorts on. */
+  contactEmail?: string
   company?: string
   metadata?: Metadata
 }

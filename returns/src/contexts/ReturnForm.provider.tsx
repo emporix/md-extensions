@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -19,16 +20,25 @@ import { useOrdersApi } from '../hooks/api/orders'
 import { useReturnsApi } from '../hooks/api/returns'
 import useCustomNavigate from '../hooks/useCustomNavigate'
 import type { PaginationProps } from '../hooks/usePagination'
+import { useReturnReasons } from '../hooks/useReturnReasons'
 import { useUIBlocker } from '../context/UIBlocker'
 import { useDashboardContext } from '../context/Dashboard.context'
 import { getApiErrorDetails } from '../helpers/api'
+import { isLatestRequest, nextRequestId } from '../helpers/latestRequest'
+import {
+  buildReturnOrders,
+  keepEntriesOfOrders,
+  keepOrdersOfOneReturn,
+  resolveRequestor,
+  toRequestorPayload,
+  type ReturnRequestor,
+} from '../helpers/returnWizard.helpers'
 import type { Customer } from '../models/Customer.model'
 import type { Order } from '../models/Order.model'
-import {
+import type {
   ReturnEntry,
   ReturnForm,
-  ReturnOrder,
-  ReturnOrderItem,
+  ReturnReason,
 } from '../models/Returns.model'
 import { returnDetailPath } from '../constants/paths'
 
@@ -37,6 +47,10 @@ interface ReturnFormContextType {
   customers: Customer[]
   selectedEntriesMap: Map<string, ReturnEntry[]>
   selectedCustomer: Customer | null
+  /** Who the return is for, from the current customer and order selection. */
+  requestor: ReturnRequestor
+  /** The tenant's reason list; empty when none is configured. */
+  reasons: ReturnReason[]
   totalCustomers: number
   totalOrdersCount: number
   totalPrice: number
@@ -46,13 +60,13 @@ interface ReturnFormContextType {
   control: Control<ReturnForm> | null
   errors: Partial<FieldErrorsImpl<ReturnForm>>
   form: ReturnForm | null
-  anonymousEmail: string | null
-  chooseAnonymousEmail: (anonymousEmail: string) => unknown
   fetchCustomers: (paginParams: Partial<PaginationProps>) => unknown
   selectCustomer: (customer: Customer | null) => unknown
   fetchCustomerOrders: (
     paginParams: Partial<PaginationProps>
   ) => Promise<unknown>
+  /** Makes order lists still in flight unable to fill the table. */
+  cancelOrderRequests: () => void
   toggleOrder: (orders: Order[]) => unknown
   selectProduct: (orderId: string, entries: ReturnEntry[]) => unknown
   onSubmit: () => Promise<unknown>
@@ -67,6 +81,8 @@ const ReturnFormContext = createContext<ReturnFormContextType>({
   customers: [],
   selectedEntriesMap: new Map(),
   selectedCustomer: null,
+  requestor: { kind: 'none' },
+  reasons: [],
   totalCustomers: 0,
   totalOrdersCount: 0,
   totalPrice: 0,
@@ -76,38 +92,16 @@ const ReturnFormContext = createContext<ReturnFormContextType>({
   errors: {},
   form: null,
   isValid: false,
-  anonymousEmail: null,
-  chooseAnonymousEmail: notImplemented,
   fetchCustomers: notImplemented,
   selectCustomer: notImplemented,
   fetchCustomerOrders: async () => notImplemented(),
+  cancelOrderRequests: notImplemented,
   toggleOrder: notImplemented,
   selectProduct: notImplemented,
   onSubmit: async () => notImplemented(),
 })
 
 export const useReturnForm = () => useContext(ReturnFormContext)
-
-const parseReturnOrders = (orderToEntries: Map<string, ReturnEntry[]>) => {
-  const returnOrders: ReturnOrder[] = []
-  orderToEntries.forEach((entries, orderId) => {
-    if (entries.length === 0) {
-      return
-    }
-    returnOrders.push({
-      id: orderId,
-      items: entries.map(
-        (entry) =>
-          ({
-            id: entry.id,
-            quantity: entry.quantity,
-            reason: entry.reason,
-          }) as ReturnOrderItem
-      ),
-    })
-  })
-  return returnOrders
-}
 
 export const ReturnFormProvider = ({
   children,
@@ -124,6 +118,7 @@ export const ReturnFormProvider = ({
   const { syncCustomers, syncCustomer } = useCustomerApi()
   const { syncOrdersNotSiteSpecific } = useOrdersApi()
   const { createReturn } = useReturnsApi()
+  const reasons = useReturnReasons()
 
   const [customers, setCustomers] = useState<Customer[]>([])
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
@@ -134,10 +129,14 @@ export const ReturnFormProvider = ({
   const [orders, setOrders] = useState<Order[]>([])
   const [totalOrdersCount, setTotalOrdersCount] = useState(0)
   const [selectedOrders, setSelectedOrders] = useState<Order[]>([])
-  const [anonymousEmail, setAnonymousEmail] = useState<string | null>(null)
   const [selectedEntriesMap, setSelectedEntriesMap] = useState<
     Map<string, ReturnEntry[]>
   >(new Map<string, ReturnEntry[]>())
+
+  const requestor = useMemo(
+    () => resolveRequestor(selectedCustomer, selectedOrders),
+    [selectedCustomer, selectedOrders]
+  )
 
   const schema = useMemo(
     () =>
@@ -200,28 +199,15 @@ export const ReturnFormProvider = ({
     defaultValues,
   })
 
-  /** Anonymous orders carry no customer id, only the email captured at checkout. */
-  const decorateRequestForAnonymousOrders = useCallback(
-    (data: ReturnForm): ReturnForm => {
-      if (!anonymousEmail) {
-        return data
-      }
-      return {
-        ...data,
-        requestor: {
-          customerId: '',
-          anonymous: true,
-          email: anonymousEmail,
-        },
-      }
-    },
-    [anonymousEmail]
-  )
-
   const onSubmit = handleSubmit(async (data: ReturnForm) => {
     try {
       blockPanel(true)
-      const res = await createReturn(decorateRequestForAnonymousOrders(data))
+      // The requestor follows the selection at the moment of saving, so an
+      // earlier anonymous pick cannot outlive a later customer choice.
+      const res = await createReturn({
+        ...data,
+        requestor: toRequestorPayload(requestor),
+      })
       showSuccess(t('returns.create.createSuccess'))
       navigate(returnDetailPath(res.id))
     } catch (e: unknown) {
@@ -268,24 +254,34 @@ export const ReturnFormProvider = ({
       return
     }
     searchParams.set('customerId', selectedCustomer.id)
-    setValue('requestor.customerId', selectedCustomer.id, {
-      shouldValidate: true,
-    })
     setSearchParams(searchParams)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCustomer?.id])
 
+  const latestOrdersRequest = useRef(0)
+
+  const cancelOrderRequests = useCallback(() => {
+    latestOrdersRequest.current = nextRequestId(latestOrdersRequest.current)
+  }, [])
+
   const selectCustomer = (customer: Customer | null) => {
+    // A list requested for the previous customer must not land after this.
+    cancelOrderRequests()
     setSelectedCustomer(customer)
     setSelectedEntriesMap(new Map<string, ReturnEntry[]>())
     setSelectedOrders([])
   }
 
-  const chooseAnonymousEmail = (email: string) => setAnonymousEmail(email)
-
   const fetchCustomerOrders = useCallback(
     async (paginParams: Partial<PaginationProps>) => {
+      latestOrdersRequest.current = nextRequestId(latestOrdersRequest.current)
+      const requestId = latestOrdersRequest.current
       const data = await syncOrdersNotSiteSpecific(paginParams)
+      // A pick or a deselect changes the filters; a slower older response must
+      // not replace the list of the newer request.
+      if (!isLatestRequest(latestOrdersRequest.current, requestId)) {
+        return
+      }
       setOrders(data.values)
       setTotalOrdersCount(data.totalRecords)
     },
@@ -293,8 +289,18 @@ export const ReturnFormProvider = ({
   )
 
   const toggleOrder = useCallback(
-    (next: Order[]) => setSelectedOrders(next),
-    []
+    (next: Order[]) => {
+      // Rows of the previous customer's list can still be on screen until the
+      // new list loads; with a customer selected only their orders are kept.
+      const ofCustomer = selectedCustomer
+        ? next.filter((order) => order.customer?.id === selectedCustomer.id)
+        : next
+      const kept = keepOrdersOfOneReturn(ofCustomer, selectedOrders)
+      setSelectedOrders(kept)
+      // Lines of a deselected order leave the return; selecting it again starts empty.
+      setSelectedEntriesMap((prev) => keepEntriesOfOrders(prev, kept))
+    },
+    [selectedOrders, selectedCustomer]
   )
 
   const totalPrice = useMemo(
@@ -321,10 +327,16 @@ export const ReturnFormProvider = ({
       } else {
         next.set(orderId, entries)
       }
-      setValue('orders', parseReturnOrders(next), { shouldValidate: true })
       return next
     })
   }
+
+  // The payload holds only lines of orders that are still selected.
+  useEffect(() => {
+    setValue('orders', buildReturnOrders(selectedEntriesMap, selectedOrders), {
+      shouldValidate: true,
+    })
+  }, [selectedEntriesMap, selectedOrders, setValue])
 
   const form = watch()
 
@@ -333,6 +345,8 @@ export const ReturnFormProvider = ({
       value={{
         errors,
         selectedCustomer,
+        requestor,
+        reasons,
         isLoading,
         customers,
         orders,
@@ -342,6 +356,7 @@ export const ReturnFormProvider = ({
         fetchCustomers,
         selectCustomer,
         fetchCustomerOrders,
+        cancelOrderRequests,
         toggleOrder,
         selectProduct,
         selectedEntriesMap,
@@ -349,8 +364,6 @@ export const ReturnFormProvider = ({
         control,
         form,
         isValid,
-        anonymousEmail,
-        chooseAnonymousEmail,
         onSubmit,
       }}
     >

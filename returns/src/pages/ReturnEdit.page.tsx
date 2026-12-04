@@ -22,6 +22,7 @@ import { useUIBlocker } from '../context/UIBlocker'
 import { usePermissions } from '../context/PermissionsProvider'
 import { EmployeeDomains } from '../configs/accessControls'
 import { useReturnsApi } from '../hooks/api/returns'
+import { useReturnReasons } from '../hooks/useReturnReasons'
 import { useTabs } from '../hooks/useTabs'
 import { getApiErrorDetails } from '../helpers/api'
 import type { Mixins } from '../models/Mixins.model'
@@ -43,6 +44,7 @@ const ReturnEditPage = () => {
   const { showSuccess, showError } = useToast()
   const { blockPanel } = useUIBlocker()
   const { getReturnsDetails, updateReturn, patchReturn } = useReturnsApi()
+  const reasons = useReturnReasons()
   const { hasPermission } = usePermissions()
   const canManage = hasPermission(EmployeeDomains.RETURNS_MANAGER)
 
@@ -177,6 +179,7 @@ const ReturnEditPage = () => {
         content: (
           <ReturnEditDetails
             returnDetails={returnDetails}
+            reasons={reasons}
             control={control}
             errors={errors}
           />
@@ -184,7 +187,7 @@ const ReturnEditPage = () => {
       },
       ...mixinsTabs,
     ],
-    [t, returnDetails, control, errors, mixinsTabs]
+    [t, returnDetails, reasons, control, errors, mixinsTabs]
   )
 
   const tabIds = useMemo(() => tabs.map((tab) => tab.id), [tabs])

@@ -49,5 +49,6 @@ export interface Order {
   entries: Entry[]
   customer: OrderCustomer
   currency: string
+  siteCode?: string
   metadata?: Metadata
 }
