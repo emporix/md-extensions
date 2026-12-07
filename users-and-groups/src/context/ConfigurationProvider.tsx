@@ -6,7 +6,8 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react'
-import { fetchBasicConfiguration } from '@emporix/api-calls'
+import { listBasicConfigurationsCall } from '@emporix/api-calls/next'
+import { parseBasicConfiguration } from '@emporix/api-calls/platform'
 import {
   Configuration,
   Currency,
@@ -42,7 +43,9 @@ export const ConfigurationProvider = ({ children }: PropsWithChildren) => {
 
   const refreshConfiguration = async () => {
     if (!tenant) return
-    const c = await fetchBasicConfiguration(tenant)
+    const c = parseBasicConfiguration(
+      await listBasicConfigurationsCall({ tenant })
+    )
     setConfig(c)
   }
 
