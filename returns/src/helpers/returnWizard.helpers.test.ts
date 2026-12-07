@@ -309,6 +309,33 @@ describe('buildOrderListFilters', () => {
     expect(buildOrderListFilters(undefined, null, [])).toEqual({})
   })
 
+  it('lists only anonymous orders when asked and drops a customer-name filter', () => {
+    const withName = {
+      ...typed,
+      'customer.name': { value: 'Lee', matchMode: 'contains' },
+    }
+    expect(buildOrderListFilters(withName, null, [], true)).toEqual({
+      ...typed,
+      'customer.id': { value: 'ANONYMOUS', matchMode: 'equals' },
+    })
+  })
+
+  it('lets a selected customer or order narrow the list over anonymous-only', () => {
+    expect(buildOrderListFilters(undefined, customer, [], true)).toEqual({
+      'customer.id': { value: 'C-9', matchMode: 'equals' },
+    })
+    const picked = buildOrderListFilters(
+      undefined,
+      null,
+      [registeredOrder],
+      true
+    )
+    expect(picked['customer.id']).toEqual({
+      value: registeredOrder.customer.id,
+      matchMode: 'equals',
+    })
+  })
+
   it("keeps a selected customer's orders", () => {
     expect(buildOrderListFilters(typed, customer, [])).toEqual({
       ...typed,

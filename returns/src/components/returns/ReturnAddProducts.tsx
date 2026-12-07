@@ -18,7 +18,7 @@ import ReturnAddProductsExpansion from './ReturnAddProductsExpansion'
 import TotalMoneyValue from './TotalMoneyValue'
 import { useRequestorLabel } from '../../hooks/useRequestorLabel'
 import type { Order } from '../../models/Order.model'
-import { HOST_CUSTOMER_PATH } from '../../constants/paths'
+import { currentHostUrl, hostCustomerUrl } from '../../constants/paths'
 import styles from './ReturnAddProducts.module.scss'
 
 interface ReturnAddProductsProps {
@@ -149,9 +149,9 @@ const ReturnAddProducts = ({ review = false }: ReturnAddProductsProps) => {
             : (order: Order) => (
                 <TableActions
                   onEdit={() =>
-                    // Customer details live in the host, not in this remote.
+                    // Customer details live in the customers remote; Back returns here.
                     window.location.assign(
-                      HOST_CUSTOMER_PATH(order.customer.id)
+                      hostCustomerUrl(order.customer.id, currentHostUrl())
                     )
                   }
                 />

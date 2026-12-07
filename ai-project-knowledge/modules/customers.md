@@ -22,7 +22,7 @@ Hash routes (`customers/src/constants/paths.ts`, `customers/src/RemoteComponent.
 | `/` | `pages/CustomersList.page.tsx` |
 | `/add`, `/:customerId` | `pages/CustomerAddEdit.page.tsx` (`?tab=`) |
 
-Other paths redirect to `/`. Segment (`/customer-management/segments/:id?backTo=`), company (`/apps/management/companies#/<id>?customerId=<customer>`, so the company page returns here) and customer-group (`/administration/customer-groups#/groups/:id`) links are host routes, opened with `window.location.assign`. A host tenant switch sends the edit page back to the list and drops the list rows of the previous tenant.
+Other paths redirect to `/`. Segment (`/customer-management/segments/:id?backTo=`), company (`/apps/management/companies#/<id>?customerId=<customer>`, so the company page returns here) and customer-group (`/administration/customer-groups#/groups/:id`) links are host routes, opened with `window.location.assign`. A host tenant switch sends the edit page back to the list and drops the list rows of the previous tenant. Back follows a `backTo` query parameter of the hash route first (`customers/src/components/shared/HeaderSection.tsx`, `customers/src/helpers/backTo.ts`): a path of this origin with a hash route (another module's screen, for example the returns wizard `/apps/management/returns#/add`) is opened with `window.location.assign`; a route without a hash stays in this remote; anything that resolves to another origin (`//…`, a scheme, a backslash or a control character, which browsers read as part of a host) is ignored and Back goes to the list.
 
 ## Permissions
 

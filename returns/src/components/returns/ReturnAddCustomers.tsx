@@ -8,6 +8,8 @@ import {
 } from '@emporix/component-library'
 
 import { useReturnForm } from '../../contexts/ReturnForm.provider'
+import { TEXT_FILTER } from '../../helpers/tables'
+import styles from './ReturnAddCustomers.module.scss'
 import TableActions from '../shared/TableActions'
 import { usePermissions } from '../../context/PermissionsProvider'
 import usePagination, {
@@ -15,7 +17,7 @@ import usePagination, {
 } from '../../hooks/usePagination'
 import type { Customer } from '../../models/Customer.model'
 import { EmployeeDomains } from '../../configs/accessControls'
-import { HOST_CUSTOMER_PATH } from '../../constants/paths'
+import { currentHostUrl, hostCustomerUrl } from '../../constants/paths'
 
 const ReturnAddCustomers = () => {
   const {
@@ -77,6 +79,7 @@ const ReturnAddCustomers = () => {
       filterField: 'firstName',
       sortable: true,
       filter: true,
+      ...TEXT_FILTER,
     },
     {
       columnKey: 'lastName',
@@ -85,6 +88,7 @@ const ReturnAddCustomers = () => {
       filterField: 'lastName',
       sortable: true,
       filter: true,
+      ...TEXT_FILTER,
     },
     {
       columnKey: 'contactEmail',
@@ -93,6 +97,7 @@ const ReturnAddCustomers = () => {
       filterField: 'contactEmail',
       sortable: true,
       filter: true,
+      ...TEXT_FILTER,
     },
   ]
 
@@ -111,6 +116,7 @@ const ReturnAddCustomers = () => {
   return (
     <DataTable
       dataKey="id"
+      className={styles.table}
       value={customers}
       columns={columns}
       selection={selectionRow}
@@ -135,8 +141,10 @@ const ReturnAddCustomers = () => {
       rowActions={(customer: Customer) => (
         <TableActions
           onEdit={() =>
-            // Customer details live in the host, not in this remote.
-            window.location.assign(HOST_CUSTOMER_PATH(customer.id))
+            // Customer details live in the customers remote; Back returns here.
+            window.location.assign(
+              hostCustomerUrl(customer.id, currentHostUrl())
+            )
           }
         />
       )}

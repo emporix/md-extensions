@@ -21,6 +21,8 @@ export default {
     customerOrdersOfSite: 'Bestellungen von {{name}} - {{site}}',
     anonymousOrders: 'Anonyme Bestellungen von {{email}}',
     anonymousOrdersOfSite: 'Anonyme Bestellungen von {{email}} - {{site}}',
+    anonymousOrdersOnly:
+      'Kunde nicht ausgewählt - nur anonyme Bestellungen sind sichtbar',
     tabs: {
       first: 'Kunden',
       second: 'Bestellungen',
@@ -38,6 +40,9 @@ export default {
       orderNumberFilter: 'Filtern nach Bestellnummer',
       customer: 'Kunde',
       anonymous: 'Anonym',
+      anonymousOnly: 'Nur anonyme Bestellungen',
+      customerFilter: 'Nach Kunde filtern',
+      customerName: 'Kundenname',
     },
     createSuccess: 'Retoure erfolgreich erstellt',
   },

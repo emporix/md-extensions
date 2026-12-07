@@ -179,14 +179,22 @@ const equalTo = (value: string): DataTableFilterMetaData => ({
  * order is listed. Once an order is selected, only orders that one return can
  * hold together stay: the same customer (for anonymous orders, the same
  * email) and the same site as that first order (`canShareReturn`).
+ * `anonymousOnly` lists only anonymous orders while nothing narrows the list;
+ * a customer-name filter is dropped then, as anonymous orders have no name.
  */
 export const buildOrderListFilters = (
   filters: DataTableFilterMeta | undefined,
   selectedCustomer: Customer | null,
-  selectedOrders: readonly Order[]
+  selectedOrders: readonly Order[],
+  anonymousOnly = false
 ): DataTableFilterMeta => {
   const next: DataTableFilterMeta = { ...filters }
   const [first] = selectedOrders
+  if (anonymousOnly && !selectedCustomer && !first) {
+    delete next['customer.name']
+    next['customer.id'] = equalTo(ANONYMOUS_CUSTOMER_ID)
+    return next
+  }
   if (selectedCustomer) {
     next['customer.id'] = equalTo(selectedCustomer.id)
   } else if (first) {

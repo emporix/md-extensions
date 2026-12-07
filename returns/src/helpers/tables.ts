@@ -8,6 +8,18 @@ import type { ColumnVisibility } from '../models/Configuration.model'
 import { parseColumnProps, type DisplayMixin } from '../models/DisplayMixin'
 import type Localized from '../models/Localized.model'
 
+/**
+ * Column props for a plain text filter that matches anywhere in the value
+ * ("contains"; the table's default is starts-with). No match-mode menu: the
+ * API knows only equals and starts-with, and the other modes fell back to
+ * contains. No clear button either.
+ */
+export const TEXT_FILTER = {
+  filterMatchMode: FilterMatchMode.CONTAINS,
+  showFilterMenu: false,
+  showClearButton: false,
+} as const
+
 export type ColumnFilterState = {
   value: DataTableFilterMetaData['value'] | null
   matchMode: FilterMatchMode

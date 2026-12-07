@@ -1,0 +1,13 @@
+// Fixed layout: the columns keep their width while the filtered rows change.
+// Specific enough to beat PrimeReact's `.p-datatable-responsive-scroll >
+// .p-datatable-wrapper > table { table-layout: auto }`.
+.table :global(.p-datatable .p-datatable-wrapper > table) {
+  table-layout: fixed;
+  // A fixed layout needs a set width: with PrimeReact's `min-width: 100%`
+  // alone the browser still sized the columns by the rows' content.
+  width: 100%;
+}
+
+.table :global(td) {
+  overflow-wrap: anywhere;
+}
