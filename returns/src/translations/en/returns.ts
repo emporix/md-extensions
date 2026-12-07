@@ -21,6 +21,8 @@ export default {
     customerOrdersOfSite: "{{name}}'s orders - {{site}}",
     anonymousOrders: 'Anonymous orders of {{email}}',
     anonymousOrdersOfSite: 'Anonymous orders of {{email}} - {{site}}',
+    anonymousOrdersOnly:
+      'Customer not selected - only anonymous orders are visible',
     tabs: {
       first: 'Customers',
       second: 'Orders',
@@ -38,6 +40,9 @@ export default {
       orderNumberFilter: 'Filter by order number',
       customer: 'Customer',
       anonymous: 'Anonymous',
+      anonymousOnly: 'Only anonymous orders',
+      customerFilter: 'Filter by customer',
+      customerName: 'Customer name',
     },
     createSuccess: 'Return created successfully',
   },

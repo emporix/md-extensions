@@ -2,6 +2,7 @@ import { ReactNode, useMemo } from 'react'
 import { BackButton } from '@emporix/component-library'
 import { useLocation, useSearchParams } from 'react-router'
 import useCustomNavigate from '../../hooks/useCustomNavigate'
+import { isHostBackTo, isRemoteBackTo } from '../../helpers/backTo'
 import styles from './HeaderSection.module.scss'
 
 type HeaderProps = {
@@ -28,7 +29,13 @@ const HeaderSection = ({
       return backTo
     }
     const paramBackTo = searchParams.get('backTo')
-    if (paramBackTo) {
+    // A screen of another module (for example the returns wizard) is left for
+    // with a full navigation; this remote's router cannot reach it.
+    if (paramBackTo && isHostBackTo(paramBackTo)) {
+      return () => window.location.assign(paramBackTo)
+    }
+    // Any other site in backTo is ignored: Back then goes where it always does.
+    if (paramBackTo && isRemoteBackTo(paramBackTo)) {
       return () => navigate(paramBackTo)
     }
     if (typeof backTo === 'string') {

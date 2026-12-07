@@ -14,6 +14,7 @@ import { AxiosError, AxiosHeaders } from 'axios'
 
 import i18n from '../translations/i18n'
 import { ReturnFormProvider, useReturnForm } from './ReturnForm.provider'
+import { stubLocation } from '../test/stubLocation'
 import ReturnAddOrders from '../components/returns/ReturnAddOrders'
 import ReturnAddProducts from '../components/returns/ReturnAddProducts'
 import { ANONYMOUS_CUSTOMER_ID } from '../helpers/returnWizard.helpers'
@@ -183,6 +184,21 @@ afterEach(() => {
 })
 
 describe('ReturnFormProvider', () => {
+  it("opens an order's customer from the products step with Back leading here", async () => {
+    renderWizard()
+    await pickOrders([annFirstOrder])
+    const location = stubLocation({ hash: '#/add' })
+    try {
+      fireEvent.click(screen.getAllByTestId('edit-button')[0])
+
+      expect(location.assign).toHaveBeenCalledWith(
+        `/apps/management/customers#/${annFirstOrder.customer.id}?backTo=%2Fapps%2Fmanagement%2Freturns%23%2Fadd`
+      )
+    } finally {
+      location.restore()
+    }
+  })
+
   it('creates the return for the customer of a registered order picked without a customer', async () => {
     renderWizard()
     await pickOrders([annFirstOrder])

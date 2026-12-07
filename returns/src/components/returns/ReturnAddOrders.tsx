@@ -1,8 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   DataTable,
-  FilterMatchMode,
   Message,
   StatusBadge,
   type DataTableColumnProps,
@@ -11,7 +10,9 @@ import {
 } from '@emporix/component-library'
 
 import { useReturnForm } from '../../contexts/ReturnForm.provider'
+import { TEXT_FILTER } from '../../helpers/tables'
 import TableActions from '../shared/TableActions'
+import OrderCustomerFilter from './OrderCustomerFilter'
 import { usePermissions } from '../../context/PermissionsProvider'
 import usePagination, {
   DEFAULT_PAGINATION_PROPS,
@@ -25,7 +26,7 @@ import {
 } from '../../helpers/returnWizard.helpers'
 import type { Order } from '../../models/Order.model'
 import { EmployeeDomains, VendorDomains } from '../../configs/accessControls'
-import { HOST_CUSTOMER_PATH } from '../../constants/paths'
+import { currentHostUrl, hostCustomerUrl } from '../../constants/paths'
 import styles from './ReturnAddOrders.module.scss'
 
 const ReturnAddOrders = ({ isActive }: { readonly isActive: boolean }) => {
@@ -69,12 +70,27 @@ const ReturnAddOrders = ({ isActive }: { readonly isActive: boolean }) => {
     })
   }
 
+  // Lists only anonymous orders while no customer or order narrows the list.
+  const [anonymousOnly, setAnonymousOnly] = useState(false)
+
+  // A customer or a picked order narrows the list instead; the switch is
+  // turned off then, so it is never on but unusable.
+  useEffect(() => {
+    if (requestor.kind !== 'none') {
+      setAnonymousOnly(false)
+    }
+  }, [requestor.kind])
   const narrowingRef = useRef<string>()
 
   useEffect(() => {
     // The filters a pick, a deselect, or a customer adds, without typed ones.
     const narrowing = JSON.stringify(
-      buildOrderListFilters(undefined, selectedCustomer, selectedOrders)
+      buildOrderListFilters(
+        undefined,
+        selectedCustomer,
+        selectedOrders,
+        anonymousOnly
+      )
     )
     const narrowingChanged =
       narrowingRef.current !== undefined && narrowingRef.current !== narrowing
@@ -91,11 +107,18 @@ const ReturnAddOrders = ({ isActive }: { readonly isActive: boolean }) => {
       filters: buildOrderListFilters(
         paginationParams.filters,
         selectedCustomer,
-        selectedOrders
+        selectedOrders,
+        anonymousOnly
       ),
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paginationParams, selectedCustomer, isActive, selectedOrders])
+  }, [
+    paginationParams,
+    selectedCustomer,
+    isActive,
+    selectedOrders,
+    anonymousOnly,
+  ])
 
   const columns: DataTableColumnProps[] = [
     {
@@ -105,15 +128,32 @@ const ReturnAddOrders = ({ isActive }: { readonly isActive: boolean }) => {
       filterField: 'id',
       sortable: true,
       filter: true,
+      ...TEXT_FILTER,
     },
     {
       columnKey: 'customer',
       header: t('returns.create.orders.customer'),
-      // The order's customer name; "contains", so a last name finds the order.
+      // Set shares, so the columns keep their width whatever the rows hold;
+      // the order number takes the rest.
+      headerStyle: { width: '20%' },
+      // The order's customer name.
       field: 'customer.name',
       filterField: 'customer.name',
       filter: true,
-      filterMatchMode: FilterMatchMode.CONTAINS,
+      ...TEXT_FILTER,
+      // Name or anonymous-only, in one small panel under the filter cell.
+      filterElement: (options: {
+        value: unknown
+        filterApplyCallback: (value?: unknown) => void
+      }) => (
+        <OrderCustomerFilter
+          name={typeof options.value === 'string' ? options.value : ''}
+          anonymousOnly={anonymousOnly}
+          canFilterAnonymous={requestor.kind === 'none'}
+          onNameChange={(value) => options.filterApplyCallback(value)}
+          onAnonymousChange={setAnonymousOnly}
+        />
+      ),
       body: (order: Order) =>
         isAnonymousOrder(order) ? (
           <StatusBadge
@@ -127,10 +167,12 @@ const ReturnAddOrders = ({ isActive }: { readonly isActive: boolean }) => {
     {
       columnKey: 'customer.email',
       header: t('global.email'),
+      headerStyle: { width: '28%' },
       field: 'customer.email',
       filterField: 'customer.email',
       sortable: true,
       filter: true,
+      ...TEXT_FILTER,
     },
   ]
 
@@ -145,7 +187,9 @@ const ReturnAddOrders = ({ isActive }: { readonly isActive: boolean }) => {
   // "Ann Lee's orders", then "Ann Lee's orders - Main Site".
   const listInfo = () => {
     if (requestor.kind === 'none') {
-      return t('returns.create.notSelectedCustomer')
+      return anonymousOnly
+        ? t('returns.create.anonymousOrdersOnly')
+        : t('returns.create.notSelectedCustomer')
     }
     const siteCode = selectedOrders[0]?.siteCode
     // The site's name when the tenant's sites are loaded, else its code.
@@ -178,6 +222,7 @@ const ReturnAddOrders = ({ isActive }: { readonly isActive: boolean }) => {
       )}
       <DataTable
         dataKey="id"
+        className={styles.table}
         value={orders}
         columns={columns}
         selection={selectedOrders}
@@ -195,8 +240,10 @@ const ReturnAddOrders = ({ isActive }: { readonly isActive: boolean }) => {
           isAnonymousOrder(order) ? null : (
             <TableActions
               onEdit={() =>
-                // Customer details live in the host, not in this remote.
-                window.location.assign(HOST_CUSTOMER_PATH(order.customer.id))
+                // Customer details live in the customers remote; Back returns here.
+                window.location.assign(
+                  hostCustomerUrl(order.customer.id, currentHostUrl())
+                )
               }
             />
           )

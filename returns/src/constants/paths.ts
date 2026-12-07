@@ -15,6 +15,19 @@ export const returnDetailPath = (returnId: string) => `/${returnId}`
 export const HOST_CUSTOMER_PATH = (customerId: string) =>
   `/apps/management/customers/${customerId}`
 
+/**
+ * A customer in the customers remote, in its hash form (the remote routes
+ * with a HashRouter), with a `backTo` that its Back button returns to.
+ */
+export const hostCustomerUrl = (customerId: string, backTo: string) =>
+  `/apps/management/customers#/${encodeURIComponent(
+    customerId
+  )}?backTo=${encodeURIComponent(backTo)}`
+
+/** This screen's host URL, hash route included, as a `backTo` target. */
+export const currentHostUrl = () =>
+  `${window.location.pathname}${window.location.search}${window.location.hash}`
+
 // Keep the host pathname form during rollout: md-extensions merges (and
 // redeploys returns) before the MD host switches Orders to the remote. The
 // host PR redirects `/orders/:id` → `/orders#/:id` once Mode A is live.

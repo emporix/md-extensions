@@ -12,6 +12,7 @@ import { MemoryRouter } from 'react-router'
 
 import i18n from '../../translations/i18n'
 import ReturnAddOrders from './ReturnAddOrders'
+import { stubLocation } from '../../test/stubLocation'
 import {
   ANONYMOUS_CUSTOMER_ID,
   resolveRequestor,
@@ -100,7 +101,168 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
+const openCustomerFilter = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Filter by customer' }))
+
 describe('ReturnAddOrders', () => {
+  it('opens a customer with Back leading to this wizard step', () => {
+    const location = stubLocation({ hash: '#/add' })
+    try {
+      render(tree())
+      fireEvent.click(
+        within(rowOf('O-1')).getByRole('button', { name: /edit/i })
+      )
+
+      expect(location.assign).toHaveBeenCalledWith(
+        '/apps/management/customers#/C-1?backTo=%2Fapps%2Fmanagement%2Freturns%23%2Fadd'
+      )
+    } finally {
+      location.restore()
+    }
+  })
+
+  it('closes the customer filter panel on a click outside it', () => {
+    render(tree())
+    openCustomerFilter()
+    expect(
+      screen.getByRole('dialog', { name: 'Filter by customer' })
+    ).toBeTruthy()
+
+    fireEvent.mouseDown(document.body)
+
+    expect(
+      screen.queryByRole('dialog', { name: 'Filter by customer' })
+    ).toBeNull()
+  })
+
+  it('turns anonymous-only off once an order is picked', async () => {
+    const { rerender } = render(tree())
+    openCustomerFilter()
+    fireEvent.click(screen.getByLabelText('Only anonymous orders'))
+
+    wizard.selectedOrders = [anonymousOrder]
+    rerender(tree())
+
+    await waitFor(() =>
+      expect(
+        (screen.getByLabelText('Only anonymous orders') as HTMLInputElement)
+          .checked
+      ).toBe(false)
+    )
+    expect(
+      (screen.getByLabelText('Only anonymous orders') as HTMLInputElement)
+        .disabled
+    ).toBe(true)
+    expect(
+      screen.getByRole('button', { name: 'Filter by customer' }).textContent
+    ).not.toContain('Anonymous')
+  })
+
+  it('closes the customer filter panel when the focus leaves it', () => {
+    render(tree())
+    openCustomerFilter()
+
+    fireEvent.blur(screen.getByLabelText('Customer name'), {
+      relatedTarget: within(rowOf('O-1')).getByRole('checkbox'),
+    })
+
+    expect(
+      screen.queryByRole('dialog', { name: 'Filter by customer' })
+    ).toBeNull()
+  })
+
+  it('moves the focus into the panel, to the switch when the name field is off', async () => {
+    render(tree())
+    openCustomerFilter()
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByLabelText('Customer name')
+      )
+    )
+
+    fireEvent.click(screen.getByLabelText('Only anonymous orders'))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    openCustomerFilter()
+
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByLabelText('Only anonymous orders')
+      )
+    )
+  })
+
+  it('gives the customer and email columns set widths', () => {
+    render(tree())
+
+    const header = (text: string) =>
+      screen
+        .getAllByRole('columnheader')
+        .find((cell) => cell.textContent?.startsWith(text)) as HTMLElement
+    expect(header('Customer').style.width).toBe('20%')
+    expect(header('Email').style.width).toBe('28%')
+  })
+
+  it('has plain filter fields without a match-mode menu or a clear button', () => {
+    render(tree())
+
+    const filterRow = screen.getAllByRole('row')[1]
+    // Only the customer filter's own panel trigger.
+    expect(
+      within(filterRow)
+        .queryAllByRole('button')
+        .map((button) => button.getAttribute('aria-label'))
+    ).toEqual(['Filter by customer'])
+  })
+
+  it('lists only anonymous orders when the operator asks for them', async () => {
+    render(tree())
+    await waitFor(() => expect(wizard.fetchCustomerOrders).toHaveBeenCalled())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by customer' }))
+    fireEvent.click(screen.getByLabelText('Only anonymous orders'))
+
+    await waitFor(() =>
+      expect(lastRequestFilters()).toEqual({
+        'customer.id': { value: ANONYMOUS_CUSTOMER_ID, matchMode: 'equals' },
+      })
+    )
+    expect(screen.getByTestId('orders-list-info').textContent).toBe(
+      'Customer not selected - only anonymous orders are visible'
+    )
+    // The name field is off while only anonymous orders are listed.
+    expect(
+      (screen.getByLabelText('Customer name') as HTMLInputElement).disabled
+    ).toBe(true)
+
+    fireEvent.click(screen.getByLabelText('Only anonymous orders'))
+    await waitFor(() => expect(lastRequestFilters()).toEqual({}))
+  })
+
+  it('turns the anonymous-only switch off while a customer narrows the list', () => {
+    wizard.selectedCustomer = { id: 'C-1', firstName: 'Ann', lastName: 'Lee' }
+    render(tree())
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by customer' }))
+
+    expect(
+      (screen.getByLabelText('Only anonymous orders') as HTMLInputElement)
+        .disabled
+    ).toBe(true)
+  })
+
+  it('closes the customer filter panel with Escape', () => {
+    render(tree())
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by customer' }))
+    expect(
+      screen.getByRole('dialog', { name: 'Filter by customer' })
+    ).toBeTruthy()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    expect(
+      screen.queryByRole('dialog', { name: 'Filter by customer' })
+    ).toBeNull()
+  })
+
   it('lists the orders of all customers when no customer is selected', async () => {
     render(tree())
 
@@ -117,17 +279,38 @@ describe('ReturnAddOrders', () => {
     ).toBeNull()
   })
 
-  it("filters the orders by the customer's name", async () => {
+  it('finds an order by any part of its number', async () => {
     render(tree())
     await waitFor(() => expect(wizard.fetchCustomerOrders).toHaveBeenCalled())
 
     const filterRow = screen.getAllByRole('row')[1]
-    // Order number, customer, email: the customer filter is the second one.
-    fireEvent.change(within(filterRow).getAllByRole('textbox')[1], {
-      target: { value: 'Lee' },
+    // Order number is the first text filter of the row.
+    fireEvent.change(within(filterRow).getAllByRole('textbox')[0], {
+      target: { value: 'DE0939' },
     })
 
     // The table applies a typed filter after a short delay.
+    await waitFor(
+      () =>
+        expect(lastRequestFilters()?.id).toEqual({
+          value: 'DE0939',
+          matchMode: 'contains',
+        }),
+      { timeout: 3000 }
+    )
+  })
+
+  it("filters the orders by the customer's name", async () => {
+    render(tree())
+    await waitFor(() => expect(wizard.fetchCustomerOrders).toHaveBeenCalled())
+
+    // The customer filter opens a small panel with the name field.
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by customer' }))
+    fireEvent.change(screen.getByLabelText('Customer name'), {
+      target: { value: 'Lee' },
+    })
+
+    // The name is applied after a short delay.
     await waitFor(
       () =>
         expect(lastRequestFilters()?.['customer.name']).toEqual({

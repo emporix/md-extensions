@@ -12,6 +12,7 @@ import { MemoryRouter } from 'react-router'
 
 import i18n from '../../translations/i18n'
 import ReturnAddCustomers from './ReturnAddCustomers'
+import { stubLocation } from '../../test/stubLocation'
 import type { Customer } from '../../models/Customer.model'
 
 const wizard = vi.hoisted(() => ({
@@ -59,6 +60,30 @@ afterEach(() => {
 })
 
 describe('ReturnAddCustomers', () => {
+  it('opens a customer with Back leading to this wizard step', () => {
+    const location = stubLocation({ hash: '#/add' })
+    try {
+      renderStep()
+      fireEvent.click(screen.getByTestId('edit-button'))
+
+      expect(location.assign).toHaveBeenCalledWith(
+        '/apps/management/customers#/C-1?backTo=%2Fapps%2Fmanagement%2Freturns%23%2Fadd'
+      )
+    } finally {
+      location.restore()
+    }
+  })
+
+  it('has plain filter fields without a match-mode menu or a clear button', async () => {
+    renderStep()
+    await waitFor(() =>
+      expect(screen.getAllByRole('row').length).toBeGreaterThan(1)
+    )
+
+    const filterRow = screen.getAllByRole('row')[1]
+    expect(within(filterRow).queryAllByRole('button')).toEqual([])
+  })
+
   it("shows each customer's email", async () => {
     renderStep()
 
@@ -89,7 +114,7 @@ describe('ReturnAddCustomers', () => {
       )
     )
     const [request] = wizard.fetchCustomers.mock.lastCall ?? []
-    // Anything but an exact match is sent as a "contains" search.
-    expect(request.filters.contactEmail.matchMode).not.toBe('equals')
+    // Matched anywhere in the address, not only at its start.
+    expect(request.filters.contactEmail.matchMode).toBe('contains')
   })
 })
