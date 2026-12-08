@@ -2,10 +2,12 @@ import { useMemo } from 'react'
 import {
   createQuoteReasonCall,
   deleteQuoteReasonCall,
-  editQuoteReasonCall,
-  getQuoteReasonByIdCall,
-  getQuotesReasonsCall,
-} from '@emporix/api-calls'
+  fetchAll,
+  getQuoteReasonCall,
+  listQuoteReasonsCall,
+  updateQuoteReasonCall,
+  type QuoteReasonUpdate,
+} from '@emporix/api-calls/next'
 import { useDashboardContext } from '../../context/Dashboard.context'
 import type {
   QuoteReason,
@@ -16,20 +18,24 @@ import type {
 export const useQuoteReasonsApi = () => {
   const { tenant } = useDashboardContext()
 
-  return useMemo(
-    () => ({
-      getQuoteReasons: async (): Promise<QuoteReason[]> => {
-        const { data } = await getQuotesReasonsCall(tenant)
-        return data
-      },
-      getQuoteReason: (id: string) => getQuoteReasonByIdCall(tenant, id),
+  return useMemo(() => {
+    const options = { tenant }
+    return {
+      /** Every quote reason, in pages of 1000. */
+      getQuoteReasons: (): Promise<QuoteReason[]> =>
+        fetchAll(listQuoteReasonsCall, { pageSize: 1000 }, options),
+      getQuoteReason: (id: string) => getQuoteReasonCall(id, options),
       /** Resolves to the id of the new quote reason. */
-      createQuoteReason: (payload: QuoteReasonPayload): Promise<string> =>
-        createQuoteReasonCall(tenant, payload),
+      createQuoteReason: async (
+        payload: QuoteReasonPayload
+      ): Promise<string> => {
+        const { id } = await createQuoteReasonCall(payload, options)
+        return id
+      },
+      /** `payload` carries the loaded `metadata.version`. */
       editQuoteReason: (id: string, payload: QuoteReasonPayload) =>
-        editQuoteReasonCall(tenant, id, payload),
-      deleteQuoteReason: (id: string) => deleteQuoteReasonCall(tenant, id),
-    }),
-    [tenant]
-  )
+        updateQuoteReasonCall(id, payload as QuoteReasonUpdate, options),
+      deleteQuoteReason: (id: string) => deleteQuoteReasonCall(id, options),
+    }
+  }, [tenant])
 }

@@ -9,7 +9,10 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { deleteQuoteReasonCall, getQuotesReasonsCall } from '@emporix/api-calls'
+import {
+  deleteQuoteReasonCall,
+  listQuoteReasonsCall,
+} from '@emporix/api-calls/next'
 import i18n from '../translations/i18n'
 import { EmployeeDomains } from '../configs/accessControls'
 import { renderAt } from '../test/renderWithRouter'
@@ -21,12 +24,10 @@ const toast = vi.hoisted(() => ({
 }))
 const permissions = vi.hoisted(() => ({ granted: [] as string[] }))
 
-vi.mock('@emporix/api-calls', () => ({
-  getQuotesReasonsCall: vi.fn(),
+vi.mock('@emporix/api-calls/next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/next')>()),
+  listQuoteReasonsCall: vi.fn(),
   deleteQuoteReasonCall: vi.fn(),
-  getQuoteReasonByIdCall: vi.fn(),
-  createQuoteReasonCall: vi.fn(),
-  editQuoteReasonCall: vi.fn(),
 }))
 
 vi.mock('../context/PermissionsProvider', () => ({
@@ -96,11 +97,11 @@ describe('Status codes list', () => {
       EmployeeDomains.STATUS_CODES_VIEWER,
       EmployeeDomains.STATUS_CODES_MANAGER,
     ]
-    vi.mocked(getQuotesReasonsCall).mockResolvedValue({
-      data: reasons as never,
+    vi.mocked(listQuoteReasonsCall).mockResolvedValue({
+      values: reasons as never,
       totalRecords: reasons.length,
     })
-    vi.mocked(deleteQuoteReasonCall).mockResolvedValue({} as never)
+    vi.mocked(deleteQuoteReasonCall).mockResolvedValue()
   })
 
   afterEach(() => {
@@ -221,8 +222,8 @@ describe('Status codes list', () => {
         'Status code PRICE deleted'
       )
     )
-    expect(deleteQuoteReasonCall).toHaveBeenCalledWith('', 'r1')
-    await waitFor(() => expect(getQuotesReasonsCall).toHaveBeenCalledTimes(2))
+    expect(deleteQuoteReasonCall).toHaveBeenCalledWith('r1', { tenant: '' })
+    await waitFor(() => expect(listQuoteReasonsCall).toHaveBeenCalledTimes(2))
   })
 
   it('names the code in an error toast when a delete fails', async () => {
@@ -257,23 +258,25 @@ describe('Status codes list', () => {
     expect(batchDeleteButton().textContent).toBe('Delete (1)')
 
     // The new tenant's list is still loading.
-    vi.mocked(getQuotesReasonsCall).mockReturnValue(new Promise(() => {}))
+    vi.mocked(listQuoteReasonsCall).mockReturnValue(new Promise(() => {}))
     switchTenant('tenant-b')
 
     await waitFor(() => expect(batchDeleteButton().textContent).toBe('Delete'))
     expect(batchDeleteButton().disabled).toBe(true)
     expect(screen.queryByText('PRICE')).toBeNull()
-    expect(getQuotesReasonsCall).toHaveBeenLastCalledWith('tenant-b')
+    expect(listQuoteReasonsCall).toHaveBeenLastCalledWith(
+      { pageNumber: 1, pageSize: 1000 },
+      { tenant: 'tenant-b' }
+    )
     expect(deleteQuoteReasonCall).not.toHaveBeenCalled()
   })
 
   it('batch deletes the selected codes one after another with a toast each', async () => {
     const order: string[] = []
-    vi.mocked(deleteQuoteReasonCall).mockImplementation(async (_t, id) => {
+    vi.mocked(deleteQuoteReasonCall).mockImplementation(async (id) => {
       order.push(`start ${id}`)
       await Promise.resolve()
       order.push(`end ${id}`)
-      return {} as never
     })
     renderList()
     await screen.findByText('PRICE')
@@ -291,6 +294,6 @@ describe('Status codes list', () => {
     expect(toast.showSuccess).toHaveBeenCalledWith('Status code PRICE deleted')
     expect(toast.showSuccess).toHaveBeenCalledWith('Status code LATE deleted')
     await waitFor(() => expect(batchDeleteButton().textContent).toBe('Delete'))
-    await waitFor(() => expect(getQuotesReasonsCall).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(listQuoteReasonsCall).toHaveBeenCalledTimes(2))
   })
 })
