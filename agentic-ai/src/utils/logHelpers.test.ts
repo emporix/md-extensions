@@ -3,6 +3,7 @@ import {
   extractInitialMessageFromLog,
   extractResponseFromLog,
   formatAgentIdWithVersion,
+  formatRoutedAgent,
 } from './logHelpers'
 import { LogMessage } from '../types/Log'
 
@@ -402,5 +403,28 @@ describe('formatAgentIdWithVersion', () => {
     expect(formatAgentIdWithVersion('calculation-agent', 5)).toBe(
       'calculation-agent (v5)'
     )
+  })
+})
+
+describe('formatRoutedAgent', () => {
+  it('shows the router before the agent of a routed request', () => {
+    expect(formatRoutedAgent('search-product', 'ai-assistant')).toBe(
+      'ai-assistant → search-product'
+    )
+  })
+
+  it('shows the agent alone when the request was not routed', () => {
+    expect(formatRoutedAgent('search-product')).toBe('search-product')
+    expect(formatRoutedAgent('search-product', null)).toBe('search-product')
+  })
+
+  it('shows the router once when it answered itself', () => {
+    expect(formatRoutedAgent('ai-assistant', 'ai-assistant')).toBe(
+      'ai-assistant'
+    )
+  })
+
+  it('shows nothing for a missing agent', () => {
+    expect(formatRoutedAgent(undefined)).toBe('')
   })
 })
