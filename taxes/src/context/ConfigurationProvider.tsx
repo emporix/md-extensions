@@ -8,10 +8,11 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react'
+import { listBasicConfigurationsCall } from '@emporix/api-calls/next'
 import {
-  fetchBasicConfiguration,
-  updateSingleConfiguration,
-} from '@emporix/api-calls'
+  parseBasicConfiguration,
+  upsertConfiguration,
+} from '@emporix/api-calls/platform'
 import {
   ColumnVisibility,
   Configuration,
@@ -68,7 +69,9 @@ export const ConfigurationProvider = ({ children }: PropsWithChildren) => {
   const refreshConfiguration = async () => {
     const request = ++latestRequest.current
     if (!tenant) return
-    const c = await fetchBasicConfiguration(tenant)
+    const c = parseBasicConfiguration(
+      await listBasicConfigurationsCall({ tenant })
+    )
     if (request !== latestRequest.current) return
     setConfig(c)
   }
@@ -126,10 +129,11 @@ export const ConfigurationProvider = ({ children }: PropsWithChildren) => {
   const updateTableConfiguration = useCallback(
     async (configurationKey: string, tableConfig: TableConfig) => {
       if (!tenant) return
-      await updateSingleConfiguration(tenant, configurationKey, {
-        key: configurationKey,
-        value: tableConfig,
-      })
+      await upsertConfiguration(
+        configurationKey,
+        { value: tableConfig },
+        { tenant }
+      )
       await refreshConfiguration()
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps

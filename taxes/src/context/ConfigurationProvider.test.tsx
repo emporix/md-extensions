@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { fetchBasicConfiguration } from '@emporix/api-calls'
+import { listBasicConfigurationsCall } from '@emporix/api-calls/next'
 import { DashboardProvider } from './Dashboard.context'
 import {
   ConfigurationProvider,
@@ -23,13 +23,19 @@ const pending = vi.hoisted(() => {
   }
 })
 
-vi.mock('@emporix/api-calls', async () => {
-  const actual =
-    await vi.importActual<typeof import('@emporix/api-calls')>(
-      '@emporix/api-calls'
-    )
-  return { ...actual, fetchBasicConfiguration: vi.fn() }
+vi.mock('@emporix/api-calls/next', async () => {
+  const actual = await vi.importActual<
+    typeof import('@emporix/api-calls/next')
+  >('@emporix/api-calls/next')
+  return { ...actual, listBasicConfigurationsCall: vi.fn() }
 })
+
+type ListBasicConfigurations = typeof listBasicConfigurationsCall
+
+/** The basic configuration as the API returns it, with these languages. */
+const withLanguages = (...ids: string[]) => [
+  { key: 'project_lang', value: JSON.stringify(ids.map((id) => ({ id }))) },
+]
 
 const appState = (tenant: string, contentLanguage = 'en'): AppState => ({
   tenant,
@@ -63,13 +69,15 @@ describe('ConfigurationProvider on a host tenant switch', () => {
   afterEach(() => {
     cleanup()
     pending.clear()
-    vi.mocked(fetchBasicConfiguration).mockReset()
+    vi.mocked(listBasicConfigurationsCall).mockReset()
   })
 
   it('keeps the new tenant configuration when the old response arrives late', async () => {
-    vi.mocked(fetchBasicConfiguration).mockImplementation(
-      (tenant: string) =>
-        pending.request(tenant) as ReturnType<typeof fetchBasicConfiguration>
+    vi.mocked(listBasicConfigurationsCall).mockImplementation(
+      (options) =>
+        pending.request(
+          options?.tenant ?? ''
+        ) as ReturnType<ListBasicConfigurations>
     )
     const switchTenant = renderForTenant(
       'a',
@@ -79,16 +87,18 @@ describe('ConfigurationProvider on a host tenant switch', () => {
     )
 
     switchTenant('b')
-    await act(async () => pending.resolve('b', { languages: [{ id: 'de' }] }))
-    await act(async () => pending.resolve('a', { languages: [{ id: 'en' }] }))
+    await act(async () => pending.resolve('b', withLanguages('de')))
+    await act(async () => pending.resolve('a', withLanguages('en')))
 
     expect(screen.getByTestId('languages').textContent).toBe('de')
   })
 
   it('drops the previous tenant configuration while the new one loads', async () => {
-    vi.mocked(fetchBasicConfiguration).mockImplementation(
-      (tenant: string) =>
-        pending.request(tenant) as ReturnType<typeof fetchBasicConfiguration>
+    vi.mocked(listBasicConfigurationsCall).mockImplementation(
+      (options) =>
+        pending.request(
+          options?.tenant ?? ''
+        ) as ReturnType<ListBasicConfigurations>
     )
     const switchTenant = renderForTenant(
       'a',
@@ -96,7 +106,7 @@ describe('ConfigurationProvider on a host tenant switch', () => {
         <Languages />
       </ConfigurationProvider>
     )
-    await act(async () => pending.resolve('a', { languages: [{ id: 'en' }] }))
+    await act(async () => pending.resolve('a', withLanguages('en')))
     expect(screen.getByTestId('languages').textContent).toBe('en')
 
     await act(async () => switchTenant('b'))
@@ -106,11 +116,11 @@ describe('ConfigurationProvider on a host tenant switch', () => {
 
   it('keeps the newest response when two requests for one tenant overlap', async () => {
     let call = 0
-    vi.mocked(fetchBasicConfiguration).mockImplementation(
+    vi.mocked(listBasicConfigurationsCall).mockImplementation(
       () =>
-        pending.request(`request-${++call}`) as ReturnType<
-          typeof fetchBasicConfiguration
-        >
+        pending.request(
+          `request-${++call}`
+        ) as ReturnType<ListBasicConfigurations>
     )
     const tree = (
       <ConfigurationProvider>
@@ -127,12 +137,8 @@ describe('ConfigurationProvider on a host tenant switch', () => {
         {tree}
       </DashboardProvider>
     )
-    await act(async () =>
-      pending.resolve('request-2', { languages: [{ id: 'de' }] })
-    )
-    await act(async () =>
-      pending.resolve('request-1', { languages: [{ id: 'en' }] })
-    )
+    await act(async () => pending.resolve('request-2', withLanguages('de')))
+    await act(async () => pending.resolve('request-1', withLanguages('en')))
 
     expect(screen.getByTestId('languages').textContent).toBe('de')
   })
