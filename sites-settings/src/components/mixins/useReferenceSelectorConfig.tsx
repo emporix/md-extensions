@@ -16,9 +16,12 @@ import { useCategoriesApi } from '../../hooks/api/categories'
 import { Customer } from '../../models/Customer.model'
 import { Cart } from '../../models/Cart.model'
 import { Category, CategoryType, Product } from '../../models/Category.model'
-import { fetchPriceListCall, searchPriceListsCall } from '@emporix/api-calls'
-import { fetchAllRecords } from '../../helpers/paginationUtils'
-import { toApiPagination } from '../../helpers/apiPagination'
+import {
+  fetchAll,
+  getPriceListCall,
+  listPriceListsCall,
+} from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
 import { useDashboardContext } from '../../context/Dashboard.context'
 import { Segment } from '../../models/Segment.model'
 import Localized from '../../models/Localized.model'
@@ -350,27 +353,30 @@ const useReferenceSelectorConfig = (props: Props) => {
           ],
           loadItems: async (params: LoadFnParams) => {
             const { query, filterCode, paginationParams } = params
-            const { data, totalRecords } = await searchPriceListsCall(tenant, {
-              ...paginationParams,
-              filters: getFilters(filterCode, query),
-            })
-            return { items: data, totalCount: totalRecords }
+            const { values, totalRecords } = await listPriceListsCall(
+              fromDataTableState({
+                ...paginationParams,
+                filters: getFilters(filterCode, query),
+              }),
+              { tenant }
+            )
+            return {
+              items: values as unknown as PriceList[],
+              totalCount: totalRecords,
+            }
           },
-          loadItem: async (id: string) => await fetchPriceListCall(tenant, id),
+          loadItem: async (id: string) =>
+            (await getPriceListCall(id, { tenant })) as unknown as PriceList,
           resolveItems: (ids: string[]) =>
-            fetchAllRecords(
-              async (pagination) => {
-                const { data, totalRecords } = await searchPriceListsCall(
-                  tenant,
-                  toApiPagination({
-                    ...pagination,
-                    ...idPagination(ids),
-                  })
-                )
-                return { values: data, totalRecords }
-              },
-              { currentPage: 1, rows: 100, ...idPagination(ids) }
-            ),
+            fetchAll(
+              listPriceListsCall,
+              fromDataTableState({
+                currentPage: 1,
+                rows: 100,
+                ...idPagination(ids),
+              }),
+              { tenant, retries: 2 }
+            ) as unknown as Promise<PriceList[]>,
           label: (item: PriceList) =>
             getContentLangValue(item.name) || item.id || '--',
           permissions: {

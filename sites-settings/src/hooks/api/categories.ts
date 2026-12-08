@@ -1,58 +1,90 @@
 import { useCallback } from 'react'
 import {
-  CategoryType,
-  fetchCategory,
-  getCategories,
-  getCategoryTreesCall,
-} from '@emporix/api-calls'
-import { PaginationProps } from '../usePagination'
-import { apiPagination, toApiPagination } from '../../helpers/apiPagination'
-import { fetchAllRecords } from '../../helpers/paginationUtils'
-import { Category } from '../../models/Category.model'
+  CategoryType as ApiCategoryType,
+  fetchAll,
+  getCategoryCall,
+  listCategoriesCall,
+  listCategoryTreesCall,
+  type ListCategoriesParams,
+} from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
+import { PaginationProps, type PaginatedResponse } from '../usePagination'
+import { Category, CategoryType } from '../../models/Category.model'
 import { useDashboardContext } from '../../context/Dashboard.context'
 
+/**
+ * List params as MD's category list sent them: the table state (column
+ * filters in `q`), the type as one more `q` clause, and showRoots and
+ * showUnpublished only when true.
+ */
+export const toCategoryListParams = (
+  pagination: Partial<PaginationProps>,
+  type?: CategoryType,
+  showRoots?: boolean,
+  showUnpublished?: boolean
+): ListCategoriesParams => {
+  const params = fromDataTableState(pagination)
+  const q = [params.q, type && `type:${type}`].filter(Boolean).join(' ')
+  return {
+    ...params,
+    ...(q ? { q } : {}),
+    ...(showRoots ? { showRoots } : {}),
+    ...(showUnpublished ? { showUnpublished } : {}),
+  }
+}
+
+/**
+ * Category calls bound to the host tenant. Single categories and trees
+ * include unpublished ones, as MD's calls did.
+ */
 export const useCategoriesApi = () => {
   const { tenant } = useDashboardContext()
 
+  /** The standard category trees. */
   const getCategoryTrees = useCallback(async () => {
     if (!tenant) return Promise.reject(new Error('No tenant'))
-    return getCategoryTreesCall(tenant, {
-      showUnpublished: true,
-      type: CategoryType.STANDARD,
-    })
+    return listCategoryTreesCall(
+      { showUnpublished: true, type: ApiCategoryType.STANDARD },
+      { tenant }
+    )
   }, [tenant])
 
-  const getAllCategories = async (
-    initialPagination: Partial<PaginationProps> = apiPagination({
-      currentPage: 1,
-      rows: 100,
-    }),
-    type?: CategoryType,
-    showRoots?: boolean,
-    showUnpublished?: boolean
-  ): Promise<Category[]> => {
-    const fetchPage = async (pagination: Partial<PaginationProps>) => {
+  /** Every matching category, in pages of `initialPagination.rows` (100). */
+  const getAllCategories = useCallback(
+    async (
+      initialPagination: Partial<PaginationProps> = {
+        currentPage: 1,
+        rows: 100,
+      },
+      type?: CategoryType,
+      showRoots?: boolean,
+      showUnpublished?: boolean
+    ): Promise<Category[]> => {
       if (!tenant) {
         throw new Error('No tenant provided')
       }
-      return getCategories(
-        tenant,
-        toApiPagination(pagination),
-        type,
-        showRoots,
-        showUnpublished
-      )
-    }
-    return fetchAllRecords(fetchPage, initialPagination)
-  }
+      return fetchAll(
+        listCategoriesCall,
+        toCategoryListParams(
+          initialPagination,
+          type,
+          showRoots,
+          showUnpublished
+        ),
+        { tenant, retries: 2 }
+      ) as Promise<Category[]>
+    },
+    [tenant]
+  )
 
   const getCategory = useCallback(
     (id: string): Promise<Category> => {
-      if (tenant) {
-        return fetchCategory(tenant, id)
-      } else {
-        return Promise.reject('No tenant provided')
-      }
+      if (!tenant) return Promise.reject('No tenant provided')
+      return getCategoryCall(
+        id,
+        { showUnpublished: true },
+        { tenant }
+      ) as Promise<Category>
     },
     [tenant]
   )
@@ -63,18 +95,17 @@ export const useCategoriesApi = () => {
       type?: CategoryType,
       showRoots?: boolean,
       showUnpublished?: boolean
-    ) => {
-      if (tenant) {
-        return getCategories(
-          tenant,
-          toApiPagination(paginationParams),
+    ): Promise<PaginatedResponse<Category>> => {
+      if (!tenant) return Promise.reject('No tenant provided')
+      return listCategoriesCall(
+        toCategoryListParams(
+          paginationParams,
           type,
           showRoots,
           showUnpublished
-        )
-      } else {
-        return Promise.reject('No tenant provided')
-      }
+        ),
+        { tenant }
+      ) as Promise<PaginatedResponse<Category>>
     },
     [tenant]
   )
