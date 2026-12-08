@@ -51,6 +51,10 @@ export const useClassificationsTableConfig = () => {
   const [isSaving, setIsSaving] = useState(false)
   // Bumped by every load, so a response for an earlier tenant is dropped.
   const loadIdRef = useRef(0)
+  // The tenant the host shows now. A save that ends after a switch must not
+  // reload: its loader would read the old tenant as the latest load and
+  // install those columns under the new tenant.
+  const currentTenant = useRef(tenant)
 
   const loadTableConfig = useCallback(async () => {
     const loadId = ++loadIdRef.current
@@ -73,6 +77,7 @@ export const useClassificationsTableConfig = () => {
   }, [tenant])
 
   useEffect(() => {
+    currentTenant.current = tenant
     // The preference of another tenant must not apply while this one loads.
     setStored(NO_PREFERENCE)
     void loadTableConfig()
@@ -102,6 +107,7 @@ export const useClassificationsTableConfig = () => {
         showError(t('global.tableExtensions.saveError'), getApiErrorDetails(e))
         throw e
       }
+      if (currentTenant.current !== tenant) return
       await loadTableConfig()
       setRefreshValue()
     },

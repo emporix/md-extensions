@@ -155,4 +155,45 @@ describe('useClassificationsTableConfig', () => {
     )
     await waitFor(() => expect(result.current.visibleColumns).toEqual([]))
   })
+
+  it('does not reload the old tenant when a save ends after the switch', async () => {
+    vi.mocked(getConfigurationCall).mockImplementation(async (_key, options) =>
+      options?.tenant === 'tnt'
+        ? stored({ columns: storedColumns })
+        : stored({})
+    )
+    let finishSave = () => {}
+    vi.mocked(upsertConfiguration).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishSave = () => resolve({} as never)
+        })
+    )
+    const { result, rerender } = renderHook(
+      () => useClassificationsTableConfig(),
+      { wrapper }
+    )
+    await waitFor(() =>
+      expect(result.current.visibleColumns).toEqual(storedColumns)
+    )
+
+    let saved = Promise.resolve()
+    act(() => {
+      saved = result.current.saveTableConfig([])
+    })
+    tenantRef.current = 'other'
+    rerender()
+    await waitFor(() => expect(result.current.visibleColumns).toEqual([]))
+    await act(async () => {
+      finishSave()
+      await saved
+    })
+
+    expect(getConfigurationCall).toHaveBeenCalledTimes(2)
+    expect(getConfigurationCall).toHaveBeenLastCalledWith(
+      'ext_classifications',
+      { tenant: 'other' }
+    )
+    expect(result.current.visibleColumns).toEqual([])
+  })
 })
