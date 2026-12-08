@@ -14,8 +14,12 @@ const COLUMN_PATH = 'segments.tables.customers.columns'
 
 type ActiveOption = { label: string; value: boolean }
 
-/** Columns of the quote's customer dialog (MD `useQuoteCustomersColumns`). */
-const useQuoteCustomersTableColumns = () => {
+/**
+ * Columns of the quote's customer dialog (MD `useQuoteCustomersColumns`).
+ * The owning site exists only in SITE scope (`isSiteScope`, read once by the
+ * quote form); a tenant-scoped customer has none.
+ */
+const useQuoteCustomersTableColumns = (isSiteScope: boolean) => {
   const { i18n, t } = useTranslation()
   const activeOptions = useMemo<ActiveOption[]>(() => {
     return [
@@ -25,6 +29,16 @@ const useQuoteCustomersTableColumns = () => {
   }, [t])
 
   const columns: DataTableColumnProps[] = useMemo(() => {
+    const siteCodeColumn: DataTableColumnProps = {
+      columnKey: 'siteCode',
+      header: t(`${COLUMN_PATH}.siteCode`),
+      field: 'siteCode',
+      filter: true,
+      filterMatchMode: FilterMatchMode.CONTAINS,
+      sortable: true,
+      showFilterMenu: false,
+      showClearButton: false,
+    }
     return [
       {
         columnKey: 'firstName',
@@ -56,6 +70,7 @@ const useQuoteCustomersTableColumns = () => {
         showFilterMenu: false,
         showClearButton: false,
       },
+      ...(isSiteScope ? [siteCodeColumn] : []),
       {
         columnKey: 'status',
         header: t(`${COLUMN_PATH}.status`),
@@ -86,7 +101,7 @@ const useQuoteCustomersTableColumns = () => {
       },
     ]
     // eslint-disable-next-line react-hooks/exhaustive-deps -- MD parity
-  }, [i18n.language])
+  }, [i18n.language, isSiteScope])
 
   return { columns }
 }

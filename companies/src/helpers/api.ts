@@ -81,6 +81,23 @@ export const getApiErrorMessage = (error: unknown): string | undefined => {
   return formatApiErrorField(getApiErrorBody(error)?.message)
 }
 
+/**
+ * True for the Customer Service's 409 "Duplicate account '<id>' for tenant ...".
+ * Matches the `account.post.conflict` text because the service sends no error
+ * code; other 409s (customer number, concurrent update) do not match.
+ */
+export const isDuplicateAccountError = (error: unknown): boolean => {
+  const body = getApiErrorBody(error)
+  const response = (error as { response?: { status?: unknown } } | undefined)
+    ?.response
+  const status = Number(response?.status ?? body?.status)
+  return (
+    status === 409 &&
+    typeof body?.message === 'string' &&
+    body.message.startsWith("Duplicate account '")
+  )
+}
+
 /** `details` field only — does not fall back to `message`. */
 export const getApiErrorDetailsField = (error: unknown): string | undefined => {
   return formatApiErrorField(getApiErrorBody(error)?.details)

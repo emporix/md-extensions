@@ -69,6 +69,7 @@ export default {
     save: {
       error: {
         title: 'Der Kontakt kann nicht gespeichert werden',
+        duplicateAccount: 'Doppeltes Benutzerkonto {{email}}',
       },
       success: {
         title: 'Kontakt gespeichert!',

@@ -87,6 +87,11 @@ export default {
     customerActiveOnCreation: {
       name: 'Always set customer active status to provided value on creation, otherwise use default values',
     },
+    customerAccountScope: {
+      name: 'Customer account scope',
+      description:
+        'TENANT: a customer email address belongs to one customer in the whole tenant. SITE: the same email address can belong to a separate customer on each site, and each customer belongs to the site it was created for. Changing the scope on a tenant that already has customers stops those customers from logging in.',
+    },
     companyContactPropagation: {
       name: 'Company contacts propagation with subsidiaries',
     },

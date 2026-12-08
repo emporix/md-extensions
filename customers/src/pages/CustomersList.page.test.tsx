@@ -32,8 +32,16 @@ const config = vi.hoisted(() => ({
   mixinColumns: { mixinColumns: [] as unknown[] },
 }))
 
+const configurationApi = vi.hoisted(() => ({
+  getCustomerAccountScope: vi.fn(),
+}))
+
 vi.mock('../hooks/api/customers', () => ({
   useCustomerApi: () => api,
+}))
+
+vi.mock('../hooks/api/configuration', () => ({
+  useConfigurationApi: () => configurationApi,
 }))
 
 vi.mock('../hooks/useMixinColumns', () => ({
@@ -79,6 +87,7 @@ const customers = [
     lastName: 'Baker',
     contactEmail: 'bob@example.com',
     preferredSite: 'outlet',
+    siteCode: 'dealer_a',
   },
 ]
 
@@ -133,6 +142,9 @@ describe('Customers list', () => {
     config.updateTableConfiguration.mockResolvedValue(undefined)
     api.syncCustomers.mockResolvedValue({ values: customers, totalRecords: 2 })
     api.deleteCustomer.mockResolvedValue({})
+    configurationApi.getCustomerAccountScope.mockResolvedValue({
+      value: 'TENANT',
+    })
   })
 
   afterEach(() => {
@@ -158,7 +170,7 @@ describe('Customers list', () => {
     })
   })
 
-  it('shows every MD column header', async () => {
+  it('shows every MD column header and no owning site when the account scope is TENANT', async () => {
     renderList()
     await screen.findByText('Ann')
 
@@ -174,6 +186,28 @@ describe('Customers list', () => {
           .length
       ).toBeGreaterThan(0)
     }
+    expect(
+      within(table()).queryByText(i18n.t('customers.table.columns.siteCode'))
+    ).toBeNull()
+    expect(screen.queryByText('dealer_a')).toBeNull()
+  })
+
+  it('keeps the tenant-scope columns when the account scope cannot be read', async () => {
+    configurationApi.getCustomerAccountScope.mockRejectedValue(
+      new Error('not found')
+    )
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    renderList()
+    await screen.findByText('Ann')
+
+    expect(
+      within(table()).getAllByText(
+        i18n.t('customers.table.columns.preferredSite')
+      ).length
+    ).toBeGreaterThan(0)
+    expect(
+      within(table()).queryByText(i18n.t('customers.table.columns.siteCode'))
+    ).toBeNull()
   })
 
   it('hides a column the user switched off', async () => {
@@ -221,6 +255,58 @@ describe('Customers list', () => {
         expect.objectContaining({
           filters: expect.objectContaining({
             firstName: expect.objectContaining({ value: 'Ann' }),
+          }),
+        })
+      )
+    )
+  })
+
+  it('shows the owning site of each customer and no preferred site when the account scope is SITE', async () => {
+    configurationApi.getCustomerAccountScope.mockResolvedValue({
+      value: 'SITE',
+    })
+    renderList()
+    await screen.findByText('Ann')
+
+    await waitFor(() =>
+      expect(
+        within(table()).getAllByText(i18n.t('customers.table.columns.siteCode'))
+          .length
+      ).toBeGreaterThan(0)
+    )
+    expect(
+      within(table()).queryByText(
+        i18n.t('customers.table.columns.preferredSite')
+      )
+    ).toBeNull()
+    expect(screen.queryByText('outlet')).toBeNull()
+    const owningSites = within(table())
+      .getAllByRole('row')
+      .filter((row) => within(row).queryByText(/@example\.com$/))
+      .map((row) => within(row).getAllByRole('cell').at(-2)?.textContent)
+    expect(owningSites).toEqual(['', 'dealer_a'])
+  })
+
+  it('sends an owning-site filter to the service when the account scope is SITE', async () => {
+    configurationApi.getCustomerAccountScope.mockResolvedValue({
+      value: 'SITE',
+    })
+    renderList()
+    await screen.findByText('Ann')
+    await waitFor(() =>
+      expect(
+        within(table()).getAllByText(i18n.t('customers.table.columns.siteCode'))
+          .length
+      ).toBeGreaterThan(0)
+    )
+    const filterInputs = within(table()).getAllByRole('textbox')
+    fireEvent.change(filterInputs[4], { target: { value: 'dealer_a' } })
+
+    await waitFor(() =>
+      expect(api.syncCustomers).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          filters: expect.objectContaining({
+            siteCode: expect.objectContaining({ value: 'dealer_a' }),
           }),
         })
       )

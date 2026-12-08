@@ -88,6 +88,11 @@ export default {
     customerActiveOnCreation: {
       name: 'Kunden-Aktivstatus bei Erstellung immer auf angegebenen Wert setzen, andernfalls Standardwerte verwenden',
     },
+    customerAccountScope: {
+      name: 'Geltungsbereich des Kundenkontos',
+      description:
+        'TENANT: Eine E-Mail-Adresse gehört zu genau einem Kunden im gesamten Mandanten. SITE: Dieselbe E-Mail-Adresse kann auf jeder Site zu einem eigenen Kunden gehören, und jeder Kunde gehört zu der Site, für die er angelegt wurde. Wenn Sie den Geltungsbereich bei einem Mandanten mit bestehenden Kunden ändern, können sich diese Kunden nicht mehr anmelden.',
+    },
     companyContactPropagation: {
       name: 'Unternehmenskontakte-Weitergabe mit Tochtergesellschaften',
     },

@@ -5,6 +5,7 @@ export default {
     lastName: 'Nachname',
     contactEmail: 'Email Ansprechpartner',
     contactPhone: 'Telefonischer Ansprechpartner',
+    owningSite: 'Zugeordnete Site',
   },
   address: {
     street: 'Straße',
@@ -20,6 +21,7 @@ export default {
       firstName: 'Vorname',
       lastName: 'Nachname',
       emailAddress: 'Emailadresse',
+      siteCode: 'Zugeordnete Site',
     },
   },
 }

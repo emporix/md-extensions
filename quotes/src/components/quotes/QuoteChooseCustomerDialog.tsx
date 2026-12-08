@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   DataTable,
@@ -8,7 +8,7 @@ import {
   useToast,
 } from '@emporix/component-library'
 import usePagination from '../../hooks/usePagination'
-import { getApiErrorDetails, makeCall } from '../../helpers/api'
+import { createRequestTracker, getApiErrorDetails } from '../../helpers/api'
 import { useCustomerApi } from '../../hooks/api/customers'
 import { Customer } from '../../models/Customer.model'
 import useQuoteCustomersColumns from '../../hooks/useQuoteCustomersColumns'
@@ -19,16 +19,26 @@ import styles from './QuoteChooseCustomerDialog.module.scss'
 interface Props {
   onHide: () => void
   onCustomerSelect?: (customer: Customer) => void
+  /** The quote's site; in `SITE` scope only its customers are listed. */
+  siteCode?: string
+  /**
+   * The tenant's `customerAccountScope` is `SITE`, read once by the quote form
+   * (`useIsSiteAccountScope`); false while it loads or cannot be read.
+   */
+  isSiteScope: boolean
 }
 
 /**
  * MD `QuoteChooseCustomerDialog`: a lazy single-select customers table. Like
  * MD's radio column, a click on the selected row clears the selection.
+ *
+ * In `SITE` scope it lists only the customers of the quote's site (owned by it
+ * or with no owning site); in tenant scope every customer, as in MD.
  */
 const QuoteChooseCustomerDialog = (props: Props) => {
-  const { onHide, onCustomerSelect } = props
+  const { onHide, onCustomerSelect, siteCode, isSiteScope } = props
   const { t } = useTranslation()
-  const { syncCustomers } = useCustomerApi()
+  const { syncCustomers, syncSiteCustomers } = useCustomerApi()
   const { showError } = useToast()
   const {
     paginationParams,
@@ -38,7 +48,7 @@ const QuoteChooseCustomerDialog = (props: Props) => {
     totalCount,
     setTotalCount,
   } = usePagination()
-  const { columns } = useQuoteCustomersColumns()
+  const { columns } = useQuoteCustomersColumns(isSiteScope)
 
   const [isLoadingCustomers, setIsLoadingCustomers] = useState(false)
   const [customers, setCustomers] = useState<Customer[]>([])
@@ -49,20 +59,30 @@ const QuoteChooseCustomerDialog = (props: Props) => {
 
   useEffect(() => {
     loadCustomers()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- MD parity
-  }, [paginationParams])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload on table state, scope and site
+  }, [paginationParams, isSiteScope, siteCode])
+
+  // The quote form can still be loading the scope when the dialog opens, so a
+  // first unfiltered request can still be running when the site-filtered one
+  // starts: only the latest request may fill the table.
+  const trackRequest = useRef(createRequestTracker()).current
 
   const loadCustomers = async () => {
+    const isLatest = trackRequest()
+    setIsLoadingCustomers(true)
     try {
-      const data = await makeCall(
-        () => syncCustomers(paginationParams),
-        setIsLoadingCustomers
-      )
+      const data = await (isSiteScope && siteCode
+        ? syncSiteCustomers(paginationParams, siteCode)
+        : syncCustomers(paginationParams))
+      if (!isLatest()) return
       setCustomers(data.values)
       setTotalCount(data.totalRecords)
     } catch (e: unknown) {
+      if (!isLatest()) return
       console.error(e)
       showError(t('quotes.toasts.errorFetchCustomers'), getApiErrorDetails(e))
+    } finally {
+      if (isLatest()) setIsLoadingCustomers(false)
     }
   }
 

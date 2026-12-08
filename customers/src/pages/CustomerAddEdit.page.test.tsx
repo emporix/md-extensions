@@ -42,6 +42,7 @@ const segmentsApi = vi.hoisted(() => ({ getAllSegments: vi.fn() }))
 const configurationApi = vi.hoisted(() => ({
   getRestrictions: vi.fn(),
   getSyncBetweenRestrictionsAndSiteCodes: vi.fn(),
+  getCustomerAccountScope: vi.fn(),
 }))
 const toast = vi.hoisted(() => ({
   showSuccess: vi.fn(),
@@ -249,6 +250,8 @@ const optionLabels = (testId: string) => {
 }
 const customerLoaded = () =>
   waitFor(() => expect(input('customer-first-name').value).toBe('Ann'))
+/** The form replaces the loader once the account scope is known. */
+const formShown = () => screen.findByTestId('customer-save')
 const lastPayload = (mock: ReturnType<typeof vi.fn>) =>
   mock.mock.calls[mock.mock.calls.length - 1][0]
 /** The label right above the box a toggle sits in, if that is what is there. */
@@ -296,6 +299,9 @@ describe('Customer add / edit', () => {
     configurationApi.getSyncBetweenRestrictionsAndSiteCodes.mockResolvedValue({
       value: false,
     })
+    configurationApi.getCustomerAccountScope.mockResolvedValue({
+      value: 'TENANT',
+    })
   })
 
   afterEach(() => {
@@ -307,8 +313,9 @@ describe('Customer add / edit', () => {
 
   // Scenario 5
   describe('create', () => {
-    it('shows the title and autogenerate toggles under their labels', () => {
+    it('shows the title and autogenerate toggles under their labels', async () => {
       renderPage('/add')
+      await formShown()
 
       expect(
         labelAbove(screen.getByTestId('customer-title'))?.textContent
@@ -322,6 +329,7 @@ describe('Customer add / edit', () => {
 
     it('creates a customer and opens it', async () => {
       renderPage('/add')
+      await formShown()
       // Addresses only exist on a saved customer.
       expect(
         (screen.getByTestId('customer-tabs-tab-addresses') as HTMLButtonElement)
@@ -353,6 +361,7 @@ describe('Customer add / edit', () => {
 
     it('requires a contact email', async () => {
       renderPage('/add')
+      await formShown()
       typeInto('customer-first-name', 'Cleo')
 
       await waitFor(() => expect(saveButton().disabled).toBe(true))
@@ -360,6 +369,7 @@ describe('Customer add / edit', () => {
 
     it('blocks save for a password shorter than 6 characters', async () => {
       renderPage('/add')
+      await formShown()
       typeInto('customer-email', 'cleo@example.com')
       typeInto('customer-password', 'abc')
       await waitFor(() => expect(saveButton().disabled).toBe(true))
@@ -374,6 +384,7 @@ describe('Customer add / edit', () => {
 
     it('masks the password and reveals it with the eye', async () => {
       renderPage('/add')
+      await formShown()
       typeInto('customer-password', 'secret1')
       expect(input('customer-password').type).toBe('password')
 
@@ -389,6 +400,7 @@ describe('Customer add / edit', () => {
 
     it('autogenerates a 12-character password', async () => {
       renderPage('/add')
+      await formShown()
       typeInto('customer-email', 'cleo@example.com')
       fireEvent.click(input('customer-autogenerate'))
 
@@ -408,6 +420,7 @@ describe('Customer add / edit', () => {
       })
       vi.spyOn(console, 'error').mockImplementation(() => undefined)
       renderPage('/add')
+      await formShown()
       typeInto('customer-email', 'cleo@example.com')
       await waitFor(() => expect(saveButton().disabled).toBe(false))
       fireEvent.click(saveButton())
@@ -419,6 +432,30 @@ describe('Customer add / edit', () => {
         )
       )
       expect(location()).toBe('/add')
+    })
+
+    it('shows the conflicting email when the create hits a duplicate account', async () => {
+      api.createCustomer.mockRejectedValue({
+        response: {
+          status: 409,
+          data: {
+            message: "Duplicate account 'cleo@example.com' for tenant 'acme'.",
+          },
+        },
+      })
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      renderPage('/add')
+      await formShown()
+      typeInto('customer-email', 'cleo@example.com')
+      await waitFor(() => expect(saveButton().disabled).toBe(false))
+      fireEvent.click(saveButton())
+
+      await waitFor(() =>
+        expect(toast.showError).toHaveBeenCalledWith(
+          i18n.t('customers.toasts.errorSave'),
+          'Duplicate account cleo@example.com'
+        )
+      )
     })
   })
 
@@ -666,6 +703,245 @@ describe('Customer add / edit', () => {
           restriction: 'outlet',
         })
       )
+    })
+  })
+
+  describe('owning site', () => {
+    const owningSiteDropdown = () =>
+      screen.queryByTestId('customer-owning-site-control')
+    const preferredSiteDropdown = () =>
+      screen.queryByTestId('customer-site-control')
+    const siteScope = () =>
+      configurationApi.getCustomerAccountScope.mockResolvedValue({
+        value: 'SITE',
+      })
+    const scopeLoaded = () =>
+      waitFor(() =>
+        expect(configurationApi.getCustomerAccountScope).toHaveBeenCalled()
+      )
+
+    it('hides the owning site and sends none when the account scope is TENANT', async () => {
+      renderPage('/add')
+      await scopeLoaded()
+
+      typeInto('customer-email', 'cleo@example.com')
+      await waitFor(() => expect(saveButton().disabled).toBe(false))
+      expect(owningSiteDropdown()).toBeNull()
+      expect(input('customer-owning-site')).toBeNull()
+      expect(preferredSiteDropdown()).not.toBeNull()
+      fireEvent.click(saveButton())
+
+      await waitFor(() => expect(api.createCustomer).toHaveBeenCalled())
+      expect(lastPayload(api.createCustomer)).not.toHaveProperty('siteCode')
+    })
+
+    it('keeps the form behind the loader until the account scope is known', async () => {
+      let resolveScope: (config: { value: string }) => void = () => undefined
+      configurationApi.getCustomerAccountScope.mockReturnValue(
+        new Promise((resolve) => {
+          resolveScope = resolve
+        })
+      )
+      renderPage('/add')
+      await scopeLoaded()
+
+      // Neither the TENANT layout nor a Save button before the scope is known.
+      expect(preferredSiteDropdown()).toBeNull()
+      expect(screen.queryByTestId('customer-save')).toBeNull()
+
+      resolveScope({ value: 'SITE' })
+      await waitFor(() => expect(owningSiteDropdown()).not.toBeNull())
+      expect(preferredSiteDropdown()).toBeNull()
+    })
+
+    it('hides the owning site when the account scope cannot be read', async () => {
+      configurationApi.getCustomerAccountScope.mockRejectedValue(
+        new Error('not found')
+      )
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      renderPage('/add')
+      await scopeLoaded()
+
+      typeInto('customer-email', 'cleo@example.com')
+      await waitFor(() => expect(saveButton().disabled).toBe(false))
+      expect(owningSiteDropdown()).toBeNull()
+      expect(preferredSiteDropdown()).not.toBeNull()
+    })
+
+    it('requires an owning site on create when the account scope is SITE', async () => {
+      siteScope()
+      renderPage('/add')
+      await waitFor(() => expect(owningSiteDropdown()).not.toBeNull())
+
+      typeInto('customer-email', 'cleo@example.com')
+      await waitFor(() => expect(saveButton().disabled).toBe(true))
+      expect(
+        screen.getByText(i18n.t('customers.details.owningSite'))
+      ).toBeTruthy()
+    })
+
+    it('creates the customer with the chosen owning site and no preferred site when the account scope is SITE', async () => {
+      siteScope()
+      renderPage('/add')
+      await waitFor(() => expect(owningSiteDropdown()).not.toBeNull())
+      expect(preferredSiteDropdown()).toBeNull()
+      expect(
+        screen.queryByText(i18n.t('customers.details.preferredSite'))
+      ).toBeNull()
+
+      typeInto('customer-email', 'cleo@example.com')
+      pickOption('customer-owning-site', 1)
+      await waitFor(() => expect(saveButton().disabled).toBe(false))
+      fireEvent.click(saveButton())
+
+      await waitFor(() => expect(api.createCustomer).toHaveBeenCalled())
+      expect(lastPayload(api.createCustomer)).toMatchObject({
+        siteCode: 'outlet',
+      })
+      expect(lastPayload(api.createCustomer)).not.toHaveProperty(
+        'preferredSite'
+      )
+    })
+
+    it('shows the email without the site prefix when a SITE-scope create hits a duplicate account', async () => {
+      siteScope()
+      api.createCustomer.mockRejectedValue({
+        response: {
+          status: 409,
+          data: {
+            message:
+              "Duplicate account 'main#cleo@example.com' for tenant 'acme'.",
+          },
+        },
+      })
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      renderPage('/add')
+      await waitFor(() => expect(owningSiteDropdown()).not.toBeNull())
+      typeInto('customer-email', 'cleo@example.com')
+      pickOption('customer-owning-site', 1)
+      await waitFor(() => expect(saveButton().disabled).toBe(false))
+      fireEvent.click(saveButton())
+
+      await waitFor(() =>
+        expect(toast.showError).toHaveBeenCalledWith(
+          i18n.t('customers.toasts.errorSave'),
+          'Duplicate account cleo@example.com'
+        )
+      )
+    })
+
+    it('lets the owning site pick the restriction when restrictions are synced', async () => {
+      siteScope()
+      permissions.userScopes = ['customer.customer_manage--outlet']
+      configurationApi.getSyncBetweenRestrictionsAndSiteCodes.mockResolvedValue(
+        { value: true }
+      )
+      renderPage('/add')
+      await waitFor(() =>
+        expect(optionLabels('customer-owning-site')).toEqual([
+          'Outlet - outlet',
+        ])
+      )
+
+      typeInto('customer-email', 'cleo@example.com')
+      pickOption('customer-owning-site', 0)
+      await waitFor(() => expect(saveButton().disabled).toBe(false))
+      fireEvent.click(saveButton())
+
+      await waitFor(() =>
+        expect(lastPayload(api.createCustomer)).toMatchObject({
+          siteCode: 'outlet',
+          restriction: 'outlet',
+        })
+      )
+      expect(lastPayload(api.createCustomer)).not.toHaveProperty(
+        'preferredSite'
+      )
+    })
+
+    it('offers every site as owning site without synced restrictions', async () => {
+      siteScope()
+      permissions.userScopes = ['customer.customer_manage--outlet']
+      renderPage('/add')
+      await waitFor(() => expect(owningSiteDropdown()).not.toBeNull())
+
+      expect(optionLabels('customer-owning-site')).toEqual([
+        'Main - main',
+        'Outlet - outlet',
+      ])
+    })
+
+    it('offers a restricted user only their sites as owning site when restrictions are synced', async () => {
+      siteScope()
+      permissions.userScopes = ['customer.customer_manage--outlet']
+      configurationApi.getSyncBetweenRestrictionsAndSiteCodes.mockResolvedValue(
+        { value: true }
+      )
+      renderPage('/add')
+      await waitFor(() => expect(owningSiteDropdown()).not.toBeNull())
+
+      await waitFor(() =>
+        expect(optionLabels('customer-owning-site')).toEqual([
+          'Outlet - outlet',
+        ])
+      )
+    })
+
+    it('shows the owning site read-only on an existing customer and hides the preferred site', async () => {
+      siteScope()
+      api.syncCustomer.mockResolvedValue({
+        ...structuredClone(customer),
+        siteCode: 'outlet',
+      })
+      renderPage('/C1')
+      await customerLoaded()
+
+      await waitFor(() =>
+        expect(input('customer-owning-site')?.value).toBe('outlet')
+      )
+      expect(input('customer-owning-site').readOnly).toBe(true)
+      expect(owningSiteDropdown()).toBeNull()
+      expect(preferredSiteDropdown()).toBeNull()
+      expect(
+        screen.queryByText(i18n.t('customers.details.preferredSite'))
+      ).toBeNull()
+    })
+
+    it('sends neither the owning site nor the preferred site when an existing customer is saved', async () => {
+      siteScope()
+      api.syncCustomer.mockResolvedValue({
+        ...structuredClone(customer),
+        siteCode: 'outlet',
+      })
+      renderPage('/C1')
+      await customerLoaded()
+      await waitFor(() =>
+        expect(input('customer-owning-site')?.value).toBe('outlet')
+      )
+
+      typeInto('customer-first-name', 'Anna')
+      await waitFor(() => expect(saveButton().disabled).toBe(false))
+      fireEvent.click(saveButton())
+
+      await waitFor(() => expect(api.editCustomer).toHaveBeenCalled())
+      expect(lastPayload(api.editCustomer)).toMatchObject({
+        firstName: 'Anna',
+      })
+      expect(lastPayload(api.editCustomer)).not.toHaveProperty('siteCode')
+      expect(lastPayload(api.editCustomer)).not.toHaveProperty('preferredSite')
+    })
+
+    it('hides the owning site of an existing customer when the account scope is TENANT', async () => {
+      api.syncCustomer.mockResolvedValue({
+        ...structuredClone(customer),
+        siteCode: 'outlet',
+      })
+      renderPage('/C1')
+      await customerLoaded()
+      await scopeLoaded()
+
+      expect(input('customer-owning-site')).toBeNull()
+      expect(preferredSiteDropdown()).not.toBeNull()
     })
   })
 

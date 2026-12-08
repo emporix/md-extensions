@@ -69,6 +69,7 @@ export default {
     save: {
       error: {
         title: 'Cannot save the contact',
+        duplicateAccount: 'Duplicate account {{email}}',
       },
       success: {
         title: 'Contact saved!',

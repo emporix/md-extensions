@@ -87,6 +87,18 @@ const startEditing = async (key: string) => {
   return screen.findByTestId(`system-preferences-editor-${key}`)
 }
 
+/** Opens the row editor of an enum and picks one of its options. */
+const chooseOption = async (key: string, option: string) => {
+  await startEditing(key)
+  fireEvent.click(
+    screen.getByTestId(`system-preferences-editor-${key}-control`)
+  )
+  const panel = await screen.findByTestId(
+    `system-preferences-editor-${key}-panel`
+  )
+  fireEvent.mouseDown(within(panel).getByText(option))
+}
+
 const save = (key: string) =>
   fireEvent.click(screen.getByTestId(`system-preferences-save-${key}`))
 
@@ -145,7 +157,7 @@ describe('System Preferences', () => {
           (value('couponPermanentDelete') as HTMLInputElement)
         ).checked
       ).toBe(true)
-      expect(getConfigurationCall).toHaveBeenCalledTimes(33)
+      expect(getConfigurationCall).toHaveBeenCalledTimes(34)
       expect(getConfigurationCall).toHaveBeenCalledWith('openAiApiToken', {
         tenant: TENANT,
       })
@@ -281,16 +293,7 @@ describe('System Preferences', () => {
   describe('indexed products (enum without a default)', () => {
     const KEY = 'indexing_indexedProducts'
 
-    const choose = async (option: string) => {
-      await startEditing(KEY)
-      fireEvent.click(
-        screen.getByTestId(`system-preferences-editor-${KEY}-control`)
-      )
-      const panel = await screen.findByTestId(
-        `system-preferences-editor-${KEY}-panel`
-      )
-      fireEvent.mouseDown(within(panel).getByText(option))
-    }
+    const choose = (option: string) => chooseOption(KEY, option)
 
     it('shows no value while the tenant has not set it', async () => {
       await renderLoaded()
@@ -331,6 +334,47 @@ describe('System Preferences', () => {
         expect(upsertConfiguration).toHaveBeenCalledWith(
           KEY,
           { value: 'VISIBLE' },
+          { tenant: TENANT }
+        )
+      )
+      expect(createConfigurationsCall).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('customer account scope (enum with a default)', () => {
+    const KEY = 'customerAccountScope'
+
+    it('shows TENANT while the tenant has not set it', async () => {
+      await renderLoaded()
+      await showRow(KEY)
+
+      expect(value(KEY).textContent).toBe('TENANT')
+    })
+
+    it('creates the key with SITE as a plain string', async () => {
+      await renderLoaded()
+      await chooseOption(KEY, 'SITE')
+      save(KEY)
+
+      await waitFor(() =>
+        expect(createConfigurationsCall).toHaveBeenCalledWith(
+          [{ key: KEY, value: 'SITE' }],
+          { tenant: TENANT }
+        )
+      )
+      expect(upsertConfiguration).not.toHaveBeenCalled()
+    })
+
+    it('updates a stored SITE back to TENANT as a plain string', async () => {
+      stored[KEY] = 'SITE'
+      await renderLoaded()
+      await chooseOption(KEY, 'TENANT')
+      save(KEY)
+
+      await waitFor(() =>
+        expect(upsertConfiguration).toHaveBeenCalledWith(
+          KEY,
+          { value: 'TENANT' },
           { tenant: TENANT }
         )
       )
