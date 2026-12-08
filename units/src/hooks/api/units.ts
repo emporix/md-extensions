@@ -2,38 +2,43 @@ import { useMemo } from 'react'
 import {
   createUnitCall,
   deleteUnitCall,
-  getAllUnitTypesCall,
-  getAllUnitsPaginatedCall,
-  getUnitByCodeCall,
+  getUnitCall,
+  listUnitTypesCall,
+  listUnitsCall,
   updateUnitCall,
-} from '@emporix/api-calls'
+  type PaginatedResponse,
+  type UnitUpdate,
+} from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
 import { useDashboardContext } from '../../context/Dashboard.context'
-import { toApiPagination } from '../../helpers/apiPagination'
 import type { PaginationProps } from '../usePagination'
 import type { Unit } from '../../models/Unit.model'
 
 /**
- * The api-calls functions put the code into the URL path as is; a code with
- * `/`, `?`, `#` or `%` (for example `km/h`) must be encoded first.
+ * Unit calls bound to the host tenant. The calls encode the code in the
+ * path, so a code such as `km/h` goes as is. Results are typed with the local
+ * model: with Accept-Language `*` the name is always a map of translations.
  */
-const pathSegment = (code: string) => encodeURIComponent(code)
-
-/** Unit calls bound to the host tenant. */
 export const useUnitsApi = () => {
   const { tenant } = useDashboardContext()
 
-  return useMemo(
-    () => ({
-      /** One page; forwards the code, symbol, type, factor and name filters. */
+  return useMemo(() => {
+    const options = { tenant }
+    return {
+      /** One page; the column filters (code, name, symbol, type) go as query params. */
       getUnitsPage: (params: Partial<PaginationProps>) =>
-        getAllUnitsPaginatedCall(toApiPagination(params), tenant),
-      getUnit: (code: string) => getUnitByCodeCall(tenant, pathSegment(code)),
-      getUnitTypes: () => getAllUnitTypesCall(tenant),
-      createUnit: (unit: Unit) => createUnitCall(tenant, unit),
+        listUnitsCall(fromDataTableState(params), options) as Promise<
+          PaginatedResponse<Unit>
+        >,
+      getUnit: (code: string) => getUnitCall(code, options) as Promise<Unit>,
+      getUnitTypes: () => listUnitTypesCall(options),
+      createUnit: async (unit: Unit): Promise<void> => {
+        await createUnitCall(unit, options)
+      },
+      /** `unit` carries the loaded `metadata.version`. */
       updateUnit: (code: string, unit: Unit) =>
-        updateUnitCall(tenant, pathSegment(code), unit),
-      deleteUnit: (code: string) => deleteUnitCall(tenant, pathSegment(code)),
-    }),
-    [tenant]
-  )
+        updateUnitCall(code, unit as UnitUpdate, options),
+      deleteUnit: (code: string) => deleteUnitCall(code, options),
+    }
+  }, [tenant])
 }
