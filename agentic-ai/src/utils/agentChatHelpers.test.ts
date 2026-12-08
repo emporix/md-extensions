@@ -8,6 +8,8 @@ import {
   canSeeAgentInChat,
   initialAgentIdFromQuery,
   hasAgentManageScope,
+  AI_ASSISTANT_AGENT_ID,
+  defaultAgentId,
   nextAgentId,
   nextAgentIdFromQuery,
   isTranscriptNearBottom,
@@ -176,6 +178,35 @@ describe('nextAgentId', () => {
   it('picks the first enabled agent when the transcript has no user message', () => {
     expect(nextAgentId(null, ['b'], false)).toBe('b')
     expect(nextAgentId('a', ['b'], false)).toBe('b')
+  })
+})
+
+describe('defaultAgentId', () => {
+  it('prefers the AI Assistant when it is among the enabled agents', () => {
+    expect(defaultAgentId(['a', AI_ASSISTANT_AGENT_ID, 'b'])).toBe(
+      AI_ASSISTANT_AGENT_ID
+    )
+  })
+
+  it('falls back to the first enabled agent without the AI Assistant', () => {
+    expect(defaultAgentId(['a', 'b'])).toBe('a')
+    expect(defaultAgentId([])).toBeNull()
+  })
+
+  it('preselects the AI Assistant on a fresh chat but keeps a manual choice', () => {
+    expect(nextAgentId(null, ['a', AI_ASSISTANT_AGENT_ID], false)).toBe(
+      AI_ASSISTANT_AGENT_ID
+    )
+    expect(nextAgentId('a', ['a', AI_ASSISTANT_AGENT_ID], false)).toBe('a')
+  })
+
+  it('lets an explicit agent query win over the AI Assistant', () => {
+    expect(
+      nextAgentIdFromQuery(null, 'a', ['a', AI_ASSISTANT_AGENT_ID], false)
+    ).toBe('a')
+    expect(
+      nextAgentIdFromQuery(null, 'gone', ['a', AI_ASSISTANT_AGENT_ID], false)
+    ).toBe(AI_ASSISTANT_AGENT_ID)
   })
 })
 
