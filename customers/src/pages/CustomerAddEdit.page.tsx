@@ -47,6 +47,7 @@ import { HOST_SEGMENT_PATH } from '../helpers/hostUrls'
 import {
   createRequestTracker,
   getApiErrorMessage,
+  isDuplicateAccountError,
   loadLatest,
 } from '../helpers/api'
 import {
@@ -328,7 +329,13 @@ const CustomerAddEdit = () => {
           }
         }
       } catch (e) {
-        showError(t('customers.toasts.errorSave'), getApiErrorMessage(e))
+        const email = formValues.contactEmail?.trim()
+        showError(
+          t('customers.toasts.errorSave'),
+          email && isDuplicateAccountError(e)
+            ? t('customers.toasts.duplicateAccount', { email })
+            : getApiErrorMessage(e)
+        )
         console.error(e)
       } finally {
         blockPanel(false)

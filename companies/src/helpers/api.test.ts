@@ -8,6 +8,7 @@ import {
   getApiErrorResourceId,
   getApiErrorStatus,
   getConflictErrorToast,
+  isDuplicateAccountError,
   loadLatest,
 } from './api'
 
@@ -327,5 +328,64 @@ describe('loadLatest', () => {
     )
 
     expect(onError).toHaveBeenCalledWith(error)
+  })
+})
+
+describe('isDuplicateAccountError', () => {
+  const duplicate = "Duplicate account 'cleo@example.com' for tenant 'acme'."
+
+  it('is true for a 409 with the duplicate-account message', () => {
+    expect(
+      isDuplicateAccountError(axiosLikeError(409, { message: duplicate }))
+    ).toBe(true)
+  })
+
+  it('is true when the 409 is only in the body', () => {
+    expect(
+      isDuplicateAccountError({
+        response: { data: { status: 409, message: duplicate } },
+      })
+    ).toBe(true)
+  })
+
+  it('is true for the SITE-scope account id', () => {
+    expect(
+      isDuplicateAccountError(
+        axiosLikeError(409, {
+          message:
+            "Duplicate account 'main#cleo@example.com' for tenant 'acme'.",
+        })
+      )
+    ).toBe(true)
+  })
+
+  it('is false for other 409 messages', () => {
+    expect(
+      isDuplicateAccountError(
+        axiosLikeError(409, {
+          message: "Duplicate customer number 'C1' on tenant 'acme'.",
+        })
+      )
+    ).toBe(false)
+    expect(
+      isDuplicateAccountError(
+        axiosLikeError(409, {
+          message:
+            'Problem occurred while updating the Customer. Try sending the request again.',
+        })
+      )
+    ).toBe(false)
+  })
+
+  it('is false for a non-409 status', () => {
+    expect(
+      isDuplicateAccountError(axiosLikeError(400, { message: duplicate }))
+    ).toBe(false)
+  })
+
+  it('is false without an error body', () => {
+    expect(isDuplicateAccountError('no data')).toBe(false)
+    expect(isDuplicateAccountError({})).toBe(false)
+    expect(isDuplicateAccountError(undefined)).toBe(false)
   })
 })

@@ -34,7 +34,11 @@ import {
   DEFAULT_ADDRESS,
 } from '../models/Customer.model'
 import { Metadata } from '../models/Metadata.model'
-import { getApiErrorDetails, getApiErrorMessage } from '../helpers/api'
+import {
+  getApiErrorDetails,
+  getApiErrorMessage,
+  isDuplicateAccountError,
+} from '../helpers/api'
 import { parseRestrictions } from '../helpers/restrictions'
 import {
   CUSTOMER_RESTRICTION_SCOPES,
@@ -307,9 +311,12 @@ const ContactAddEditPage = () => {
           toast.showToast(t('contacts.toast.save.success.title'), '', 'success')
         }
       } catch (ex: unknown) {
+        const email = data.customer.contactEmail?.trim()
         toast.showError(
           t('contacts.toast.save.error.title'),
-          getApiErrorMessage(ex)
+          email && isDuplicateAccountError(ex)
+            ? t('contacts.toast.save.error.duplicateAccount', { email })
+            : getApiErrorMessage(ex)
         )
       }
     },

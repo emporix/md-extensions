@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import en from './en'
 import de from './de'
+import i18n from './i18n'
 
 const keyPaths = (value: unknown, prefix = ''): string[] =>
   value && typeof value === 'object'
@@ -27,6 +28,28 @@ describe('translations', () => {
       )
     )
     expect(values.filter((value) => value === '')).toEqual([])
+  })
+})
+
+describe('assigned site and duplicate account copy', () => {
+  it('labels the owning site as the assigned site', () => {
+    expect(en.customers.details.owningSite).toBe('Assigned site')
+    expect(de.customers.details.owningSite).toBe('Zugeordnete Site')
+    expect(en.customers.table.columns.siteCode).toBe('Assigned site')
+    expect(de.customers.table.columns.siteCode).toBe('Zugeordnete Site')
+  })
+
+  it('renders the duplicate-account detail with the email', () => {
+    expect(
+      i18n.getFixedT('en')('customers.toasts.duplicateAccount', {
+        email: 'cleo@example.com',
+      })
+    ).toBe('Duplicate account cleo@example.com')
+    expect(
+      i18n.getFixedT('de')('customers.toasts.duplicateAccount', {
+        email: 'cleo@example.com',
+      })
+    ).toBe('Doppeltes Benutzerkonto cleo@example.com')
   })
 })
 

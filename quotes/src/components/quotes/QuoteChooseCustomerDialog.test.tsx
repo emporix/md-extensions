@@ -186,7 +186,7 @@ describe('QuoteChooseCustomerDialog', () => {
     renderDialog('main')
     await screen.findByText('elle@x.io')
 
-    expect(screen.getByText('Owning site')).toBeTruthy()
+    expect(screen.getByText('Assigned site')).toBeTruthy()
     expect(screen.getByText('dealer_a')).toBeTruthy()
   })
 
@@ -194,7 +194,7 @@ describe('QuoteChooseCustomerDialog', () => {
     renderDialog()
     await screen.findByText('elle@x.io')
 
-    expect(screen.queryByText('Owning site')).toBeNull()
+    expect(screen.queryByText('Assigned site')).toBeNull()
     expect(screen.queryByText('dealer_a')).toBeNull()
   })
 

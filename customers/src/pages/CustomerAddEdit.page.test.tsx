@@ -433,6 +433,30 @@ describe('Customer add / edit', () => {
       )
       expect(location()).toBe('/add')
     })
+
+    it('shows the conflicting email when the create hits a duplicate account', async () => {
+      api.createCustomer.mockRejectedValue({
+        response: {
+          status: 409,
+          data: {
+            message: "Duplicate account 'cleo@example.com' for tenant 'acme'.",
+          },
+        },
+      })
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      renderPage('/add')
+      await formShown()
+      typeInto('customer-email', 'cleo@example.com')
+      await waitFor(() => expect(saveButton().disabled).toBe(false))
+      fireEvent.click(saveButton())
+
+      await waitFor(() =>
+        expect(toast.showError).toHaveBeenCalledWith(
+          i18n.t('customers.toasts.errorSave'),
+          'Duplicate account cleo@example.com'
+        )
+      )
+    })
   })
 
   // Scenario 6
@@ -776,6 +800,33 @@ describe('Customer add / edit', () => {
       })
       expect(lastPayload(api.createCustomer)).not.toHaveProperty(
         'preferredSite'
+      )
+    })
+
+    it('shows the email without the site prefix when a SITE-scope create hits a duplicate account', async () => {
+      siteScope()
+      api.createCustomer.mockRejectedValue({
+        response: {
+          status: 409,
+          data: {
+            message:
+              "Duplicate account 'main#cleo@example.com' for tenant 'acme'.",
+          },
+        },
+      })
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      renderPage('/add')
+      await waitFor(() => expect(owningSiteDropdown()).not.toBeNull())
+      typeInto('customer-email', 'cleo@example.com')
+      pickOption('customer-owning-site', 1)
+      await waitFor(() => expect(saveButton().disabled).toBe(false))
+      fireEvent.click(saveButton())
+
+      await waitFor(() =>
+        expect(toast.showError).toHaveBeenCalledWith(
+          i18n.t('customers.toasts.errorSave'),
+          'Duplicate account cleo@example.com'
+        )
       )
     })
 

@@ -14,7 +14,7 @@ export default {
         firstName: 'Vorname',
         lastName: 'Nachname',
         email: 'Benutzer-E-Mail',
-        siteCode: 'Eigentümer Standort',
+        siteCode: 'Zugeordnete Site',
         status: 'Status',
       },
     },

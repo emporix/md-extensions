@@ -13,7 +13,7 @@ export default {
     firstName: 'First name',
     lastName: 'Last name',
     preferredSite: 'Preferred site',
-    owningSite: 'Owning site',
+    owningSite: 'Assigned site',
     title: 'Title',
     preferredCurrency: 'Preferred currency',
     onHold: 'On hold',
@@ -58,7 +58,7 @@ export default {
       lastName: 'Last name',
       contactEmail: 'Contact email',
       preferredSite: 'Preferred site',
-      siteCode: 'Owning site',
+      siteCode: 'Assigned site',
     },
   },
   tabs: {
@@ -93,6 +93,7 @@ export default {
     successDelete: 'Customer deleted successfully',
     errorDelete: 'Cannot delete the customer',
     errorSave: 'Cannot save the customer',
+    duplicateAccount: 'Duplicate account {{email}}',
   },
   assistedBuying: {
     button: 'Assisted buying',

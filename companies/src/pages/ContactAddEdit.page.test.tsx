@@ -383,6 +383,33 @@ describe('Contact add / edit', () => {
     expect(currentPath()).toBe('/c1/assignments/contact')
   })
 
+  it('shows the conflicting email when creating the customer hits a duplicate account', async () => {
+    customers.createCustomer.mockRejectedValue({
+      response: {
+        status: 409,
+        data: {
+          message: "Duplicate account 'cleo@example.com' for tenant 'acme'.",
+        },
+      },
+    })
+    renderAt('/c1/assignments/contact')
+    await waitFor(() =>
+      expect(screen.getByTestId('legalEntity').textContent).toBe('Acme')
+    )
+    fillNewContact()
+    typeInto('contact-contactEmail', 'cleo@example.com')
+    await waitFor(() => expect(button('contact-save').disabled).toBe(false))
+    fireEvent.click(button('contact-save'))
+
+    await waitFor(() =>
+      expect(toast.showError).toHaveBeenCalledWith(
+        i18n.t('contacts.toast.save.error.title'),
+        'Duplicate account cleo@example.com'
+      )
+    )
+    expect(management.createContactWithAssignment).not.toHaveBeenCalled()
+  })
+
   describe('owning site', () => {
     const siteScope = () =>
       configurationApi.getCustomerAccountScope.mockResolvedValue({

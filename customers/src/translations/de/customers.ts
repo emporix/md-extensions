@@ -14,7 +14,7 @@ export default {
     firstName: 'Vorname',
     lastName: 'Nachname',
     preferredSite: 'Präferierte Site',
-    owningSite: 'Eigentümer Standort',
+    owningSite: 'Zugeordnete Site',
     title: 'Anrede',
     preferredCurrency: 'Präferierte Währung',
     onHold: 'Pausiert',
@@ -59,7 +59,7 @@ export default {
       lastName: 'Nachname',
       contactEmail: 'Email Ansprechpartner',
       preferredSite: 'Präferierte Site',
-      siteCode: 'Eigentümer Standort',
+      siteCode: 'Zugeordnete Site',
     },
   },
   tabs: {
@@ -94,6 +94,7 @@ export default {
     successDelete: 'Kunde erfolgreich gelöscht',
     errorDelete: 'Fehler beim Löschen des Kunden',
     errorSave: 'Der Kunde kann nicht gespeichert werden',
+    duplicateAccount: 'Doppeltes Benutzerkonto {{email}}',
   },
   assistedBuying: {
     button: 'Assistent beim Einkauf',
