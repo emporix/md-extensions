@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { listBasicConfigurationsCall } from '@emporix/api-calls/next'
+import { upsertConfiguration } from '@emporix/api-calls/platform'
 import { DashboardProvider } from './Dashboard.context'
 import {
   ConfigurationProvider,
@@ -28,6 +29,13 @@ vi.mock('@emporix/api-calls/next', async () => {
     typeof import('@emporix/api-calls/next')
   >('@emporix/api-calls/next')
   return { ...actual, listBasicConfigurationsCall: vi.fn() }
+})
+
+vi.mock('@emporix/api-calls/platform', async () => {
+  const actual = await vi.importActual<
+    typeof import('@emporix/api-calls/platform')
+  >('@emporix/api-calls/platform')
+  return { ...actual, upsertConfiguration: vi.fn() }
 })
 
 type ListBasicConfigurations = typeof listBasicConfigurationsCall
@@ -70,6 +78,7 @@ describe('ConfigurationProvider on a host tenant switch', () => {
     cleanup()
     pending.clear()
     vi.mocked(listBasicConfigurationsCall).mockReset()
+    vi.mocked(upsertConfiguration).mockReset()
   })
 
   it('keeps the new tenant configuration when the old response arrives late', async () => {
@@ -112,6 +121,51 @@ describe('ConfigurationProvider on a host tenant switch', () => {
     await act(async () => switchTenant('b'))
 
     expect(screen.getByTestId('languages').textContent).toBe('none')
+  })
+
+  it('does not reload the old tenant when a table-config save ends after the switch', async () => {
+    vi.mocked(listBasicConfigurationsCall).mockImplementation(
+      (options) =>
+        pending.request(
+          options?.tenant ?? ''
+        ) as ReturnType<ListBasicConfigurations>
+    )
+    let finishSave = () => {}
+    vi.mocked(upsertConfiguration).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishSave = () => resolve(undefined as never)
+        })
+    )
+    let save: ReturnType<
+      typeof useConfiguration
+    >['updateTableConfiguration'] = async () => {}
+    const SaveHandle = () => {
+      save = useConfiguration().updateTableConfiguration
+      return null
+    }
+    const switchTenant = renderForTenant(
+      'a',
+      <ConfigurationProvider>
+        <Languages />
+        <SaveHandle />
+      </ConfigurationProvider>
+    )
+    await act(async () => pending.resolve('a', withLanguages('en')))
+
+    let saved = Promise.resolve()
+    act(() => {
+      saved = save('status-codes', { columns: [] } as never)
+    })
+    switchTenant('b')
+    await act(async () => pending.resolve('b', withLanguages('de')))
+    await act(async () => finishSave())
+    // Answers a reload of the old tenant, if the save started one.
+    await act(async () => pending.resolve('a', withLanguages('en')))
+    await act(async () => saved)
+
+    expect(listBasicConfigurationsCall).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('languages').textContent).toBe('de')
   })
 
   it('keeps the newest response when two requests for one tenant overlap', async () => {

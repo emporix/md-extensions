@@ -65,6 +65,10 @@ export const ConfigurationProvider = ({ children }: PropsWithChildren) => {
   // table-config save reloads. Only the latest request may set the
   // configuration, so a late response never overwrites a newer one.
   const latestRequest = useRef(0)
+  // The tenant the host shows now. A table-config save that ends after a
+  // switch must not reload: its closure would load the old tenant as the
+  // latest request and install that configuration under the new tenant.
+  const currentTenant = useRef(tenant)
 
   const refreshConfiguration = async () => {
     const request = ++latestRequest.current
@@ -77,6 +81,7 @@ export const ConfigurationProvider = ({ children }: PropsWithChildren) => {
   }
 
   useEffect(() => {
+    currentTenant.current = tenant
     setConfig(undefined)
   }, [tenant])
 
@@ -134,6 +139,7 @@ export const ConfigurationProvider = ({ children }: PropsWithChildren) => {
         { value: tableConfig },
         { tenant }
       )
+      if (currentTenant.current !== tenant) return
       await refreshConfiguration()
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
