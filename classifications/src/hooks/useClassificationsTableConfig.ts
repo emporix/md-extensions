@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useToast } from '@emporix/component-library'
-import {
-  fetchSingleConfiguration,
-  updateSingleConfiguration,
-} from '@emporix/api-calls'
+import { getConfigurationCall } from '@emporix/api-calls/next'
+import { upsertConfiguration } from '@emporix/api-calls/platform'
 import { useDashboardContext } from '../context/Dashboard.context'
 import { useRefresh } from '../context/RefreshValuesProvider'
 import { getApiErrorDetails, getApiErrorStatus, makeCall } from '../helpers/api'
@@ -32,10 +30,10 @@ const toStoredTable = (value: unknown): StoredTable => {
 
 /**
  * Column visibility of the classifications table, persisted under
- * `ext_classifications` with MD's shape (`{ table: { columns, mixins } }`
- * through `updateSingleConfiguration`).
+ * `ext_classifications` with MD's shape (`{ table: { columns, mixins } }`;
+ * `upsertConfiguration` creates the key after a 404, as MD's call did).
  *
- * The preference is read with its own request: `fetchBasicConfiguration`
+ * The preference is read with its own request: the basic configuration
  * returns table configurations for a fixed list of keys only, and
  * `ext_classifications` is not one of them, so the shared
  * `ConfigurationProvider` never sees it.
@@ -58,9 +56,9 @@ export const useClassificationsTableConfig = () => {
     const loadId = ++loadIdRef.current
     if (!tenant) return
     try {
-      const configuration = await fetchSingleConfiguration(
-        tenant,
-        CLASSIFICATIONS_TABLE_KEY
+      const configuration = await getConfigurationCall(
+        CLASSIFICATIONS_TABLE_KEY,
+        { tenant }
       )
       if (loadId !== loadIdRef.current) return
       setStored(toStoredTable(configuration?.value))
@@ -93,10 +91,11 @@ export const useClassificationsTableConfig = () => {
       try {
         await makeCall(
           () =>
-            updateSingleConfiguration(tenant, CLASSIFICATIONS_TABLE_KEY, {
-              key: CLASSIFICATIONS_TABLE_KEY,
-              value,
-            }),
+            upsertConfiguration(
+              CLASSIFICATIONS_TABLE_KEY,
+              { value },
+              { tenant }
+            ),
           setIsSaving
         )
       } catch (e: unknown) {

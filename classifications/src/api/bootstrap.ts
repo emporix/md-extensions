@@ -1,7 +1,12 @@
-import { createApiClient } from '@emporix/api-calls'
+import { createApiClient, createApiCredentials } from '@emporix/api-calls/next'
 import { useLayoutEffect, useRef } from 'react'
 
-let credentials = { tenant: '', token: '' }
+/**
+ * The tenant and token from the host's AppState, for this remote's own client.
+ * The remote bundles its own copy of `@emporix/api-calls` (it is not in the
+ * federation `shared` list), so its client never replaces the host's.
+ */
+export const credentials = createApiCredentials()
 let isClientReady = false
 
 const initApiClient = (): void => {
@@ -12,21 +17,25 @@ const initApiClient = (): void => {
     throw new Error('VITE_API_URL is not configured')
   }
 
+  // One client for the root calls and the ./next calls.
   createApiClient({
     baseURL,
-    getAccessToken: () => credentials.token,
-    getTenant: () => credentials.tenant,
+    getAccessToken: credentials.getAccessToken,
+    getTenant: credentials.getTenant,
+    // Fails the request with the 401 as before until the host passes a
+    // `refreshToken` in AppState.
+    onUnauthorized: credentials.onUnauthorized,
   })
   isClientReady = true
 }
 
 export const setApiCredentials = (tenant: string, token: string): void => {
-  credentials = { tenant, token }
+  credentials.set({ tenant, token })
   initApiClient()
 }
 
 /**
- * Keeps the shared axios client in sync with host credentials.
+ * Keeps the client in sync with the host credentials.
  * useLayoutEffect runs before child useEffect fetches while avoiding render-phase side effects.
  */
 export const useApiCredentials = (tenant: string, token: string): void => {
