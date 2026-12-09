@@ -31,7 +31,7 @@ const OrderCustomerFilter = ({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(name)
-  const [position, setPosition] = useState({ top: 0, left: 0 })
+  const [position, setPosition] = useState({ top: 0, left: 0, width: 0 })
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
 
@@ -46,7 +46,8 @@ const OrderCustomerFilter = ({
   const placePanel = () => {
     const rect = triggerRef.current?.getBoundingClientRect()
     if (rect) {
-      setPosition({ top: rect.bottom + 4, left: rect.left })
+      // As wide as the field; the stylesheet keeps a minimum for narrow columns.
+      setPosition({ top: rect.bottom + 4, left: rect.left, width: rect.width })
     }
   }
 
@@ -137,7 +138,11 @@ const OrderCustomerFilter = ({
             tabIndex={-1}
             onBlur={closeOnFocusOut}
             className={styles.panel}
-            style={{ top: position.top, left: position.left }}
+            style={{
+              top: position.top,
+              left: position.left,
+              width: position.width || undefined,
+            }}
             data-testid="customer-filter-panel"
           >
             <InputText
