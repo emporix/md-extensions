@@ -16,31 +16,36 @@ import { EmployeeDomains } from '../../configs/accessControls'
 
 const CUSTOMERS_ONLY = 'type:("CUSTOMER" OR missing)'
 
-const hasValue = (value: unknown) =>
-  value !== null &&
-  value !== undefined &&
-  (Array.isArray(value)
-    ? value.some((entry) => entry !== null && entry !== undefined && `${entry}`)
-    : `${value}`.length > 0)
+const isBlank = (value: unknown) =>
+  value === null || value === undefined || `${value}` === ''
 
 /**
- * List params as MD's customer list sent them: every table filter as a
- * substring match on its value (an id list joined by commas, as one value),
- * then the customer type, and the mixins expanded.
+ * A list of values (the reference selector's id batch) is an in-list; any
+ * other value a substring match, as MD's customer list searched. MD sent the
+ * id batch as one substring of the joined ids, `id:~(a,b)`, which matches no
+ * customer.
+ */
+const toFilter = (field: string, value: unknown): QueryFilter[] => {
+  if (Array.isArray(value)) {
+    const values = value.filter((entry) => !isBlank(entry)).map(String)
+    return values.length > 0 ? [{ field, op: 'in', value: values }] : []
+  }
+  return isBlank(value) ? [] : [{ field, op: 'contains', value: String(value) }]
+}
+
+/**
+ * List params as MD's customer list sent them: the table filters, then the
+ * customer type, and the mixins expanded.
  */
 export const toCustomerListParams = (
   pagination: Partial<PaginationProps>,
   businessModel?: CustomerBusinessModel
 ): ListCustomersParams => {
   const { pageNumber, pageSize, sort } = fromDataTableState(pagination)
-  const filters: QueryFilter[] = Object.entries(
-    pagination.filters ?? {}
-  ).flatMap(([field, entry]) => {
-    const value = (entry as { value?: unknown } | undefined)?.value
-    return hasValue(value)
-      ? [{ field, op: 'contains' as const, value: String(value) }]
-      : []
-  })
+  const filters = Object.entries(pagination.filters ?? {}).flatMap(
+    ([field, entry]) =>
+      toFilter(field, (entry as { value?: unknown } | undefined)?.value)
+  )
   const q =
     [buildQ(filters), CUSTOMERS_ONLY].filter(Boolean).join(' ') +
     (businessModel ? `; businessModel:${businessModel}` : '')

@@ -68,20 +68,22 @@ describe('useCustomerApi', () => {
     )
   })
 
-  it('sends an id batch as one substring of the joined ids, as MD did', async () => {
+  it('resolves an id batch with an in-list of the ids', async () => {
     permissions.granted = true
-    vi.mocked(listCustomersCall).mockResolvedValue({
-      values: [],
-      totalRecords: 0,
-    })
+    const customers = [{ id: 'c1' }, { id: 'c-2' }] as never[]
+    vi.mocked(listCustomersCall)
+      .mockResolvedValueOnce({ values: customers, totalRecords: 2 })
+      .mockResolvedValueOnce({ values: [], totalRecords: 2 })
 
-    await renderApi('tenant-a').getAllCustomers(idBatch(['c1', 'c-2']))
-
-    expect(listCustomersCall).toHaveBeenCalledWith(
+    await expect(
+      renderApi('tenant-a').getAllCustomers(idBatch(['c1', '', 'c-2']))
+    ).resolves.toEqual(customers)
+    expect(listCustomersCall).toHaveBeenNthCalledWith(
+      1,
       {
         pageNumber: 1,
-        pageSize: 2,
-        q: 'id:~(c1,c\\-2) type:("CUSTOMER" OR missing)',
+        pageSize: 3,
+        q: 'id:(c1,c-2) type:("CUSTOMER" OR missing)',
         expand: 'mixin:*',
       },
       { tenant: 'tenant-a', retries: 2 }
