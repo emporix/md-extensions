@@ -25,6 +25,7 @@ export class LogService {
     return {
       id: log.id,
       agentId: log.triggerAgentId,
+      routedBy: log.routedBy,
       requestId: log.requestId,
       sessionId: log.sessionId,
       messageCount: log.messages?.length ?? 0,
@@ -55,7 +56,7 @@ export class LogService {
         filters,
         // Only fetch required fields for list view, exclude full messages content due to performance reasons
         fields:
-          'id,triggerAgentId,requestId,sessionId,severity,metadata,duration,collaborationAgents',
+          'id,triggerAgentId,routedBy,requestId,sessionId,severity,metadata,duration,collaborationAgents',
       },
       {
         agentIdField: 'triggerAgentId',

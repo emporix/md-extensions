@@ -88,4 +88,33 @@ describe('LogService', () => {
       expect(mockGetWithHeaders).toHaveBeenCalledTimes(1)
     })
   })
+
+  describe('getAgentLogs', () => {
+    it('asks for routedBy and keeps it on the summary', async () => {
+      mockGetWithHeaders.mockResolvedValue({
+        data: [
+          {
+            id: 'log-1',
+            sessionId: 's1',
+            requestId: 'r1',
+            triggerAgentId: 'search-product',
+            routedBy: 'ai-assistant',
+            severity: 'INFO',
+            collaborationAgents: ['search-product'],
+            metadata: { modifiedAt: '2026-12-08T10:00:00Z' },
+          },
+        ],
+        headers: new Headers(),
+      })
+
+      const result = await service.getAgentLogs()
+
+      const url = decodeURIComponent(mockGetWithHeaders.mock.calls[0][0])
+      expect(url).toMatch(/fields=[^&]*\broutedBy\b/)
+      expect(result.data[0]).toMatchObject({
+        agentId: 'search-product',
+        routedBy: 'ai-assistant',
+      })
+    })
+  })
 })

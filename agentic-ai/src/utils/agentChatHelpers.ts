@@ -5,6 +5,8 @@ export const CHAT_EMPLOYEE_SCOPE = 'employee'
 export const CHAT_API_TRIGGER_TYPE = 'endpoint'
 export const AGENT_MANAGE_SCOPE = 'ai.agent_manage'
 export const CHAT_AGENT_TAG = 'chat'
+/** The AI Assistant routes each question to the best-fitting agent; preselected when the tenant has it enabled. */
+export const AI_ASSISTANT_AGENT_ID = 'ai-assistant'
 
 export const hasAgentManageScope = (scopeIds: readonly string[]): boolean =>
   scopeIds.includes(AGENT_MANAGE_SCOPE)
@@ -112,8 +114,13 @@ export const nextAgentId = (
   if (hasUserMessage) {
     return current
   }
-  return enabledIds[0] ?? null
+  return defaultAgentId(enabledIds)
 }
+
+export const defaultAgentId = (enabledIds: readonly string[]): string | null =>
+  enabledIds.includes(AI_ASSISTANT_AGENT_ID)
+    ? AI_ASSISTANT_AGENT_ID
+    : (enabledIds[0] ?? null)
 
 export const CHAT_AGENT_QUERY_PARAM = 'agent'
 

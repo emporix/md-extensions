@@ -31,6 +31,7 @@ const AddAgentDialog: React.FC<AddAgentDialogProps> = memo(
     const {
       step,
       agentId,
+      agentIdLocked,
       agentName,
       description,
       userPrompt,
@@ -77,6 +78,7 @@ const AddAgentDialog: React.FC<AddAgentDialogProps> = memo(
           return (
             <FormStep
               agentId={agentId}
+              agentIdLocked={agentIdLocked}
               setAgentId={setAgentId}
               agentName={agentName}
               setUserPrompt={setUserPrompt}
