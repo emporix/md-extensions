@@ -569,10 +569,11 @@ const QuotesTabPreviewTable = (props: QuotesTabProductsProps) => {
                   max={MAX_ITEM_DISCOUNT}
                   value={field.value}
                   onChange={(e) => {
-                    // PrimeReact reports the typed number before its limits
-                    // (it applies them on blur, which the library does not
-                    // report) and a lone minus sign as '-', so the form gets
-                    // the limited number only.
+                    // The library reports only values within min / max (CL
+                    // 2.30.1), but on a line with a negative discount the
+                    // minimum is that discount, so a typed -5 would pass:
+                    // the form gets a discount between 0 and 100% only. A
+                    // lone minus sign or an emptied field reports null.
                     if (typeof e.value !== 'number') return
                     const discount = limitItemDiscount(e.value)
                     onDiscountChange(discount, o.rowIndex)
