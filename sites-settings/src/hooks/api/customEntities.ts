@@ -1,40 +1,46 @@
 import { useCallback } from 'react'
-import { getCustomEntitiesCall } from '@emporix/api-calls'
+import { fetchAll, listCustomEntitiesCall } from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
 import { PaginationProps } from '../usePagination'
 import { CustomEntity } from '../../models/CustomEntity.model'
 import { useDashboardContext } from '../../context/Dashboard.context'
-import { toApiPagination } from '../../helpers/apiPagination'
-import { fetchAllRecords } from '../../helpers/paginationUtils'
 
-/** Lean port of MD `hooks/api/customEntities` — read calls used by reference options. */
+/** Lean port of MD `hooks/api/customEntities`: read calls used by reference options. */
 export const useCustomEntitiesApi = () => {
   const { tenant } = useDashboardContext()
 
   const getCustomEntities = useCallback(
-    (
+    async (
       paginationParams: Partial<PaginationProps>
     ): Promise<{ customEntities: CustomEntity[]; totalRecords: number }> => {
       if (!tenant) {
         return Promise.reject('No tenant provided')
       }
-      return getCustomEntitiesCall(tenant, toApiPagination(paginationParams))
+      const { values, totalRecords } = await listCustomEntitiesCall(
+        fromDataTableState(paginationParams),
+        { tenant }
+      )
+      return {
+        customEntities: values as unknown as CustomEntity[],
+        totalRecords,
+      }
     },
     [tenant]
   )
 
+  /** Every custom entity, in pages of `pagination.rows` (100). */
   const getAllCustomEntities = useCallback(
-    (pagination?: Partial<PaginationProps>): Promise<CustomEntity[]> => {
-      const fetchPage = async (p: Partial<PaginationProps>) => {
-        const { customEntities, totalRecords } = await getCustomEntities(p)
-        return { values: customEntities, totalRecords }
+    async (pagination?: Partial<PaginationProps>): Promise<CustomEntity[]> => {
+      if (!tenant) {
+        return Promise.reject('No tenant provided')
       }
-      return fetchAllRecords(fetchPage, {
-        currentPage: 1,
-        rows: 100,
-        ...pagination,
-      })
+      return fetchAll(
+        listCustomEntitiesCall,
+        fromDataTableState({ currentPage: 1, rows: 100, ...pagination }),
+        { tenant, retries: 2 }
+      ) as unknown as Promise<CustomEntity[]>
     },
-    [getCustomEntities]
+    [tenant]
   )
 
   return { getCustomEntities, getAllCustomEntities }

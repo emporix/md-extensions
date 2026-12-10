@@ -1,92 +1,37 @@
 import { useCallback } from 'react'
-import {
-  delAsset,
-  downloadAsset,
-  fetchAsset,
-  getAssetsForId,
-  postFileAsset,
-  putAsset,
-} from '@emporix/api-calls'
-import type { AxiosProgressEvent } from 'axios'
-import { MediaAccess, type Asset, type RefId } from '../../models/Assets.model'
+import { getMediaAssetCall, listMediaAssetsCall } from '@emporix/api-calls/next'
+import type { Asset } from '../../models/Assets.model'
 import { useDashboardContext } from '../../context/Dashboard.context'
 
+/** Lean port of MD `hooks/api/mediaAssets`: read calls used by mixin references. */
 export const useMediaAssets = () => {
-  // Ported from management-dashboard, where this read useTenant(); in the
-  // remote the tenant comes from the host-provided appState.
+  // In the remote the tenant comes from the host-provided appState.
   const { tenant } = useDashboardContext()
 
-  const uploadFileAsset = useCallback(
-    (
-      file: File,
-      onUploadProgress: (e: AxiosProgressEvent) => void,
-      refIds: RefId[],
-      access = MediaAccess.PUBLIC
-    ) => {
-      if (!tenant) {
-        return Promise.reject(new Error('Missing tenant'))
-      }
-      return postFileAsset(tenant, file, onUploadProgress, refIds, access)
-    },
-    [tenant]
-  )
-
+  /** The assets that reference `id`, one page (60) as MD's call read them. */
   const getAllAssetsForId = useCallback(
-    (id: string) => {
+    async (id: string): Promise<Asset[]> => {
       if (!tenant) {
         return Promise.reject(new Error('Missing tenant'))
       }
-      return getAssetsForId(tenant, id)
-    },
-    [tenant]
-  )
-
-  const deleteAsset = useCallback(
-    (assetId: string) => {
-      if (!tenant) {
-        return Promise.reject(new Error('Missing tenant'))
-      }
-      return delAsset(tenant, assetId)
+      const { values } = await listMediaAssetsCall(
+        { q: `refIds.id:${id}` },
+        { tenant }
+      )
+      return values as unknown as Asset[]
     },
     [tenant]
   )
 
   const getAsset = useCallback(
-    (assetId: string) => {
+    (assetId: string): Promise<Asset> => {
       if (!tenant) {
         return Promise.reject(new Error('Missing tenant'))
       }
-      return fetchAsset(tenant, assetId)
+      return getMediaAssetCall(assetId, { tenant }) as unknown as Promise<Asset>
     },
     [tenant]
   )
 
-  const updateAsset = useCallback(
-    (file: Blob, asset: Asset) => {
-      if (!tenant) {
-        return Promise.reject(new Error('Missing tenant'))
-      }
-      return putAsset(tenant, file, asset)
-    },
-    [tenant]
-  )
-
-  const downloadAssetFile = useCallback(
-    (assetId: string) => {
-      if (!tenant) {
-        return Promise.reject(new Error('Missing tenant'))
-      }
-      return downloadAsset(tenant, assetId)
-    },
-    [tenant]
-  )
-
-  return {
-    uploadFileAsset,
-    getAllAssetsForId,
-    deleteAsset,
-    getAsset,
-    updateAsset,
-    downloadAssetFile,
-  }
+  return { getAllAssetsForId, getAsset }
 }

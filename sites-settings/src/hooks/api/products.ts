@@ -1,24 +1,27 @@
 import { useCallback } from 'react'
-import { fetchPaginatedProduct, fetchProductCall } from '@emporix/api-calls'
+import {
+  fetchAll,
+  getProductCall,
+  listProductsCall,
+} from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
 import { PaginationProps } from '../usePagination'
 import { useDashboardContext } from '../../context/Dashboard.context'
-import { toApiPagination } from '../../helpers/apiPagination'
-import { fetchAllRecords } from '../../helpers/paginationUtils'
 import type { Product } from '../../models/Product.model'
 
 export const useProductsApi = () => {
   const { tenant } = useDashboardContext()
 
+  /** One page of products; a long `q` goes in the body of a search. */
   const syncPaginatedProducts = useCallback(
     async (
       paginationParams: Partial<PaginationProps>,
       withTotalCount = true
     ): Promise<{ data: Product[]; totalCount: number }> => {
       if (!tenant) return Promise.reject(new Error('No tenant'))
-      const { values, totalRecords } = await fetchPaginatedProduct(
-        tenant,
-        toApiPagination(paginationParams),
-        withTotalCount
+      const { values, totalRecords } = await listProductsCall(
+        { ...fromDataTableState(paginationParams), withTotalCount },
+        { tenant }
       )
       return {
         data: values as unknown as Product[],
@@ -31,28 +34,28 @@ export const useProductsApi = () => {
   const getProduct = useCallback(
     async (productId: string): Promise<Product> => {
       if (!tenant) return Promise.reject(new Error('No tenant'))
-      const product = (await fetchProductCall(
+      const product = (await getProductCall(productId, undefined, {
         tenant,
-        productId
-      )) as unknown as Product
+      })) as unknown as Product
       return { ...product, name: product.name ?? {} }
     },
     [tenant]
   )
 
+  /** Every matching product, in pages of `pagination.rows` (100). */
   const getAllProducts = useCallback(
-    (pagination?: Partial<PaginationProps>): Promise<Product[]> => {
-      const fetchPage = async (p: Partial<PaginationProps>) => {
-        const { data, totalCount } = await syncPaginatedProducts(p)
-        return { values: data, totalRecords: totalCount }
-      }
-      return fetchAllRecords(fetchPage, {
-        currentPage: 1,
-        rows: 100,
-        ...pagination,
-      })
+    async (pagination?: Partial<PaginationProps>): Promise<Product[]> => {
+      if (!tenant) return Promise.reject(new Error('No tenant'))
+      return fetchAll(
+        listProductsCall,
+        {
+          ...fromDataTableState({ currentPage: 1, rows: 100, ...pagination }),
+          withTotalCount: true,
+        },
+        { tenant, retries: 2 }
+      ) as unknown as Promise<Product[]>
     },
-    [syncPaginatedProducts]
+    [tenant]
   )
 
   return { syncPaginatedProducts, getProduct, getAllProducts }

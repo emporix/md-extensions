@@ -1,52 +1,79 @@
 import { useCallback } from 'react'
-import { getCartByIdCall, searchCartsCall } from '@emporix/api-calls'
+import {
+  buildQ,
+  fetchAll,
+  getCartCall,
+  searchCartsCall,
+  type SearchCartsParams,
+} from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
 import { PaginationProps } from '../usePagination'
 import { Cart } from '../../models/Cart.model'
 import { useDashboardContext } from '../../context/Dashboard.context'
-import { toApiPagination } from '../../helpers/apiPagination'
-import { fetchAllRecords } from '../../helpers/paginationUtils'
 
-/** Lean port of MD `hooks/api/carts` — only the calls the mixins reference selector uses. */
+/**
+ * The cart search takes its filters as `q` in the body, '' without filters,
+ * and the page in the query.
+ */
+const toCartSearch = (pagination: Partial<PaginationProps>) => {
+  const { filters, q, ...page } = fromDataTableState(pagination)
+  return { search: { q: buildQ(filters, q) ?? '' }, page }
+}
+
+/** Lean port of MD `hooks/api/carts`: only the calls the mixins reference selector uses. */
 export const useCartsApi = () => {
   const { tenant } = useDashboardContext()
 
   const searchCarts = useCallback(
-    (
-      paginationParams: Partial<PaginationProps>,
-      siteCode?: string
+    async (
+      paginationParams: Partial<PaginationProps>
     ): Promise<{ carts: Cart[]; totalRecords: number }> => {
       if (!tenant) {
         return Promise.reject('no config')
       }
-      const params = siteCode ? { siteCode } : undefined
-      return searchCartsCall(tenant, toApiPagination(paginationParams), params)
+      const { search, page } = toCartSearch(paginationParams)
+      const { values, totalRecords } = await searchCartsCall(search, page, {
+        tenant,
+      })
+      return { carts: values as unknown as Cart[], totalRecords }
     },
     [tenant]
   )
 
+  /** The cart with its calculation, as MD's call asked for it. */
   const getCartById = useCallback(
     (id: string): Promise<Cart> => {
       if (!tenant) {
         return Promise.reject('no config')
       }
-      return getCartByIdCall(tenant, id)
+      return getCartCall(
+        id,
+        { expandCalculation: true },
+        { tenant }
+      ) as unknown as Promise<Cart>
     },
     [tenant]
   )
 
+  /** Every matching cart, in pages of `pagination.rows` (100). */
   const getAllCarts = useCallback(
-    (pagination?: Partial<PaginationProps>): Promise<Cart[]> => {
-      const fetchPage = async (p: Partial<PaginationProps>) => {
-        const { carts, totalRecords } = await searchCarts(p)
-        return { values: carts, totalRecords }
+    async (pagination?: Partial<PaginationProps>): Promise<Cart[]> => {
+      if (!tenant) {
+        return Promise.reject('no config')
       }
-      return fetchAllRecords(fetchPage, {
+      const { search, page } = toCartSearch({
         currentPage: 1,
         rows: 100,
         ...pagination,
       })
+      return fetchAll(
+        (params: SearchCartsParams, options) =>
+          searchCartsCall(search, params, options),
+        page,
+        { tenant }
+      ) as unknown as Promise<Cart[]>
     },
-    [searchCarts]
+    [tenant]
   )
 
   return { searchCarts, getAllCarts, getCartById }
