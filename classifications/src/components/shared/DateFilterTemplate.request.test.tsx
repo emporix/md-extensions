@@ -6,9 +6,10 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import {
   CategoryType,
   createApiClient,
-  getCategories,
-} from '@emporix/api-calls'
+  listCategoriesCall,
+} from '@emporix/api-calls/next'
 import '../../translations/i18n'
+import { toCategoryListParams } from '../../hooks/api/categories'
 import { DateFilterTemplate } from './DateFilterTemplate'
 
 /**
@@ -58,7 +59,10 @@ const pickDays = async (
   return applied
 }
 
-/** The `q` of one list request, sent through the real api-calls client. */
+/**
+ * The `q` of one list request, with the params the categories hook builds,
+ * sent through the real api-calls client.
+ */
 const listQuery = async (filters: Record<string, unknown>) => {
   const client = createApiClient({
     baseURL: 'https://api.test',
@@ -76,12 +80,14 @@ const listQuery = async (filters: Record<string, unknown>) => {
       config,
     }
   }
-  await getCategories(
-    'tnt',
-    { currentPage: 1, rows: 10, filters: filters as never },
-    CategoryType.CLASSIFICATION,
-    false,
-    true
+  await listCategoriesCall(
+    toCategoryListParams(
+      { currentPage: 1, rows: 10, filters: filters as never },
+      CategoryType.CLASSIFICATION,
+      false,
+      true
+    ),
+    { tenant: 'tnt' }
   )
   return String(q)
 }

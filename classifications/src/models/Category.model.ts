@@ -1,4 +1,4 @@
-import { CategoryType } from '@emporix/api-calls'
+import { CategoryType } from '@emporix/api-calls/next'
 import Localized from './Localized.model'
 import { Metadata } from './Metadata.model'
 import { ClassificationMixin, Mixins } from './Mixins.model'
