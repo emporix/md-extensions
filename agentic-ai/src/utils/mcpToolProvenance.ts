@@ -98,7 +98,8 @@ export const rebaseStoredToolProvenance = (
     return mixins
   }
   if (nextEntries.length === 0) {
-    const { provenance: _removed, ...rest } = mixins
+    const rest = { ...mixins }
+    delete rest.provenance
     return Object.keys(rest).length === 0 ? undefined : rest
   }
   return {
