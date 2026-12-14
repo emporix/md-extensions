@@ -6,6 +6,10 @@ import {
   isMissingApiTrigger,
   canEditAgentInChat,
   canSeeAgentInChat,
+  canAddChatTag,
+  hasChatTag,
+  routableAgents,
+  withChatTag,
   initialAgentIdFromQuery,
   hasAgentManageScope,
   AI_ASSISTANT_AGENT_ID,
@@ -327,5 +331,92 @@ describe('buildChatInvokePatchOperations', () => {
         ],
       },
     ])
+  })
+})
+
+describe('hasChatTag', () => {
+  it('matches the chat tag trimmed and in any case', () => {
+    expect(hasChatTag(['chat'])).toBe(true)
+    expect(hasChatTag(['internal', ' CHAT '])).toBe(true)
+  })
+
+  it('is false without the chat tag', () => {
+    expect(hasChatTag(['chatbot'])).toBe(false)
+    expect(hasChatTag([])).toBe(false)
+    expect(hasChatTag(undefined)).toBe(false)
+  })
+})
+
+describe('canAddChatTag', () => {
+  const agent = {
+    agentId: 'orders',
+    tags: ['internal'],
+    triggerTypes: ['endpoint'],
+  }
+
+  it('is true for an agent with the API trigger and without the chat tag', () => {
+    expect(canAddChatTag(agent)).toBe(true)
+    expect(
+      canAddChatTag({ ...agent, triggerTypes: ['commerce_events', 'ENDPOINT'] })
+    ).toBe(true)
+  })
+
+  it('is false when the agent already has the chat tag', () => {
+    expect(canAddChatTag({ ...agent, tags: [' Chat '] })).toBe(false)
+  })
+
+  it('is false without the API trigger', () => {
+    expect(canAddChatTag({ ...agent, triggerTypes: ['commerce_events'] })).toBe(
+      false
+    )
+    expect(canAddChatTag({ ...agent, triggerTypes: [] })).toBe(false)
+  })
+
+  it('is false for the AI Assistant itself', () => {
+    expect(canAddChatTag({ ...agent, agentId: AI_ASSISTANT_AGENT_ID })).toBe(
+      false
+    )
+  })
+})
+
+describe('withChatTag', () => {
+  it('appends the chat tag and keeps the other tags', () => {
+    expect(withChatTag(['internal'])).toEqual(['internal', 'chat'])
+    expect(withChatTag([])).toEqual(['chat'])
+  })
+
+  it('does not add a second chat tag', () => {
+    expect(withChatTag(['Chat'])).toEqual(['Chat'])
+  })
+})
+
+describe('routableAgents', () => {
+  const routable = {
+    id: 'orders',
+    enabled: true,
+    tags: ['chat'],
+    triggers: [{ type: 'endpoint' }],
+  }
+
+  it('keeps enabled agents with the API trigger and the chat tag, sorted by id', () => {
+    const second = { ...routable, id: 'billing' }
+    expect(routableAgents([routable, second]).map((agent) => agent.id)).toEqual(
+      ['billing', 'orders']
+    )
+  })
+
+  it('drops disabled agents, agents without the API trigger or the chat tag, and the AI Assistant', () => {
+    expect(
+      routableAgents([
+        { ...routable, id: 'disabled', enabled: false },
+        {
+          ...routable,
+          id: 'no-trigger',
+          triggers: [{ type: 'commerce_events' }],
+        },
+        { ...routable, id: 'no-tag', tags: ['internal'] },
+        { ...routable, id: AI_ASSISTANT_AGENT_ID },
+      ])
+    ).toEqual([])
   })
 })

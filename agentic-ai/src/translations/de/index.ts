@@ -1230,6 +1230,17 @@ const TRANSLATIONS_DE = {
   chat_json_invalid: 'Diese Daten können nicht angezeigt werden.',
   chat_note_drawing: 'Notiz wird vorbereitet',
 
+  add_to_ai_assistant: 'Zum AI-Assistenten hinzufügen',
+  add_to_ai_assistant_tooltip:
+    'Fügt das Tag chat hinzu, damit der AI-Assistent Fragen an diesen Agenten weiterleiten kann. Speichern Sie den Agenten, um die Änderung zu übernehmen.',
+  routable_agents: 'Agenten für die Weiterleitung',
+  routable_agents_hint:
+    'Der AI-Assistent leitet jede Frage an einen dieser Agenten weiter: aktivierte Agenten mit dem API-Trigger und dem Tag chat. Jeder Benutzer erhält nur die Agenten, deren erforderliche Scopes er erfüllt.',
+  routable_agents_empty:
+    'Noch kein Agent steht für die Weiterleitung zur Verfügung. Fügen Sie einem aktivierten Agenten mit dem API-Trigger das Tag chat hinzu.',
+  routable_agents_limit:
+    'Der AI-Assistent berücksichtigt höchstens {{max}} Agenten pro Frage. Weitere Agenten werden in ID-Reihenfolge ausgelassen.',
+  routable_agents_any_user: 'Alle Benutzer',
   'global.pagination': 'Zeige {first} bis {last} von {totalRecords} Einträgen',
 }
 

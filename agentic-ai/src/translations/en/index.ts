@@ -1211,6 +1211,17 @@ const TRANSLATIONS_EN = {
   chat_json_invalid: 'This data cannot be shown.',
   chat_note_drawing: 'Preparing the note',
 
+  add_to_ai_assistant: 'Add to AI Assistant',
+  add_to_ai_assistant_tooltip:
+    'Adds the chat tag, so that the AI Assistant can route questions to this agent. Save the agent to apply it.',
+  routable_agents: 'Agents available for routing',
+  routable_agents_hint:
+    'The AI Assistant routes each question to one of these agents: enabled agents with the API trigger and the chat tag. Each user gets only the agents whose required scopes they meet.',
+  routable_agents_empty:
+    'No agent is available for routing yet. Add the chat tag to an enabled agent that has the API trigger.',
+  routable_agents_limit:
+    'The AI Assistant considers at most {{max}} agents per question. Agents beyond that, in ID order, are left out.',
+  routable_agents_any_user: 'Any user',
   'global.pagination': 'Showing {first} to {last} of {totalRecords} entries',
 }
 
