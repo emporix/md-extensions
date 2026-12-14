@@ -1,11 +1,11 @@
-import type { getUnitByCodeCall } from '@emporix/api-calls'
+import type { Unit as ApiUnit } from '@emporix/api-calls/next'
 import type Localized from './Localized.model'
 
 /**
- * A unit of the Unit Handling Service. The type comes from the api-calls
- * signature, which exports the call but not its model.
+ * A unit of the Unit Handling Service. The remote reads every language
+ * (Accept-Language `*`), so the name is always a map of translations.
  */
-export type Unit = Awaited<ReturnType<typeof getUnitByCodeCall>>
+export type Unit = Omit<ApiUnit, 'name'> & { name: Localized }
 
 export type UnitFormFields = {
   code: string

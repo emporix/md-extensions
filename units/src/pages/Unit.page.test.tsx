@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import {
   createUnitCall,
-  getAllUnitTypesCall,
-  getUnitByCodeCall,
+  getUnitCall,
+  listUnitTypesCall,
   updateUnitCall,
-} from '@emporix/api-calls'
+} from '@emporix/api-calls/next'
 import i18n from '../translations/i18n'
 import { EmployeeDomains } from '../configs/accessControls'
 import { renderAt } from '../test/renderWithRouter'
@@ -20,13 +20,12 @@ const toast = vi.hoisted(() => ({
 }))
 const permissions = vi.hoisted(() => ({ granted: [] as string[] }))
 
-vi.mock('@emporix/api-calls', () => ({
-  getAllUnitsPaginatedCall: vi.fn(),
-  getUnitByCodeCall: vi.fn(),
-  getAllUnitTypesCall: vi.fn(),
+vi.mock('@emporix/api-calls/next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/next')>()),
+  getUnitCall: vi.fn(),
+  listUnitTypesCall: vi.fn(),
   createUnitCall: vi.fn(),
   updateUnitCall: vi.fn(),
-  deleteUnitCall: vi.fn(),
 }))
 
 vi.mock('../context/PermissionsProvider', () => ({
@@ -88,9 +87,9 @@ describe('Unit add / edit', () => {
       EmployeeDomains.UNITS_VIEWER,
       EmployeeDomains.UNITS_MANAGER,
     ]
-    vi.mocked(getUnitByCodeCall).mockResolvedValue(loaded)
-    vi.mocked(getAllUnitTypesCall).mockResolvedValue(['mass', 'volume'])
-    vi.mocked(createUnitCall).mockResolvedValue()
+    vi.mocked(getUnitCall).mockResolvedValue(loaded)
+    vi.mocked(listUnitTypesCall).mockResolvedValue(['mass', 'volume'])
+    vi.mocked(createUnitCall).mockResolvedValue({ code: 'g' })
     vi.mocked(updateUnitCall).mockResolvedValue()
   })
 
@@ -124,20 +123,23 @@ describe('Unit add / edit', () => {
     await waitFor(() =>
       expect(screen.getByTestId('location').textContent).toBe('/g')
     )
-    expect(createUnitCall).toHaveBeenCalledWith('tenant-a', {
-      code: 'g',
-      name: { en: 'Gram' },
-      type: 'mass',
-      symbol: 'g',
-      baseUnit: false,
-      factor: 1,
-    })
+    expect(createUnitCall).toHaveBeenCalledWith(
+      {
+        code: 'g',
+        name: { en: 'Gram' },
+        type: 'mass',
+        symbol: 'g',
+        baseUnit: false,
+        factor: 1,
+      },
+      { tenant: 'tenant-a' }
+    )
     expect(toast.showSuccess).toHaveBeenCalledWith('Unit was created!')
   })
 
   it('keeps a type that is not in the tenant list and sends it', async () => {
     renderDetail('/add')
-    await waitFor(() => expect(getAllUnitTypesCall).toHaveBeenCalled())
+    await waitFor(() => expect(listUnitTypesCall).toHaveBeenCalled())
 
     type(nameInput(), 'Piece')
     type(codeInput(), 'pc')
@@ -148,15 +150,15 @@ describe('Unit add / edit', () => {
 
     await waitFor(() =>
       expect(createUnitCall).toHaveBeenCalledWith(
-        'tenant-a',
-        expect.objectContaining({ type: 'count' })
+        expect.objectContaining({ type: 'count' }),
+        { tenant: 'tenant-a' }
       )
     )
   })
 
   it('suggests the tenant types that match the typed text', async () => {
     renderDetail('/add')
-    await waitFor(() => expect(getAllUnitTypesCall).toHaveBeenCalled())
+    await waitFor(() => expect(listUnitTypesCall).toHaveBeenCalled())
 
     type(typeInput(), 'vol')
 
@@ -166,7 +168,7 @@ describe('Unit add / edit', () => {
 
   it('keeps a picked suggestion as the type text and sends it', async () => {
     renderDetail('/add')
-    await waitFor(() => expect(getAllUnitTypesCall).toHaveBeenCalled())
+    await waitFor(() => expect(listUnitTypesCall).toHaveBeenCalled())
 
     type(nameInput(), 'Litre')
     type(codeInput(), 'l')
@@ -180,8 +182,8 @@ describe('Unit add / edit', () => {
 
     await waitFor(() =>
       expect(createUnitCall).toHaveBeenCalledWith(
-        'tenant-a',
-        expect.objectContaining({ type: 'volume' })
+        expect.objectContaining({ type: 'volume' }),
+        { tenant: 'tenant-a' }
       )
     )
   })
@@ -224,7 +226,7 @@ describe('Unit add / edit', () => {
     renderDetail('/kg')
 
     await waitFor(() => expect(codeInput().value).toBe('kg'))
-    expect(getUnitByCodeCall).toHaveBeenCalledWith('tenant-a', 'kg')
+    expect(getUnitCall).toHaveBeenCalledWith('kg', { tenant: 'tenant-a' })
     expect(nameInput().value).toBe('Kilogram')
     expect(typeInput().value).toBe('mass')
     expect(codeInput().disabled).toBe(true)
@@ -232,11 +234,12 @@ describe('Unit add / edit', () => {
   })
 
   it('loads and updates a unit whose code needs URL encoding', async () => {
-    vi.mocked(getUnitByCodeCall).mockResolvedValue({ ...loaded, code: 'km/h' })
+    vi.mocked(getUnitCall).mockResolvedValue({ ...loaded, code: 'km/h' })
     renderDetail('/km%2Fh')
 
     await waitFor(() => expect(codeInput().value).toBe('km/h'))
-    expect(getUnitByCodeCall).toHaveBeenCalledWith('tenant-a', 'km%2Fh')
+    // The call encodes the code in the path.
+    expect(getUnitCall).toHaveBeenCalledWith('km/h', { tenant: 'tenant-a' })
 
     type(symbolInput(), 'km/h')
     await waitFor(() => expect(saveButton().disabled).toBe(false))
@@ -244,9 +247,9 @@ describe('Unit add / edit', () => {
 
     await waitFor(() =>
       expect(updateUnitCall).toHaveBeenCalledWith(
-        'tenant-a',
-        'km%2Fh',
-        expect.objectContaining({ code: 'km/h' })
+        'km/h',
+        expect.objectContaining({ code: 'km/h' }),
+        { tenant: 'tenant-a' }
       )
     )
   })
@@ -262,16 +265,20 @@ describe('Unit add / edit', () => {
     await waitFor(() =>
       expect(toast.showSuccess).toHaveBeenCalledWith('Unit was edited!')
     )
-    expect(updateUnitCall).toHaveBeenCalledWith('tenant-a', 'kg', {
-      code: 'kg',
-      name: { en: 'Kilogram' },
-      type: 'mass',
-      symbol: 'KG',
-      baseUnit: true,
-      factor: 1,
-      metadata: { version: 4 },
-    })
-    await waitFor(() => expect(getUnitByCodeCall).toHaveBeenCalledTimes(2))
+    expect(updateUnitCall).toHaveBeenCalledWith(
+      'kg',
+      {
+        code: 'kg',
+        name: { en: 'Kilogram' },
+        type: 'mass',
+        symbol: 'KG',
+        baseUnit: true,
+        factor: 1,
+        metadata: { version: 4 },
+      },
+      { tenant: 'tenant-a' }
+    )
+    await waitFor(() => expect(getUnitCall).toHaveBeenCalledTimes(2))
   })
 
   it('shows the generic error and keeps the values when an update fails', async () => {
@@ -306,7 +313,7 @@ describe('Unit add / edit', () => {
   })
 
   it('sends the operator to the add page when the code does not exist', async () => {
-    vi.mocked(getUnitByCodeCall).mockRejectedValue({
+    vi.mocked(getUnitCall).mockRejectedValue({
       response: { status: 404 },
     })
     renderDetail('/missing')
@@ -321,7 +328,7 @@ describe('Unit add / edit', () => {
   })
 
   it('stays on the edit page with the generic error when loading fails otherwise', async () => {
-    vi.mocked(getUnitByCodeCall).mockRejectedValue({
+    vi.mocked(getUnitCall).mockRejectedValue({
       response: { status: 500 },
     })
     renderDetail('/kg')
@@ -357,13 +364,13 @@ describe('Unit add / edit', () => {
     type(symbolInput(), 'KG')
     await waitFor(() => expect(saveButton().disabled).toBe(false))
 
-    vi.mocked(getUnitByCodeCall).mockReturnValue(new Promise(() => {}))
+    vi.mocked(getUnitCall).mockReturnValue(new Promise(() => {}))
     switchTenant('tenant-b')
 
     await waitFor(() => expect(saveButton().disabled).toBe(true))
     expect(symbolInput().value).toBe('')
     expect(symbolInput().disabled).toBe(true)
-    expect(getUnitByCodeCall).toHaveBeenLastCalledWith('tenant-b', 'kg')
+    expect(getUnitCall).toHaveBeenLastCalledWith('kg', { tenant: 'tenant-b' })
     expect(updateUnitCall).not.toHaveBeenCalled()
   })
 })

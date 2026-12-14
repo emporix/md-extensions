@@ -9,7 +9,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { deleteUnitCall, getAllUnitsPaginatedCall } from '@emporix/api-calls'
+import { deleteUnitCall, listUnitsCall } from '@emporix/api-calls/next'
 import i18n from '../../translations/i18n'
 import { EmployeeDomains } from '../../configs/accessControls'
 import { renderAt } from '../../test/renderWithRouter'
@@ -21,12 +21,9 @@ const toast = vi.hoisted(() => ({
 }))
 const permissions = vi.hoisted(() => ({ granted: [] as string[] }))
 
-vi.mock('@emporix/api-calls', () => ({
-  getAllUnitsPaginatedCall: vi.fn(),
-  getUnitByCodeCall: vi.fn(),
-  getAllUnitTypesCall: vi.fn(),
-  createUnitCall: vi.fn(),
-  updateUnitCall: vi.fn(),
+vi.mock('@emporix/api-calls/next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/next')>()),
+  listUnitsCall: vi.fn(),
   deleteUnitCall: vi.fn(),
 }))
 
@@ -101,11 +98,15 @@ const batchDeleteButton = () => {
 const confirmDialog = () => screen.getByRole('dialog')
 
 const lastQuery = () =>
-  vi.mocked(getAllUnitsPaginatedCall).mock.calls.at(-1)?.[0] as {
-    currentPage?: number
-    rows?: number
-    filters?: Record<string, { value: unknown }>
+  vi.mocked(listUnitsCall).mock.lastCall?.[0] as {
+    pageNumber?: number
+    pageSize?: number
+    filters?: { field: string; op: string; value: unknown }[]
   }
+
+/** The filter the last list request sent for `field`. */
+const lastFilter = (field: string) =>
+  lastQuery().filters?.find((filter) => filter.field === field)
 
 describe('Units list', () => {
   beforeEach(async () => {
@@ -114,7 +115,7 @@ describe('Units list', () => {
       EmployeeDomains.UNITS_VIEWER,
       EmployeeDomains.UNITS_MANAGER,
     ]
-    vi.mocked(getAllUnitsPaginatedCall).mockResolvedValue({
+    vi.mocked(listUnitsCall).mockResolvedValue({
       values: units as never,
       totalRecords: 23,
     })
@@ -137,9 +138,9 @@ describe('Units list', () => {
     for (const header of ['Code', 'Name', 'Symbol', 'Type', 'Factor']) {
       expect(screen.getByText(header)).toBeTruthy()
     }
-    expect(getAllUnitsPaginatedCall).toHaveBeenCalledWith(
-      expect.objectContaining({ currentPage: 1, rows: 10 }),
-      'tenant-a'
+    expect(listUnitsCall).toHaveBeenCalledWith(
+      { pageNumber: 1, pageSize: 10 },
+      { tenant: 'tenant-a' }
     )
   })
 
@@ -149,8 +150,14 @@ describe('Units list', () => {
 
     fireEvent.change(filterInputs()[0], { target: { value: 'k' } })
 
-    await waitFor(() => expect(lastQuery().filters?.code?.value).toBe('k'))
-    expect(lastQuery().currentPage).toBe(1)
+    await waitFor(() =>
+      expect(lastFilter('code')).toEqual({
+        field: 'code',
+        op: 'contains',
+        value: 'k',
+      })
+    )
+    expect(lastQuery().pageNumber).toBe(1)
   })
 
   it('filters by name in the content language, symbol and type', async () => {
@@ -158,13 +165,11 @@ describe('Units list', () => {
     await screen.findByText('Kilogram')
 
     fireEvent.change(filterInputs()[1], { target: { value: 'Kilo' } })
-    await waitFor(() =>
-      expect(lastQuery().filters?.['name.en']?.value).toBe('Kilo')
-    )
+    await waitFor(() => expect(lastFilter('name.en')?.value).toBe('Kilo'))
     fireEvent.change(filterInputs()[2], { target: { value: 'l' } })
-    await waitFor(() => expect(lastQuery().filters?.symbol?.value).toBe('l'))
+    await waitFor(() => expect(lastFilter('symbol')?.value).toBe('l'))
     fireEvent.change(filterInputs()[3], { target: { value: 'vol' } })
-    await waitFor(() => expect(lastQuery().filters?.type?.value).toBe('vol'))
+    await waitFor(() => expect(lastFilter('type')?.value).toBe('vol'))
   })
 
   it('loads the requested page', async () => {
@@ -175,11 +180,11 @@ describe('Units list', () => {
     if (!next) throw new Error('no next-page button')
     fireEvent.click(next)
 
-    await waitFor(() => expect(lastQuery().currentPage).toBe(2))
+    await waitFor(() => expect(lastQuery().pageNumber).toBe(2))
   })
 
   it('shows an error toast when the units cannot be loaded', async () => {
-    vi.mocked(getAllUnitsPaginatedCall).mockRejectedValue(new Error('boom'))
+    vi.mocked(listUnitsCall).mockRejectedValue(new Error('boom'))
     renderList()
 
     await waitFor(() =>
@@ -246,15 +251,13 @@ describe('Units list', () => {
     )
 
     await waitFor(() =>
-      expect(deleteUnitCall).toHaveBeenCalledWith('tenant-a', 'kg')
+      expect(deleteUnitCall).toHaveBeenCalledWith('kg', { tenant: 'tenant-a' })
     )
-    await waitFor(() =>
-      expect(getAllUnitsPaginatedCall).toHaveBeenCalledTimes(2)
-    )
+    await waitFor(() => expect(listUnitsCall).toHaveBeenCalledTimes(2))
   })
 
   it('opens and deletes a unit whose code needs URL encoding', async () => {
-    vi.mocked(getAllUnitsPaginatedCall).mockResolvedValue({
+    vi.mocked(listUnitsCall).mockResolvedValue({
       values: [{ ...units[0], code: 'km/h', name: { en: 'Speed' } }] as never,
       totalRecords: 1,
     })
@@ -268,7 +271,10 @@ describe('Units list', () => {
       within(confirmDialog()).getByRole('button', { name: 'Yes' })
     )
     await waitFor(() =>
-      expect(deleteUnitCall).toHaveBeenCalledWith('tenant-a', 'km%2Fh')
+      // The call encodes the code in the path.
+      expect(deleteUnitCall).toHaveBeenCalledWith('km/h', {
+        tenant: 'tenant-a',
+      })
     )
 
     fireEvent.click(screen.getByText('Speed'))
@@ -303,12 +309,10 @@ describe('Units list', () => {
     )
 
     await waitFor(() => expect(deleteUnitCall).toHaveBeenCalledTimes(2))
-    expect(deleteUnitCall).toHaveBeenCalledWith('tenant-a', 'kg')
-    expect(deleteUnitCall).toHaveBeenCalledWith('tenant-a', 'l')
+    expect(deleteUnitCall).toHaveBeenCalledWith('kg', { tenant: 'tenant-a' })
+    expect(deleteUnitCall).toHaveBeenCalledWith('l', { tenant: 'tenant-a' })
     await waitFor(() => expect(batchDeleteButton().textContent).toBe('Delete'))
-    await waitFor(() =>
-      expect(getAllUnitsPaginatedCall).toHaveBeenCalledTimes(2)
-    )
+    await waitFor(() => expect(listUnitsCall).toHaveBeenCalledTimes(2))
   })
 
   it('names the code in an error toast when a delete fails', async () => {
@@ -337,15 +341,14 @@ describe('Units list', () => {
     fireEvent.click(within(rowFor('Kilogram')).getByRole('checkbox'))
     expect(batchDeleteButton().textContent).toBe('Delete (1)')
 
-    vi.mocked(getAllUnitsPaginatedCall).mockReturnValue(new Promise(() => {}))
+    vi.mocked(listUnitsCall).mockReturnValue(new Promise(() => {}))
     switchTenant('tenant-b')
 
     await waitFor(() => expect(batchDeleteButton().textContent).toBe('Delete'))
     expect(screen.queryByText('Kilogram')).toBeNull()
-    expect(getAllUnitsPaginatedCall).toHaveBeenLastCalledWith(
-      expect.anything(),
-      'tenant-b'
-    )
+    expect(listUnitsCall).toHaveBeenLastCalledWith(expect.anything(), {
+      tenant: 'tenant-b',
+    })
     expect(deleteUnitCall).not.toHaveBeenCalled()
   })
 })
