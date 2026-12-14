@@ -1,18 +1,12 @@
-import type { getQuoteReasonByIdCall } from '@emporix/api-calls'
+import type { QuoteReason, QuoteReasonType } from '@emporix/api-calls/next'
 import type Localized from './Localized.model'
 
-/**
- * A status code is a quote reason of the Quote Service. The type comes from
- * the api-calls signature, which exports the call but not its model or the
- * `QuoteChangeStatusType` enum.
- */
-export type QuoteReason = Awaited<ReturnType<typeof getQuoteReasonByIdCall>>
-
-export type QuoteReasonType = QuoteReason['type']
+/** A status code is a quote reason of the Quote Service. */
+export type { QuoteReason, QuoteReasonType }
 
 export type QuoteReasonPayload = Omit<QuoteReason, 'id'>
 
-// Same values as api-calls `QuoteChangeStatusType`, in MD's option order.
+// Every api-calls `QuoteReasonType`, in MD's option order.
 export const QUOTE_REASON_TYPES = ['CHANGE', 'DECLINE'] as QuoteReasonType[]
 
 export type QuoteReasonFormFields = {

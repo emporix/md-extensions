@@ -11,9 +11,9 @@ import {
 } from '@testing-library/react'
 import {
   createQuoteReasonCall,
-  editQuoteReasonCall,
-  getQuoteReasonByIdCall,
-} from '@emporix/api-calls'
+  getQuoteReasonCall,
+  updateQuoteReasonCall,
+} from '@emporix/api-calls/next'
 import i18n from '../translations/i18n'
 import { EmployeeDomains } from '../configs/accessControls'
 import { renderAt } from '../test/renderWithRouter'
@@ -25,12 +25,11 @@ const toast = vi.hoisted(() => ({
 }))
 const permissions = vi.hoisted(() => ({ granted: [] as string[] }))
 
-vi.mock('@emporix/api-calls', () => ({
-  getQuotesReasonsCall: vi.fn(),
-  deleteQuoteReasonCall: vi.fn(),
-  getQuoteReasonByIdCall: vi.fn(),
+vi.mock('@emporix/api-calls/next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/next')>()),
+  getQuoteReasonCall: vi.fn(),
   createQuoteReasonCall: vi.fn(),
-  editQuoteReasonCall: vi.fn(),
+  updateQuoteReasonCall: vi.fn(),
 }))
 
 vi.mock('../context/PermissionsProvider', () => ({
@@ -83,9 +82,9 @@ describe('Status code add / edit', () => {
       EmployeeDomains.STATUS_CODES_VIEWER,
       EmployeeDomains.STATUS_CODES_MANAGER,
     ]
-    vi.mocked(getQuoteReasonByIdCall).mockResolvedValue(loaded as never)
-    vi.mocked(createQuoteReasonCall).mockResolvedValue('new-id')
-    vi.mocked(editQuoteReasonCall).mockResolvedValue({} as never)
+    vi.mocked(getQuoteReasonCall).mockResolvedValue(loaded as never)
+    vi.mocked(createQuoteReasonCall).mockResolvedValue({ id: 'new-id' })
+    vi.mocked(updateQuoteReasonCall).mockResolvedValue()
   })
 
   afterEach(() => {
@@ -104,11 +103,14 @@ describe('Status code add / edit', () => {
     await waitFor(() =>
       expect(screen.getByTestId('location').textContent).toBe('/new-id')
     )
-    expect(createQuoteReasonCall).toHaveBeenCalledWith('', {
-      type: 'CHANGE',
-      code: 'LATE',
-      message: { en: 'Too late' },
-    })
+    expect(createQuoteReasonCall).toHaveBeenCalledWith(
+      {
+        type: 'CHANGE',
+        code: 'LATE',
+        message: { en: 'Too late' },
+      },
+      { tenant: '' }
+    )
     expect(toast.showSuccess).toHaveBeenCalledWith('Status code created!')
   })
 
@@ -166,13 +168,17 @@ describe('Status code add / edit', () => {
     await waitFor(() =>
       expect(toast.showSuccess).toHaveBeenCalledWith('Status code updated')
     )
-    expect(editQuoteReasonCall).toHaveBeenCalledWith('', 'r1', {
-      type: 'CHANGE',
-      code: 'PRICE_UP',
-      message: { en: 'Price changed' },
-      metadata: { version: 4 },
-    })
-    await waitFor(() => expect(getQuoteReasonByIdCall).toHaveBeenCalledTimes(2))
+    expect(updateQuoteReasonCall).toHaveBeenCalledWith(
+      'r1',
+      {
+        type: 'CHANGE',
+        code: 'PRICE_UP',
+        message: { en: 'Price changed' },
+        metadata: { version: 4 },
+      },
+      { tenant: '' }
+    )
+    await waitFor(() => expect(getQuoteReasonCall).toHaveBeenCalledTimes(2))
   })
 
   it('falls back to a generic title when the service sends no message', async () => {
@@ -193,7 +199,7 @@ describe('Status code add / edit', () => {
   })
 
   it('shows the service message when an update fails', async () => {
-    vi.mocked(editQuoteReasonCall).mockRejectedValue({
+    vi.mocked(updateQuoteReasonCall).mockRejectedValue({
       response: { data: { message: 'Version conflict' } },
     })
     renderDetail('/r1')
@@ -231,7 +237,7 @@ describe('Status code add / edit', () => {
   })
 
   it('goes back to the list with an error when the code cannot be loaded', async () => {
-    vi.mocked(getQuoteReasonByIdCall).mockRejectedValue(new Error('404'))
+    vi.mocked(getQuoteReasonCall).mockRejectedValue(new Error('404'))
     renderDetail('/missing')
 
     await waitFor(() =>
@@ -256,7 +262,7 @@ describe('Status code add / edit', () => {
     await waitFor(() => expect(saveButton().disabled).toBe(false))
 
     let resolveB: (value: unknown) => void = () => {}
-    vi.mocked(getQuoteReasonByIdCall).mockReturnValue(
+    vi.mocked(getQuoteReasonCall).mockReturnValue(
       new Promise((resolve) => {
         resolveB = resolve
       }) as never
@@ -267,14 +273,16 @@ describe('Status code add / edit', () => {
     expect(discardButton().disabled).toBe(true)
     expect((codeInput() as HTMLInputElement).value).toBe('')
     expect((codeInput() as HTMLInputElement).disabled).toBe(true)
-    expect(getQuoteReasonByIdCall).toHaveBeenLastCalledWith('tenant-b', 'r1')
+    expect(getQuoteReasonCall).toHaveBeenLastCalledWith('r1', {
+      tenant: 'tenant-b',
+    })
 
     resolveB({ ...loaded, code: 'B_CODE', metadata: { version: 9 } })
     await waitFor(() =>
       expect((codeInput() as HTMLInputElement).value).toBe('B_CODE')
     )
     expect((codeInput() as HTMLInputElement).disabled).toBe(false)
-    expect(editQuoteReasonCall).not.toHaveBeenCalled()
+    expect(updateQuoteReasonCall).not.toHaveBeenCalled()
   })
 
   it('stays locked when the host switches back before the reload finishes', async () => {
@@ -287,14 +295,16 @@ describe('Status code add / edit', () => {
       expect((codeInput() as HTMLInputElement).value).toBe('PRICE')
     )
 
-    vi.mocked(getQuoteReasonByIdCall).mockReturnValue(
+    vi.mocked(getQuoteReasonCall).mockReturnValue(
       new Promise(() => {}) as never
     )
     switchTenant('tenant-b')
     switchTenant('tenant-a')
 
     await waitFor(() =>
-      expect(getQuoteReasonByIdCall).toHaveBeenLastCalledWith('tenant-a', 'r1')
+      expect(getQuoteReasonCall).toHaveBeenLastCalledWith('r1', {
+        tenant: 'tenant-a',
+      })
     )
     expect((codeInput() as HTMLInputElement).value).toBe('')
     expect((codeInput() as HTMLInputElement).disabled).toBe(true)
