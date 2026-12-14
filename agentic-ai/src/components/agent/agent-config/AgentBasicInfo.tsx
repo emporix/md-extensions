@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faRobot } from '@fortawesome/free-solid-svg-icons'
 import { Button } from 'primereact/button'
 import { InputText } from 'primereact/inputtext'
 import { InputTextarea } from 'primereact/inputtextarea'
@@ -12,12 +10,13 @@ import { IconPicker } from '../../shared/IconPicker'
 import { GenerateJsonSchemaDialog } from './GenerateJsonSchemaDialog'
 import { useToast } from '../../../contexts/ToastContext'
 import starsIcon from '../../../assets/stars_icon.svg'
-import { hasAnyLocalizedValue, iconMap } from '../../../utils/agentHelpers'
+import { hasAnyLocalizedValue } from '../../../utils/agentHelpers'
 import { sanitizeIdInput } from '../../../utils/validation'
 import {
   getAgentOutputValidationMessage,
   validateAgentOutputJsonSchema,
 } from '../../../utils/validateJsonSchema'
+import { AgentIcon } from '../../shared/AgentIcon'
 
 const OUTPUT_VALIDATION_DEBOUNCE_MS = 400
 
@@ -245,11 +244,7 @@ export const AgentBasicInfo: React.FC<AgentBasicInfoProps> = ({
         onClick={() => setShowIconPicker(true)}
         aria-label={t('select_icon')}
       >
-        {selectedIcon && iconMap[selectedIcon] ? (
-          <FontAwesomeIcon icon={iconMap[selectedIcon]} />
-        ) : (
-          <FontAwesomeIcon icon={faRobot} />
-        )}
+        <AgentIcon icon={selectedIcon} />
       </button>
     </div>
   )

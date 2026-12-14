@@ -1,10 +1,9 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faRobot } from '@fortawesome/free-solid-svg-icons'
-import { iconMap, getLocalizedValue } from '../../../utils/agentHelpers'
+import { getLocalizedValue } from '../../../utils/agentHelpers'
 import { LocalizedString } from '../../../types/Agent'
 import { useAppState } from '../../../contexts/AppStateContext'
+import { AgentIcon } from '../../shared/AgentIcon'
 
 interface AgentHeaderProps {
   agentName: LocalizedString
@@ -43,11 +42,7 @@ export const AgentHeader: React.FC<AgentHeaderProps> = ({
             style={{ cursor: 'pointer' }}
             onClick={onIconClick}
           >
-            {selectedIcon && iconMap[selectedIcon] ? (
-              <FontAwesomeIcon icon={iconMap[selectedIcon]} />
-            ) : (
-              <FontAwesomeIcon icon={faRobot} />
-            )}
+            <AgentIcon icon={selectedIcon} />
           </div>
           <div className="agent-config-name-block">
             <h3 className="agent-config-name">{agentDisplayName}</h3>

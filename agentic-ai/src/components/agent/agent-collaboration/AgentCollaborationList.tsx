@@ -4,9 +4,8 @@ import { AgentCollaboration } from '../../../types/Agent'
 import { CustomAgent } from '../../../types/Agent'
 import { AgentCollaborationForm } from './AgentCollaborationForm'
 import { getLocalizedValue } from '../../../utils/agentHelpers'
-import { iconMap } from '../../../utils/agentHelpers'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useAppState } from '../../../contexts/AppStateContext'
+import { AgentIcon } from '../../shared/AgentIcon'
 
 interface AgentCollaborationListProps {
   collaborations: AgentCollaboration[]
@@ -63,12 +62,8 @@ export const AgentCollaborationList: React.FC<AgentCollaborationListProps> = ({
               <div className="agent-collaboration-row-top">
                 <div className="agent-collaboration-info">
                   <div className="agent-collaboration-agent">
-                    <FontAwesomeIcon
-                      icon={
-                        iconMap[
-                          getAgentDisplayInfo(collaboration.agentId).icon
-                        ] || iconMap.robot
-                      }
+                    <AgentIcon
+                      icon={getAgentDisplayInfo(collaboration.agentId).icon}
                       className="agent-collaboration-icon"
                     />
                     <span className="agent-collaboration-name">

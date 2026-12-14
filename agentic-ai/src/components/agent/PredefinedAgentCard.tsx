@@ -3,10 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { AgentTemplate } from '../../types/Agent'
 import { AgentCardBaseProps } from '../../types/common'
 import { useAppState } from '../../contexts/AppStateContext'
-import { getLocalizedValue, iconMap } from '../../utils/agentHelpers'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faRobot } from '@fortawesome/free-solid-svg-icons'
+import { getLocalizedValue } from '../../utils/agentHelpers'
 import AgentCard from './AgentCard'
+import { AgentIcon } from '../shared/AgentIcon'
 
 interface PredefinedAgentCardProps extends AgentCardBaseProps {
   agent: AgentTemplate
@@ -25,10 +24,7 @@ const PredefinedAgentCard = memo(
     )
 
     const getAgentIcon = () => {
-      if (agent.icon && iconMap[agent.icon]) {
-        return <FontAwesomeIcon icon={iconMap[agent.icon]} />
-      }
-      return <FontAwesomeIcon icon={faRobot} />
+      return <AgentIcon icon={agent.icon} />
     }
 
     return (
