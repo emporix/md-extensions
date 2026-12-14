@@ -1,0 +1,156 @@
+.section {
+  margin-bottom: 1.5rem;
+}
+.description {
+  margin: 0 0 1rem;
+}
+.muted {
+  color: var(--grey-7, #6b7280);
+  font-size: 0.875rem;
+}
+.subtitle {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 0.95rem;
+}
+.types {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.typeRow,
+.keyRow {
+  border: 1px solid var(--grey-3, #e5e7eb);
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.keyRow {
+  margin-bottom: 0.75rem;
+}
+.typeHead,
+.keyHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.keyHead {
+  justify-content: flex-start;
+}
+.typeName {
+  font-weight: 600;
+}
+.typeId,
+.key {
+  font-size: 0.8rem;
+}
+.key {
+  font-weight: 600;
+  background: var(--grey-1, #f3f4f6);
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+}
+.summary {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  align-items: flex-start;
+}
+.suggestionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.suggestion {
+  border: 1px dashed var(--grey-5, #9ca3af);
+  background: transparent;
+  border-radius: 12px;
+  padding: 0.1rem 0.6rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.footnote {
+  margin: 1rem 0 0;
+  color: var(--grey-7, #6b7280);
+  font-size: 0.8rem;
+}
+.accessBadge {
+  font-size: 0.8rem;
+  border: 1px solid var(--grey-4, #d1d5db);
+  border-radius: 12px;
+  padding: 0.15rem 0.6rem;
+  white-space: nowrap;
+}
+.noAccessBadge {
+  font-size: 0.8rem;
+  border: 1px dashed var(--grey-4, #d1d5db);
+  color: var(--grey-7, #6b7280);
+  border-radius: 12px;
+  padding: 0.15rem 0.6rem;
+  white-space: nowrap;
+}
+.usedBy {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.875rem;
+}
+.cardHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.addArea {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.picker {
+  width: 100%;
+  border: 1px solid var(--grey-4, #d1d5db);
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  text-align: left;
+  width: 100%;
+  background: transparent;
+  border: 1px solid var(--grey-3, #e5e7eb);
+  border-radius: 6px;
+  padding: 0.6rem 0.8rem;
+  cursor: pointer;
+  font: inherit;
+  &:hover:not(:disabled) {
+    border-color: var(--primary-color, #3b6fb6);
+    background: var(--grey-1, #f8fafc);
+  }
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+.optionHead {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+.optionTypes {
+  font-size: 0.85rem;
+}

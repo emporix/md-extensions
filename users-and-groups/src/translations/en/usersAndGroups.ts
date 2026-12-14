@@ -74,6 +74,84 @@ export default {
     },
   },
   groups: {
+    visibility: {
+      empty: 'No custom instance visibility restrictions yet.',
+      add: 'Add custom instance visibility restriction',
+      pickTitle: 'Choose a restriction',
+      cancel: 'Cancel',
+      remove: 'Remove',
+      restrictionTitle: 'Restriction',
+      optionKey: 'values you set for the group',
+      optionUserId: 'no values, compared with each member',
+      optionGroupId: "no values, compared with this group's id",
+      appliesTo: 'Applies to {{count}} field(s):',
+      userId: {
+        title: "Member's own user id",
+        description:
+          'Members see the custom instances where one of these fields holds their own user id.',
+      },
+      groupId: {
+        title: "Use this group's id in the filter",
+        description:
+          "Members see the custom instances where one of these fields holds this group's id ({{id}}).",
+        newGroup: 'the id is assigned when the group is created',
+        invalid:
+          "This group's id cannot be used: it must be up to 36 letters, digits, '.', '_' or '-'.",
+      },
+      title: 'Custom instance visibility',
+      description:
+        'Members of this group see only the custom instances that match the restrictions added here. Add a restriction for each key a visibility rule reads; access itself is assigned in Access Controls Assignment.',
+      loading: 'Loading visibility rules…',
+      noRules:
+        'No custom entity has a visibility rule yet. Add one in Custom Entities.',
+      access: { none: 'No access', read: 'Read', manage: 'Read & manage' },
+      comparedWith: 'compared with {{field}}',
+      sharedKey:
+        'Used by {{count}} custom entities, the values apply to all of them',
+      alsoOwn:
+        "(the rule also shows custom instances whose {{fields}} is the member's own user id)",
+      noAccessForKey:
+        'This group cannot read any custom entity that uses this key',
+      userIdOnly:
+        "These rules only compare a field with the member's own user id, so there is nothing to set per group. Members with access see the custom instances where that field holds their user id: {{types}}.",
+      valuesPlaceholder: 'Type a value and press Enter, or pick one below',
+      summary: {
+        prefix: 'Members see custom instances where',
+        keyIn: '{{key}} is {{values}}',
+        keyMissing: '{{key}} is not limited',
+        own: '{{field}} is their own user id',
+        and: ' and ',
+      },
+      suggestions: {
+        synced: 'Synced from site codes:',
+        tenant: 'Tenant restriction values:',
+        copyGroupSites: "Use this group's site restrictions ({{values}})",
+      },
+      warnings: {
+        noAccessAll:
+          'This restriction has no effect yet: this group has no access to {{types}}. Assign access in Access Controls Assignment.',
+        noAccessSome:
+          'This group has no access to {{types}}, so the restriction does not apply there.',
+        noValues:
+          'Add at least one value for {{key}}, or remove the restriction.',
+        unused:
+          "No custom entity's visibility rule uses {{key}} anymore, so it has no effect.",
+        bareScope:
+          "No value is set for {{key}}, so members of this group see no custom instances of {{types}} through it. Only conditions on the member's own user id can still match.",
+      },
+      errors: {
+        valueInvalid:
+          "'{{value}}' is not allowed: use up to 32 letters, digits, '.', '_' or '-'.",
+        groupIdInvalid:
+          "This group's id cannot be used in the filter: it must be up to 36 letters, digits, '.', '_' or '-'.",
+        tooManyValues:
+          'A group can have at most 30 restriction values ({{count}} set).',
+        tooLong:
+          'The longest key=value of every key, joined by #, is {{length}} characters; at most 69 are allowed.',
+      },
+      footnote:
+        "Values are stored on the group as key:value restrictions. Site restrictions (entries without ':') are not changed by this section.",
+    },
     plurals: {
       groups: {
         singular: 'Group',

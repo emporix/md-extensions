@@ -75,6 +75,90 @@ export default {
     },
   },
   groups: {
+    visibility: {
+      empty:
+        'Noch keine Sichtbarkeitseinschränkungen für benutzerdefinierte Instanzen.',
+      add: 'Sichtbarkeitseinschränkung hinzufügen',
+      pickTitle: 'Einschränkung auswählen',
+      cancel: 'Abbrechen',
+      remove: 'Entfernen',
+      restrictionTitle: 'Einschränkung',
+      optionKey: 'Werte, die Sie für die Gruppe festlegen',
+      optionUserId: 'keine Werte, wird mit jedem Mitglied verglichen',
+      optionGroupId: 'keine Werte, wird mit der ID dieser Gruppe verglichen',
+      appliesTo: 'Gilt für {{count}} Feld(er):',
+      userId: {
+        title: 'Eigene Benutzer-ID des Mitglieds',
+        description:
+          'Mitglieder sehen die Instanzen, in denen eines dieser Felder ihre eigene Benutzer-ID enthält.',
+      },
+      groupId: {
+        title: 'ID dieser Gruppe im Filter verwenden',
+        description:
+          'Mitglieder sehen die Instanzen, in denen eines dieser Felder die ID dieser Gruppe ({{id}}) enthält.',
+        newGroup: 'die ID wird beim Anlegen der Gruppe vergeben',
+        invalid:
+          "Die ID dieser Gruppe kann nicht verwendet werden: bis zu 36 Buchstaben, Ziffern, '.', '_' oder '-'.",
+      },
+      title: 'Sichtbarkeit benutzerdefinierter Instanzen',
+      description:
+        'Mitglieder dieser Gruppe sehen nur die benutzerdefinierten Instanzen, die zu den hier hinzugefügten Einschränkungen passen. Fügen Sie für jeden Schlüssel, den eine Sichtbarkeitsregel liest, eine Einschränkung hinzu; der Zugriff selbst wird unter Zugriffskontrollen zugewiesen.',
+      loading: 'Sichtbarkeitsregeln werden geladen…',
+      noRules:
+        'Noch keine benutzerdefinierte Entität hat eine Sichtbarkeitsregel. Fügen Sie sie unter Benutzerdefinierte Entitäten hinzu.',
+      access: {
+        none: 'Kein Zugriff',
+        read: 'Lesen',
+        manage: 'Lesen & verwalten',
+      },
+      comparedWith: 'verglichen mit {{field}}',
+      sharedKey:
+        'Von {{count}} benutzerdefinierten Entitäten verwendet, die Werte gelten für alle',
+      alsoOwn:
+        '(die Regel zeigt außerdem Instanzen, bei denen {{fields}} die eigene Benutzer-ID des Mitglieds ist)',
+      noAccessForKey:
+        'Diese Gruppe darf keine Entität lesen, die diesen Schlüssel verwendet',
+      userIdOnly:
+        'Diese Regeln vergleichen nur ein Feld mit der eigenen Benutzer-ID des Mitglieds, pro Gruppe ist nichts festzulegen. Mitglieder mit Zugriff sehen die Instanzen, in deren Feld ihre Benutzer-ID steht: {{types}}.',
+      valuesPlaceholder: 'Wert eingeben und Enter drücken oder unten auswählen',
+      summary: {
+        prefix: 'Mitglieder sehen benutzerdefinierte Instanzen, bei denen',
+        keyIn: '{{key}} gleich {{values}} ist',
+        keyMissing: '{{key}} nicht eingeschränkt ist',
+        own: '{{field}} ihre eigene Benutzer-ID ist',
+        and: ' und ',
+      },
+      suggestions: {
+        synced: 'Aus Site-Codes synchronisiert:',
+        tenant: 'Einschränkungswerte des Mandanten:',
+        copyGroupSites:
+          'Site-Einschränkungen dieser Gruppe übernehmen ({{values}})',
+      },
+      warnings: {
+        noAccessAll:
+          'Diese Einschränkung wirkt noch nicht: Diese Gruppe hat keinen Zugriff auf {{types}}. Weisen Sie den Zugriff unter Zugriffskontrollen zu.',
+        noAccessSome:
+          'Diese Gruppe hat keinen Zugriff auf {{types}}, dort gilt die Einschränkung nicht.',
+        noValues:
+          'Fügen Sie mindestens einen Wert für {{key}} hinzu oder entfernen Sie die Einschränkung.',
+        unused:
+          'Keine Sichtbarkeitsregel einer benutzerdefinierten Entität verwendet {{key}} mehr, daher hat die Einschränkung keine Wirkung.',
+        bareScope:
+          'Für {{key}} ist kein Wert gesetzt, daher sehen Mitglieder dieser Gruppe darüber keine Instanzen von {{types}}. Nur Bedingungen auf die eigene Benutzer-ID können noch zutreffen.',
+      },
+      errors: {
+        valueInvalid:
+          "'{{value}}' ist nicht erlaubt: bis zu 32 Buchstaben, Ziffern, '.', '_' oder '-'.",
+        groupIdInvalid:
+          "Die ID dieser Gruppe kann nicht im Filter verwendet werden: bis zu 36 Buchstaben, Ziffern, '.', '_' oder '-'.",
+        tooManyValues:
+          'Eine Gruppe kann höchstens 30 Einschränkungswerte haben ({{count}} gesetzt).',
+        tooLong:
+          'Das längste key=value jedes Schlüssels, mit # verbunden, hat {{length}} Zeichen; höchstens 69 sind erlaubt.',
+      },
+      footnote:
+        "Werte werden an der Gruppe als key:value-Einschränkungen gespeichert. Site-Einschränkungen (Einträge ohne ':') ändert dieser Bereich nicht.",
+    },
     plurals: {
       groups: {
         singular: 'Gruppe',
