@@ -24,7 +24,7 @@ const HISTORY_ROWS_PER_PAGE_OPTIONS = [10, 20, 50]
 
 /**
  * The quote's history as the storefront shows it: the request and every
- * status change with who made it, the status and the comment. A reason is
+ * status change and comment with who made it, the status and the comment. A reason is
  * appended to the comment in brackets, as in the storefront.
  */
 const QuotesTabHistory = ({ className = '', quote }: QuotesTabHistoryProps) => {
@@ -74,14 +74,17 @@ const QuotesTabHistory = ({ className = '', quote }: QuotesTabHistoryProps) => {
       {
         columnKey: 'event',
         header: t('quotes.tabs.history.event'),
-        body: (row: QuoteHistoryRow) =>
-          row.kind === 'created'
-            ? t('quotes.tabs.history.initialRequest')
-            : t('quotes.tabs.history.statusChanged', {
-                status: t(`quotes.status.${row.status}`, {
-                  defaultValue: row.status,
-                }),
-              }),
+        body: (row: QuoteHistoryRow) => {
+          if (row.kind === 'created')
+            return t('quotes.tabs.history.initialRequest')
+          if (row.kind === 'comment')
+            return t('quotes.tabs.history.commentAdded')
+          return t('quotes.tabs.history.statusChanged', {
+            status: t(`quotes.status.${row.status}`, {
+              defaultValue: row.status,
+            }),
+          })
+        },
       },
       {
         columnKey: 'changedBy',

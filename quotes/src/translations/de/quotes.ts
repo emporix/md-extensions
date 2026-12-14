@@ -186,6 +186,7 @@ export default {
       comment: 'Kommentar',
       initialRequest: 'Erste Angebotsanfrage',
       statusChanged: 'Status geändert zu {{status}}',
+      commentAdded: 'Kommentar hinzugefügt',
       loadError: 'Der Angebotsverlauf konnte nicht geladen werden',
     },
     approval: {

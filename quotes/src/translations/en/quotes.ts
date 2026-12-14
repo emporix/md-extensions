@@ -180,6 +180,7 @@ export default {
       comment: 'Comment',
       initialRequest: 'Initial Quote Request',
       statusChanged: 'Status Changed to {{status}}',
+      commentAdded: 'Comment added',
       loadError: 'The quote history could not be loaded',
     },
     approval: {

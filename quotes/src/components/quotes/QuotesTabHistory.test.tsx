@@ -110,6 +110,38 @@ describe('QuotesTabHistory', () => {
     expect(screen.getByText('PROVIDED PRICE TO HIGH')).toBeTruthy()
   })
 
+  it('shows a comment row with its event label and comment text', async () => {
+    quotesApi.getQuoteHistory.mockResolvedValue([
+      {
+        id: 'c1',
+        path: '/comment',
+        newValue: { employeeComment: 'Is a bulk discount possible?' },
+        userFirstName: 'Anna',
+        userLastName: 'Morales',
+        userType: 'CUSTOMER',
+        modifiedAt: '2026-11-27T11:30:00.000Z',
+      },
+    ])
+    renderTab()
+
+    expect(await screen.findByText('Comment added')).toBeTruthy()
+    expect(screen.getByText('Is a bulk discount possible?')).toBeTruthy()
+    expect(screen.getByText('Anna Morales (CUSTOMER)')).toBeTruthy()
+  })
+
+  it('shows the customer comment on the request row', async () => {
+    quotesApi.getQuoteHistory.mockResolvedValue([])
+    render(
+      <DashboardProvider appState={appState}>
+        <QuotesTabHistory
+          quote={{ ...quote, customerComment: 'Please hurry' }}
+        />
+      </DashboardProvider>
+    )
+
+    expect(await screen.findByText('Please hurry')).toBeTruthy()
+  })
+
   it('shows the request alone while there is no status change', async () => {
     quotesApi.getQuoteHistory.mockResolvedValue([])
     renderTab()
