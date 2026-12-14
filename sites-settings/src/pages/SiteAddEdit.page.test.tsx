@@ -7,11 +7,11 @@ import {
   createSiteCall,
   getSiteCall,
   listCountriesCall,
+  listCurrenciesCall,
   listPaymentModesCall,
   patchSiteCall,
   updateSiteCall,
 } from '@emporix/api-calls/next'
-import { fetchCurrencies } from '@emporix/api-calls'
 import type { TabItem } from '@emporix/component-library'
 import i18n from '../translations/i18n'
 import { EmployeeDomains } from '../configs/accessControls'
@@ -47,6 +47,7 @@ vi.mock('@emporix/api-calls/next', () => ({
   patchSiteCall: vi.fn(),
   deleteSiteCall: vi.fn(),
   listCountriesCall: vi.fn(),
+  listCurrenciesCall: vi.fn(),
   listPaymentModesCall: vi.fn(),
   fetchAll: vi.fn(
     async (
@@ -55,11 +56,6 @@ vi.mock('@emporix/api-calls/next', () => ({
       options: unknown
     ) => (await list(params, options)).values
   ),
-}))
-
-vi.mock('@emporix/api-calls', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@emporix/api-calls')>()),
-  fetchCurrencies: vi.fn(),
 }))
 
 vi.mock('../context/PermissionsProvider', () => ({
@@ -194,10 +190,13 @@ describe('Site add / edit', () => {
     vi.mocked(listPaymentModesCall).mockResolvedValue([
       { id: 'pm1', code: 'INVOICE', active: true, provider: 'INVOICE' },
     ] as never)
-    vi.mocked(fetchCurrencies).mockResolvedValue([
-      { code: 'EUR', name: { en: 'Euro' } },
-      { code: 'PLN', name: { en: 'Zloty' } },
-    ] as never)
+    vi.mocked(listCurrenciesCall).mockResolvedValue({
+      values: [
+        { code: 'EUR', name: { en: 'Euro' } },
+        { code: 'PLN', name: { en: 'Zloty' } },
+      ],
+      totalRecords: 2,
+    } as never)
   })
 
   afterEach(() => {
