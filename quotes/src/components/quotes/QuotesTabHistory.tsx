@@ -5,7 +5,7 @@ import {
   type DataTableColumnProps,
 } from '@emporix/component-library'
 import { useQuotesApi } from '../../hooks/api/quotes'
-import { useLocalizedValue } from '../../hooks/useLocalizedValue'
+import { useDashboardContext } from '../../context/Dashboard.context'
 import {
   buildQuoteHistoryRows,
   type QuoteHistoryRow,
@@ -24,13 +24,13 @@ const HISTORY_ROWS_PER_PAGE_OPTIONS = [10, 20, 50]
 
 /**
  * The quote's history as the storefront shows it: the request and every
- * status change and comment with who made it, the status and the comment. A reason is
- * appended to the comment in brackets, as in the storefront.
+ * status change and comment with who made it, the status and the comment. A reason
+ * is shown in its own column (its message when it has no code), not in the comment.
  */
 const QuotesTabHistory = ({ className = '', quote }: QuotesTabHistoryProps) => {
   const { t, i18n } = useTranslation()
   const { getQuoteHistory } = useQuotesApi()
-  const { getContentLangValue } = useLocalizedValue()
+  const { contentLanguage } = useDashboardContext()
   const [rows, setRows] = useState<QuoteHistoryRow[]>([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
@@ -101,22 +101,18 @@ const QuotesTabHistory = ({ className = '', quote }: QuotesTabHistoryProps) => {
         columnKey: 'reason',
         header: t('quotes.tabs.general.reason'),
         body: (row: QuoteHistoryRow) =>
-          formatQuoteReasonCode(row.reasonCode) || NOTHING,
+          formatQuoteReasonCode(row.reasonCode) ||
+          row.reason?.[contentLanguage]?.trim() ||
+          NOTHING,
       },
       {
         columnKey: 'comment',
         header: t('quotes.tabs.history.comment'),
-        body: (row: QuoteHistoryRow) => {
-          const reason = row.reason ? getContentLangValue(row.reason) : ''
-          if (!row.comment && !reason) return NOTHING
-          return [row.comment, reason && `(${reason})`]
-            .filter(Boolean)
-            .join(' ')
-        },
+        body: (row: QuoteHistoryRow) => row.comment || NOTHING,
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` follows i18n.language
-    [i18n.language, getContentLangValue]
+    [i18n.language, contentLanguage]
   )
 
   if (failed) {
