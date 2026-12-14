@@ -928,7 +928,7 @@ const TRANSLATIONS_EN = {
   select_event_scopes: 'Select event scopes',
   event_scopes_load_error: 'Failed to load IAM scopes.',
   event_scopes_tooltip:
-    'IAM scopes used to obtain an Emporix token when this agent runs from a Commerce Event. When left empty then the agent does not receive emporix-token.',
+    'IAM scopes for the Emporix token this agent gets when a Commerce Event triggers it. When set, in these runs the agent can only use tools these scopes allow, on predefined MCP servers and in Cloud Functions, and it does not run if the token cannot be obtained. When empty, in these runs predefined MCP servers use their built-in permissions for the tools you selected, including tools that change data, and Cloud Functions get no emporix-token.',
 
   commerce_filter_tab_form: 'Filter',
   commerce_filter_tab_json: 'Condition',

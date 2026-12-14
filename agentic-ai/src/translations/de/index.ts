@@ -940,7 +940,7 @@ const TRANSLATIONS_DE = {
   select_event_scopes: 'Event-Bereiche auswählen',
   event_scopes_load_error: 'IAM-Berechtigungen konnten nicht geladen werden.',
   event_scopes_tooltip:
-    'IAM-Berechtigungen, mit denen bei einem Commerce-Ereignis ein Emporix-Token für den Agenten geholt wird. Wenn leer, erhält der Agent kein emporix-token.',
+    'IAM-Berechtigungen für das Emporix-Token, das der Agent erhält, wenn ein Commerce-Ereignis ihn auslöst. Wenn gesetzt, kann der Agent bei diesen Ausführungen nur Tools nutzen, die diese Berechtigungen erlauben, auf vordefinierten MCP-Servern und in Cloud Functions, und er läuft nicht, wenn das Token nicht geholt werden kann. Wenn leer, nutzen vordefinierte MCP-Server bei diesen Ausführungen ihre eingebauten Berechtigungen für die ausgewählten Tools, auch für Tools, die Daten ändern, und Cloud Functions erhalten kein emporix-token.',
 
   commerce_filter_tab_form: 'Filter',
   commerce_filter_tab_json: 'Bedingung',

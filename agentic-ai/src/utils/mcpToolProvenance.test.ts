@@ -84,6 +84,17 @@ describe('mcp tool provenance index', () => {
     ).toBeUndefined()
   })
 
+  it('removes only provenance and leaves the input unchanged when no entry survives', () => {
+    const mixins = {
+      provenance: { entries: [entry('gen-1', ['tools[0]'])] },
+      other: 1,
+    }
+    const before = structuredClone(mixins)
+
+    expect(rebaseStoredToolProvenance(mixins, ['a'], [])).toEqual({ other: 1 })
+    expect(mixins).toEqual(before)
+  })
+
   it('drops entries without aiGeneratedFields and keeps surviving tool entries', () => {
     const mixins = {
       provenance: {
@@ -95,9 +106,7 @@ describe('mcp tool provenance index', () => {
       },
     }
 
-    expect(
-      rebaseStoredToolProvenance(mixins, ['tool-a'], ['tool-a'])
-    ).toEqual({
+    expect(rebaseStoredToolProvenance(mixins, ['tool-a'], ['tool-a'])).toEqual({
       provenance: { entries: [entry('gen-10', ['tools[0]'])] },
     })
   })
