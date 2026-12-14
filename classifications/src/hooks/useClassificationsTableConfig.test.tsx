@@ -4,25 +4,21 @@
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
-import {
-  fetchSingleConfiguration,
-  updateSingleConfiguration,
-} from '@emporix/api-calls'
+import { getConfigurationCall } from '@emporix/api-calls/next'
+import { upsertConfiguration } from '@emporix/api-calls/platform'
 import { DashboardProvider } from '../context/Dashboard.context'
 import { RefreshValuesProvider } from '../context/RefreshValuesProvider'
 import { useClassificationsTableConfig } from './useClassificationsTableConfig'
 
-vi.mock('@emporix/api-calls', async () => {
-  const actual =
-    await vi.importActual<typeof import('@emporix/api-calls')>(
-      '@emporix/api-calls'
-    )
-  return {
-    ...actual,
-    fetchSingleConfiguration: vi.fn(),
-    updateSingleConfiguration: vi.fn(),
-  }
-})
+vi.mock('@emporix/api-calls/next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/next')>()),
+  getConfigurationCall: vi.fn(),
+}))
+
+vi.mock('@emporix/api-calls/platform', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/platform')>()),
+  upsertConfiguration: vi.fn(),
+}))
 
 const storedMixins = [
   { key: 'seo.title', label: { en: 'Title' }, type: 'TEXT' },
@@ -61,7 +57,7 @@ describe('useClassificationsTableConfig', () => {
   })
 
   it('reads the ext_classifications preference with its own request', async () => {
-    vi.mocked(fetchSingleConfiguration).mockResolvedValue(
+    vi.mocked(getConfigurationCall).mockResolvedValue(
       stored({ columns: storedColumns })
     )
     const { result } = renderHook(() => useClassificationsTableConfig(), {
@@ -71,18 +67,17 @@ describe('useClassificationsTableConfig', () => {
     await waitFor(() =>
       expect(result.current.visibleColumns).toEqual(storedColumns)
     )
-    expect(fetchSingleConfiguration).toHaveBeenCalledWith(
-      'tnt',
-      'ext_classifications'
-    )
+    expect(getConfigurationCall).toHaveBeenCalledWith('ext_classifications', {
+      tenant: 'tnt',
+    })
   })
 
   it('stores the preference in the MD shape and reads it back', async () => {
     const columns = [{ key: 'validFrom', label: 'Valid From', visible: true }]
-    vi.mocked(fetchSingleConfiguration)
+    vi.mocked(getConfigurationCall)
       .mockResolvedValueOnce(stored({ columns: storedColumns }))
       .mockResolvedValueOnce(stored({ columns }))
-    vi.mocked(updateSingleConfiguration).mockResolvedValue(true)
+    vi.mocked(upsertConfiguration).mockResolvedValue({} as never)
     const { result } = renderHook(() => useClassificationsTableConfig(), {
       wrapper,
     })
@@ -94,22 +89,19 @@ describe('useClassificationsTableConfig', () => {
       await result.current.saveTableConfig(columns)
     })
 
-    expect(updateSingleConfiguration).toHaveBeenCalledWith(
-      'tnt',
+    expect(upsertConfiguration).toHaveBeenCalledWith(
       'ext_classifications',
-      {
-        key: 'ext_classifications',
-        value: { table: { columns, mixins: [] } },
-      }
+      { value: { table: { columns, mixins: [] } } },
+      { tenant: 'tnt' }
     )
     expect(result.current.visibleColumns).toEqual(columns)
   })
 
   it('writes mixin columns stored by the built-in screen back unchanged', async () => {
-    vi.mocked(fetchSingleConfiguration).mockResolvedValue(
+    vi.mocked(getConfigurationCall).mockResolvedValue(
       stored({ columns: storedColumns, mixins: storedMixins })
     )
-    vi.mocked(updateSingleConfiguration).mockResolvedValue(true)
+    vi.mocked(upsertConfiguration).mockResolvedValue({} as never)
     const { result } = renderHook(() => useClassificationsTableConfig(), {
       wrapper,
     })
@@ -122,29 +114,28 @@ describe('useClassificationsTableConfig', () => {
       await result.current.saveTableConfig(columns)
     })
 
-    expect(updateSingleConfiguration).toHaveBeenCalledWith(
-      'tnt',
+    expect(upsertConfiguration).toHaveBeenCalledWith(
       'ext_classifications',
-      {
-        key: 'ext_classifications',
-        value: { table: { columns, mixins: storedMixins } },
-      }
+      { value: { table: { columns, mixins: storedMixins } } },
+      { tenant: 'tnt' }
     )
   })
 
   it('shows every column when nothing is stored yet', async () => {
-    vi.mocked(fetchSingleConfiguration).mockRejectedValue(notFound())
+    vi.mocked(getConfigurationCall).mockRejectedValue(notFound())
     const { result } = renderHook(() => useClassificationsTableConfig(), {
       wrapper,
     })
 
-    await waitFor(() => expect(fetchSingleConfiguration).toHaveBeenCalled())
+    await waitFor(() => expect(getConfigurationCall).toHaveBeenCalled())
     expect(result.current.visibleColumns).toEqual([])
   })
 
   it('drops the preference of the previous tenant', async () => {
-    vi.mocked(fetchSingleConfiguration).mockImplementation(async (tenant) =>
-      tenant === 'tnt' ? stored({ columns: storedColumns }) : stored({})
+    vi.mocked(getConfigurationCall).mockImplementation(async (_key, options) =>
+      options?.tenant === 'tnt'
+        ? stored({ columns: storedColumns })
+        : stored({})
     )
     const { result, rerender } = renderHook(
       () => useClassificationsTableConfig(),
@@ -158,11 +149,51 @@ describe('useClassificationsTableConfig', () => {
     rerender()
 
     await waitFor(() =>
-      expect(fetchSingleConfiguration).toHaveBeenCalledWith(
-        'other',
-        'ext_classifications'
-      )
+      expect(getConfigurationCall).toHaveBeenCalledWith('ext_classifications', {
+        tenant: 'other',
+      })
     )
     await waitFor(() => expect(result.current.visibleColumns).toEqual([]))
+  })
+
+  it('does not reload the old tenant when a save ends after the switch', async () => {
+    vi.mocked(getConfigurationCall).mockImplementation(async (_key, options) =>
+      options?.tenant === 'tnt'
+        ? stored({ columns: storedColumns })
+        : stored({})
+    )
+    let finishSave = () => {}
+    vi.mocked(upsertConfiguration).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishSave = () => resolve({} as never)
+        })
+    )
+    const { result, rerender } = renderHook(
+      () => useClassificationsTableConfig(),
+      { wrapper }
+    )
+    await waitFor(() =>
+      expect(result.current.visibleColumns).toEqual(storedColumns)
+    )
+
+    let saved = Promise.resolve()
+    act(() => {
+      saved = result.current.saveTableConfig([])
+    })
+    tenantRef.current = 'other'
+    rerender()
+    await waitFor(() => expect(result.current.visibleColumns).toEqual([]))
+    await act(async () => {
+      finishSave()
+      await saved
+    })
+
+    expect(getConfigurationCall).toHaveBeenCalledTimes(2)
+    expect(getConfigurationCall).toHaveBeenLastCalledWith(
+      'ext_classifications',
+      { tenant: 'other' }
+    )
+    expect(result.current.visibleColumns).toEqual([])
   })
 })

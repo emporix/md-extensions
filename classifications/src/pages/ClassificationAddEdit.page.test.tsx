@@ -19,14 +19,14 @@ import {
   useLocation,
 } from 'react-router'
 import {
-  createNewCategory,
-  fetchCategory,
-  getCategoryParentsCall,
+  createCategoryCall,
+  getCategoryCall,
   getSchemaCall,
-  getSchemasCall,
-  modifyCategory,
+  listCategoryParentsCall,
+  listSchemasCall,
   rebuildCategoryTreeCall,
-} from '@emporix/api-calls'
+  upsertCategoryCall,
+} from '@emporix/api-calls/next'
 import i18n from '../translations/i18n'
 import { EmployeeDomains } from '../configs/accessControls'
 import { DashboardProvider } from '../context/Dashboard.context'
@@ -40,22 +40,16 @@ const toast = vi.hoisted(() => ({
 }))
 const permissions = vi.hoisted(() => ({ granted: [] as string[] }))
 
-vi.mock('@emporix/api-calls', async () => {
-  const actual =
-    await vi.importActual<typeof import('@emporix/api-calls')>(
-      '@emporix/api-calls'
-    )
-  return {
-    ...actual,
-    fetchCategory: vi.fn(),
-    createNewCategory: vi.fn(),
-    modifyCategory: vi.fn(),
-    getCategoryParentsCall: vi.fn(),
-    rebuildCategoryTreeCall: vi.fn(),
-    getSchemasCall: vi.fn(),
-    getSchemaCall: vi.fn(),
-  }
-})
+vi.mock('@emporix/api-calls/next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/next')>()),
+  getCategoryCall: vi.fn(),
+  createCategoryCall: vi.fn(),
+  upsertCategoryCall: vi.fn(),
+  listCategoryParentsCall: vi.fn(),
+  rebuildCategoryTreeCall: vi.fn(),
+  listSchemasCall: vi.fn(),
+  getSchemaCall: vi.fn(),
+}))
 
 vi.mock('../context/PermissionsProvider', () => ({
   usePermissions: () => ({
@@ -276,21 +270,22 @@ describe('Classification add / edit', () => {
       EmployeeDomains.CATEGORIES_VIEWER,
       EmployeeDomains.CATEGORIES_MANAGER,
     ]
-    vi.mocked(fetchCategory).mockResolvedValue(loaded as never)
-    vi.mocked(createNewCategory).mockResolvedValue('drills')
-    vi.mocked(modifyCategory).mockResolvedValue({} as never)
+    vi.mocked(getCategoryCall).mockResolvedValue(loaded as never)
+    vi.mocked(createCategoryCall).mockResolvedValue({ id: 'drills' })
+    vi.mocked(upsertCategoryCall).mockResolvedValue(undefined)
     vi.mocked(rebuildCategoryTreeCall).mockResolvedValue({} as never)
-    vi.mocked(getSchemasCall).mockResolvedValue([toolsSchema] as never)
+    vi.mocked(listSchemasCall).mockResolvedValue({
+      values: [toolsSchema],
+      totalRecords: 1,
+    } as never)
     vi.mocked(getSchemaCall).mockResolvedValue(oldToolsSchema as never)
     // `machines` and `garden` are roots (404); everything else hangs below `machines`.
-    vi.mocked(getCategoryParentsCall).mockImplementation(
-      async (_tenant, id) => {
-        if (id === 'machines' || id === 'garden') {
-          throw { response: { status: 404 } }
-        }
-        return [{ id: 'machines' }] as never
+    vi.mocked(listCategoryParentsCall).mockImplementation(async (id) => {
+      if (id === 'machines' || id === 'garden') {
+        throw { response: { status: 404 } }
       }
-    )
+      return { values: [{ id: 'machines' }], totalRecords: 1 } as never
+    })
     fetchMock.mockResolvedValue({ json: async () => ownSchema })
     vi.stubGlobal('fetch', fetchMock)
   })
@@ -313,18 +308,26 @@ describe('Classification add / edit', () => {
       fireEvent.click(button('classification-save'))
 
       await waitFor(() => expect(location()).toBe('/drills'))
-      expect(createNewCategory).toHaveBeenCalledWith('tnt', {
-        localizedName: { en: 'Drills' },
-        code: 'DRL',
-        localizedDescription: { en: 'All drills' },
-        position: 0,
-        published: true,
-        ownClassificationMixins: [],
-        type: 'CLASSIFICATION',
-      })
+      expect(createCategoryCall).toHaveBeenCalledWith(
+        {
+          localizedName: { en: 'Drills' },
+          code: 'DRL',
+          localizedDescription: { en: 'All drills' },
+          position: 0,
+          published: true,
+          ownClassificationMixins: [],
+          type: 'CLASSIFICATION',
+        },
+        { publish: true },
+        { tenant: 'tnt' }
+      )
       // Scenario 12: created without a parent, so it is its own root.
-      expect(rebuildCategoryTreeCall).toHaveBeenCalledWith('tnt', 'drills')
-      expect(getCategoryParentsCall).not.toHaveBeenCalled()
+      expect(rebuildCategoryTreeCall).toHaveBeenCalledWith(
+        'drills',
+        { showUnpublished: true },
+        { tenant: 'tnt' }
+      )
+      expect(listCategoryParentsCall).not.toHaveBeenCalled()
       expect(toast.showSuccess).toHaveBeenCalledWith(
         'Classification created successfully'
       )
@@ -344,7 +347,7 @@ describe('Classification add / edit', () => {
     })
 
     it('creates nothing and reports the conflict for a code that exists', async () => {
-      vi.mocked(createNewCategory).mockRejectedValue({
+      vi.mocked(createCategoryCall).mockRejectedValue({
         response: { status: 409, data: { message: 'Conflict' } },
       })
       renderDetail('/add')
@@ -365,7 +368,7 @@ describe('Classification add / edit', () => {
     })
 
     it('reports the server message when creating fails for another reason', async () => {
-      vi.mocked(createNewCategory).mockRejectedValue({
+      vi.mocked(createCategoryCall).mockRejectedValue({
         response: { status: 400, data: { message: 'Code is too long' } },
       })
       renderDetail('/add')
@@ -402,7 +405,11 @@ describe('Classification add / edit', () => {
       renderDetail('/drills')
       await screen.findByText('Drills')
 
-      expect(fetchCategory).toHaveBeenCalledWith('tnt', 'drills')
+      expect(getCategoryCall).toHaveBeenCalledWith(
+        'drills',
+        { showUnpublished: true },
+        { tenant: 'tnt' }
+      )
       expect(inputIn('classification-name').value).toBe('Drills')
       expect(inputIn('classification-code').value).toBe('DRL')
       expect(inputIn('classification-code').readOnly).toBe(true)
@@ -418,20 +425,21 @@ describe('Classification add / edit', () => {
 
     it('updates a moved classification and rebuilds the old and the new root', async () => {
       // Once saved, `drills` hangs below its new parent `garden`, a root itself.
-      vi.mocked(getCategoryParentsCall).mockImplementation(
-        async (_tenant, id) => {
-          if (id === 'machines' || id === 'garden') {
-            throw { response: { status: 404 } }
-          }
-          return [
+      vi.mocked(listCategoryParentsCall).mockImplementation(async (id) => {
+        if (id === 'machines' || id === 'garden') {
+          throw { response: { status: 404 } }
+        }
+        return {
+          values: [
             {
-              id: vi.mocked(modifyCategory).mock.calls.length
+              id: vi.mocked(upsertCategoryCall).mock.calls.length
                 ? 'garden'
                 : 'machines',
             },
-          ] as never
-        }
-      )
+          ],
+          totalRecords: 1,
+        } as never
+      })
       renderDetail('/drills')
       await screen.findByText('Drills')
 
@@ -445,25 +453,30 @@ describe('Classification add / edit', () => {
           'Classification updated successfully'
         )
       )
-      expect(modifyCategory).toHaveBeenCalledWith('tnt', {
-        id: 'drills',
-        code: 'DRL',
-        localizedName: { en: 'Power drills' },
-        localizedDescription: { en: 'All drills' },
-        parentId: 'garden',
-        position: 3,
-        published: true,
-        type: 'CLASSIFICATION',
-        metadata: { version: 7 },
-        ownClassificationMixins: [],
-      })
+      expect(upsertCategoryCall).toHaveBeenCalledWith(
+        'drills',
+        {
+          id: 'drills',
+          code: 'DRL',
+          localizedName: { en: 'Power drills' },
+          localizedDescription: { en: 'All drills' },
+          parentId: 'garden',
+          position: 3,
+          published: true,
+          type: 'CLASSIFICATION',
+          metadata: { version: 7 },
+          ownClassificationMixins: [],
+        },
+        { publish: true },
+        { tenant: 'tnt' }
+      )
       const rebuilt = vi
         .mocked(rebuildCategoryTreeCall)
-        .mock.calls.map(([, root]) => root)
+        .mock.calls.map(([root]) => root)
       // The new root of `drills` first, then its old parent `machines` (a root).
       expect(rebuilt).toEqual(['garden', 'machines'])
       // The page reloads the saved classification and is clean again.
-      await waitFor(() => expect(fetchCategory).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(getCategoryCall).toHaveBeenCalledTimes(2))
       await waitFor(() =>
         expect(button('classification-save').disabled).toBe(true)
       )
@@ -482,8 +495,8 @@ describe('Classification add / edit', () => {
       await saveEnabled()
       fireEvent.click(button('classification-save'))
 
-      await waitFor(() => expect(modifyCategory).toHaveBeenCalled())
-      expect(vi.mocked(modifyCategory).mock.calls[0][1]).toMatchObject({
+      await waitFor(() => expect(upsertCategoryCall).toHaveBeenCalled())
+      expect(vi.mocked(upsertCategoryCall).mock.calls[0][1]).toMatchObject({
         id: 'drills',
         position: 8,
       })
@@ -492,7 +505,7 @@ describe('Classification add / edit', () => {
     // Scenario 12 (COP-7480): a classification without a parent is its own
     // root, and the service answers a request for its parents with 404.
     it('rebuilds a top-level classification without asking for its parents', async () => {
-      vi.mocked(fetchCategory).mockResolvedValue({
+      vi.mocked(getCategoryCall).mockResolvedValue({
         ...loaded,
         parentId: undefined,
       } as never)
@@ -505,8 +518,12 @@ describe('Classification add / edit', () => {
 
       await waitFor(() => expect(toast.showSuccess).toHaveBeenCalled())
       expect(rebuildCategoryTreeCall).toHaveBeenCalledTimes(1)
-      expect(rebuildCategoryTreeCall).toHaveBeenCalledWith('tnt', 'drills')
-      expect(getCategoryParentsCall).not.toHaveBeenCalled()
+      expect(rebuildCategoryTreeCall).toHaveBeenCalledWith(
+        'drills',
+        { showUnpublished: true },
+        { tenant: 'tnt' }
+      )
+      expect(listCategoryParentsCall).not.toHaveBeenCalled()
     })
 
     // Scenario 12
@@ -521,14 +538,14 @@ describe('Classification add / edit', () => {
       await waitFor(() => expect(toast.showSuccess).toHaveBeenCalled())
       const rebuilt = vi
         .mocked(rebuildCategoryTreeCall)
-        .mock.calls.map(([, root]) => root)
+        .mock.calls.map(([root]) => root)
       expect(rebuilt).toEqual(['drills', 'machines'])
       // Only the parent it left is looked up.
-      expect(getCategoryParentsCall).toHaveBeenCalledTimes(1)
-      expect(getCategoryParentsCall).toHaveBeenCalledWith(
-        'tnt',
+      expect(listCategoryParentsCall).toHaveBeenCalledTimes(1)
+      expect(listCategoryParentsCall).toHaveBeenCalledWith(
         'machines',
-        true
+        { showUnpublished: true },
+        { tenant: 'tnt' }
       )
     })
 
@@ -542,7 +559,11 @@ describe('Classification add / edit', () => {
 
       await waitFor(() => expect(toast.showSuccess).toHaveBeenCalled())
       expect(rebuildCategoryTreeCall).toHaveBeenCalledTimes(1)
-      expect(rebuildCategoryTreeCall).toHaveBeenCalledWith('tnt', 'machines')
+      expect(rebuildCategoryTreeCall).toHaveBeenCalledWith(
+        'machines',
+        { showUnpublished: true },
+        { tenant: 'tnt' }
+      )
     })
 
     it('warns once when the classification is saved but its tree cannot be rebuilt', async () => {
@@ -566,7 +587,7 @@ describe('Classification add / edit', () => {
     })
 
     it('reports a failed update and keeps the edits', async () => {
-      vi.mocked(modifyCategory).mockRejectedValue({
+      vi.mocked(upsertCategoryCall).mockRejectedValue({
         response: { status: 400, data: { message: 'Version conflict' } },
       })
       renderDetail('/drills')
@@ -587,7 +608,7 @@ describe('Classification add / edit', () => {
     })
 
     it('clears the validity dates when the classification is always valid', async () => {
-      vi.mocked(fetchCategory).mockResolvedValue({
+      vi.mocked(getCategoryCall).mockResolvedValue({
         ...loaded,
         validity: {
           from: '2026-01-01T00:00:00.000Z',
@@ -610,8 +631,8 @@ describe('Classification add / edit', () => {
       expect(inputIn('classification-valid-to').disabled).toBe(true)
       fireEvent.click(button('classification-save'))
 
-      await waitFor(() => expect(modifyCategory).toHaveBeenCalled())
-      const [, payload] = vi.mocked(modifyCategory).mock.calls[0]
+      await waitFor(() => expect(upsertCategoryCall).toHaveBeenCalled())
+      const [, payload] = vi.mocked(upsertCategoryCall).mock.calls[0]
       expect(payload).not.toHaveProperty('validity')
     })
 
@@ -624,9 +645,11 @@ describe('Classification add / edit', () => {
       fireEvent.click(button('classification-save'))
 
       await waitFor(() =>
-        expect(modifyCategory).toHaveBeenCalledWith(
-          'tnt',
-          expect.objectContaining({ id: 'drills', published: false })
+        expect(upsertCategoryCall).toHaveBeenCalledWith(
+          'drills',
+          expect.objectContaining({ id: 'drills', published: false }),
+          expect.anything(),
+          { tenant: 'tnt' }
         )
       )
     })
@@ -698,7 +721,10 @@ describe('Classification add / edit', () => {
       expect(inputIn('classification-schema-0-key').value).toBe(
         'newClassificationSchema'
       )
-      expect(getSchemasCall).toHaveBeenCalledWith('tnt', 'CLASSIFICATION')
+      expect(listSchemasCall).toHaveBeenCalledWith(
+        { type: 'CLASSIFICATION' },
+        { tenant: 'tnt' }
+      )
 
       fireEvent.click(toggle)
       expect(toggle.getAttribute('aria-expanded')).toBe('true')
@@ -717,7 +743,10 @@ describe('Classification add / edit', () => {
       expect(button('classification-save').disabled).toBe(true)
 
       await waitFor(() =>
-        expect(getSchemasCall).toHaveBeenCalledWith('tnt', 'CLASSIFICATION')
+        expect(listSchemasCall).toHaveBeenCalledWith(
+          { type: 'CLASSIFICATION' },
+          { tenant: 'tnt' }
+        )
       )
       selectOption('classification-schema-0-schema', 0)
 
@@ -755,8 +784,7 @@ describe('Classification add / edit', () => {
       fireEvent.click(button('classification-save'))
 
       await waitFor(() => expect(location()).toBe('/drills'))
-      expect(createNewCategory).toHaveBeenCalledWith(
-        'tnt',
+      expect(createCategoryCall).toHaveBeenCalledWith(
         expect.objectContaining({
           type: 'CLASSIFICATION',
           ownClassificationMixins: [
@@ -766,7 +794,9 @@ describe('Classification add / edit', () => {
               name: 'tools',
             },
           ],
-        })
+        }),
+        expect.anything(),
+        { tenant: 'tnt' }
       )
       expect(fetchMock).not.toHaveBeenCalled()
     })
@@ -807,8 +837,7 @@ describe('Classification add / edit', () => {
       fireEvent.click(button('classification-save'))
 
       await waitFor(() => expect(location()).toBe('/drills'))
-      expect(createNewCategory).toHaveBeenCalledWith(
-        'tnt',
+      expect(createCategoryCall).toHaveBeenCalledWith(
         expect.objectContaining({
           ownClassificationMixins: [
             {
@@ -817,7 +846,9 @@ describe('Classification add / edit', () => {
               name: 'mydrillkey_1',
             },
           ],
-        })
+        }),
+        expect.anything(),
+        { tenant: 'tnt' }
       )
     })
 
@@ -874,7 +905,7 @@ describe('Classification add / edit', () => {
       expect(keyError.textContent).toContain('Key must use a simple')
       expect(inputIn('classification-schema-0-key').value).toBe('')
       expect(button('classification-save').disabled).toBe(true)
-      expect(createNewCategory).not.toHaveBeenCalled()
+      expect(createCategoryCall).not.toHaveBeenCalled()
     })
 
     it('shows no attributes when the own schema cannot be read', async () => {
@@ -927,7 +958,7 @@ describe('Classification add / edit', () => {
       renderDetail('/add')
       fireEvent.click(button('classification-schema-add'))
       await screen.findByTestId('classification-schema-0-toggle')
-      await waitFor(() => expect(getSchemasCall).toHaveBeenCalled())
+      await waitFor(() => expect(listSchemasCall).toHaveBeenCalled())
       selectOption('classification-schema-0-schema', 0)
       await waitFor(() =>
         expect(inputIn('classification-schema-0-key').value).toBe('tools')
@@ -958,7 +989,7 @@ describe('Classification add / edit', () => {
     })
 
     it('removes a tile from the saved classification', async () => {
-      vi.mocked(fetchCategory).mockResolvedValue({
+      vi.mocked(getCategoryCall).mockResolvedValue({
         ...loaded,
         ownClassificationMixins: [
           { name: 'drill', required: true, schemaUrl: OWN_SCHEMA_URL },
@@ -987,9 +1018,11 @@ describe('Classification add / edit', () => {
       fireEvent.click(button('classification-save'))
 
       await waitFor(() =>
-        expect(modifyCategory).toHaveBeenCalledWith(
-          'tnt',
-          expect.objectContaining({ ownClassificationMixins: [] })
+        expect(upsertCategoryCall).toHaveBeenCalledWith(
+          'drills',
+          expect.objectContaining({ ownClassificationMixins: [] }),
+          expect.anything(),
+          { tenant: 'tnt' }
         )
       )
     })
@@ -1010,7 +1043,7 @@ describe('Classification add / edit', () => {
       screen.queryByTestId('classification-schema-0-version')
 
     beforeEach(() => {
-      vi.mocked(fetchCategory).mockResolvedValue(outdated as never)
+      vi.mocked(getCategoryCall).mockResolvedValue(outdated as never)
     })
 
     it('marks the tile with the new version and the tab with an alert', async () => {
@@ -1019,7 +1052,11 @@ describe('Classification add / edit', () => {
 
       await waitFor(() => expect(versionBadge()?.textContent).toBe('v2'))
       expect(tab('classification').textContent).toBe('Classification (!)')
-      expect(getSchemaCall).toHaveBeenCalledWith('tnt', 'tools', 1)
+      expect(getSchemaCall).toHaveBeenCalledWith(
+        'tools',
+        { version: 1 },
+        { tenant: 'tnt' }
+      )
       expect(inputIn('classification-schema-0-url').value).toBe(
         oldToolsSchema.metadata.url
       )
@@ -1086,8 +1123,8 @@ describe('Classification add / edit', () => {
       await saveEnabled()
       fireEvent.click(button('classification-save'))
       await waitFor(() =>
-        expect(modifyCategory).toHaveBeenCalledWith(
-          'tnt',
+        expect(upsertCategoryCall).toHaveBeenCalledWith(
+          'drills',
           expect.objectContaining({
             ownClassificationMixins: [
               {
@@ -1096,7 +1133,9 @@ describe('Classification add / edit', () => {
                 schemaUrl: toolsSchema.metadata.url,
               },
             ],
-          })
+          }),
+          expect.anything(),
+          { tenant: 'tnt' }
         )
       )
     })
@@ -1134,7 +1173,7 @@ describe('Classification add / edit', () => {
 
   describe('loading', () => {
     it('reports a classification that cannot be loaded and opens the list', async () => {
-      vi.mocked(fetchCategory).mockRejectedValue({
+      vi.mocked(getCategoryCall).mockRejectedValue({
         response: { status: 404, data: { message: 'Not found' } },
       })
       renderDetail('/missing')
@@ -1157,8 +1196,8 @@ describe('Classification add / edit', () => {
     })
 
     it('loads the other classification when the address changes', async () => {
-      vi.mocked(createNewCategory).mockResolvedValue('saws')
-      vi.mocked(fetchCategory).mockResolvedValue({
+      vi.mocked(createCategoryCall).mockResolvedValue({ id: 'saws' })
+      vi.mocked(getCategoryCall).mockResolvedValue({
         ...loaded,
         id: 'saws',
         code: 'SAW',
@@ -1172,7 +1211,11 @@ describe('Classification add / edit', () => {
 
       // The created classification replaces the entered values.
       await screen.findByText('Saws')
-      expect(fetchCategory).toHaveBeenCalledWith('tnt', 'saws')
+      expect(getCategoryCall).toHaveBeenCalledWith(
+        'saws',
+        { showUnpublished: true },
+        { tenant: 'tnt' }
+      )
       await waitFor(() =>
         expect(inputIn('classification-code').value).toBe('SAW')
       )
@@ -1184,7 +1227,7 @@ describe('Classification add / edit', () => {
   describe('viewer', () => {
     it('has every field read-only and cannot save or discard', async () => {
       permissions.granted = [EmployeeDomains.CATEGORIES_VIEWER]
-      vi.mocked(fetchCategory).mockResolvedValue({
+      vi.mocked(getCategoryCall).mockResolvedValue({
         ...loaded,
         ownClassificationMixins: [
           {

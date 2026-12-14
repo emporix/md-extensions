@@ -10,14 +10,14 @@ import {
   within,
 } from '@testing-library/react'
 import {
-  createNewCategory,
-  deleteSingleCategory,
-  fetchCategory,
-  getCategoryParentsCall,
-  getCategoryTreesCall,
+  createCategoryCall,
+  deleteCategoryCall,
+  getCategoryCall,
+  listCategoryParentsCall,
+  listCategoryTreesCall,
   patchCategoryCall,
   rebuildCategoryTreeCall,
-} from '@emporix/api-calls'
+} from '@emporix/api-calls/next'
 import i18n from '../../translations/i18n'
 import { EmployeeDomains } from '../../configs/accessControls'
 import { renderAt } from '../../test/renderWithRouter'
@@ -31,22 +31,16 @@ const toast = vi.hoisted(() => ({
 }))
 const permissions = vi.hoisted(() => ({ granted: [] as string[] }))
 
-vi.mock('@emporix/api-calls', async () => {
-  const actual =
-    await vi.importActual<typeof import('@emporix/api-calls')>(
-      '@emporix/api-calls'
-    )
-  return {
-    ...actual,
-    getCategoryTreesCall: vi.fn(),
-    rebuildCategoryTreeCall: vi.fn(),
-    getCategoryParentsCall: vi.fn(),
-    fetchCategory: vi.fn(),
-    patchCategoryCall: vi.fn(),
-    createNewCategory: vi.fn(),
-    deleteSingleCategory: vi.fn(),
-  }
-})
+vi.mock('@emporix/api-calls/next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/next')>()),
+  listCategoryTreesCall: vi.fn(),
+  rebuildCategoryTreeCall: vi.fn(),
+  listCategoryParentsCall: vi.fn(),
+  getCategoryCall: vi.fn(),
+  patchCategoryCall: vi.fn(),
+  createCategoryCall: vi.fn(),
+  deleteCategoryCall: vi.fn(),
+}))
 
 vi.mock('../../context/PermissionsProvider', () => ({
   usePermissions: () => ({
@@ -126,18 +120,21 @@ describe('Classifications tree view', () => {
       EmployeeDomains.CATEGORIES_VIEWER,
       EmployeeDomains.CATEGORIES_MANAGER,
     ]
-    vi.mocked(getCategoryTreesCall).mockResolvedValue(trees() as never)
+    vi.mocked(listCategoryTreesCall).mockResolvedValue(trees() as never)
     vi.mocked(rebuildCategoryTreeCall).mockImplementation(
-      async (_tenant, rootId) =>
+      async (rootId) =>
         (trees().find(({ id }) => id === rootId) ?? tree(rootId, 9)) as never
     )
-    vi.mocked(fetchCategory).mockImplementation(
-      async (_tenant, id) => ({ id, metadata: { version: 3 } }) as never
+    vi.mocked(getCategoryCall).mockImplementation(
+      async (id) => ({ id, metadata: { version: 3 } }) as never
     )
-    vi.mocked(patchCategoryCall).mockResolvedValue({} as never)
-    vi.mocked(createNewCategory).mockResolvedValue('new-id')
-    vi.mocked(getCategoryParentsCall).mockResolvedValue([])
-    vi.mocked(deleteSingleCategory).mockResolvedValue({})
+    vi.mocked(patchCategoryCall).mockResolvedValue()
+    vi.mocked(createCategoryCall).mockResolvedValue({ id: 'new-id' })
+    vi.mocked(listCategoryParentsCall).mockResolvedValue({
+      values: [],
+      totalRecords: 0,
+    })
+    vi.mocked(deleteCategoryCall).mockResolvedValue()
   })
 
   afterEach(() => {
@@ -154,9 +151,10 @@ describe('Classifications tree view', () => {
     expect(
       within(screen.getByTestId('categories-tree')).getByText('Shirts')
     ).toBeTruthy()
-    expect(getCategoryTreesCall).toHaveBeenCalledWith('tnt', {
-      type: 'CLASSIFICATION',
-    })
+    expect(listCategoryTreesCall).toHaveBeenCalledWith(
+      { type: 'CLASSIFICATION', showUnpublished: true },
+      { tenant: 'tnt' }
+    )
     expect(inputIn('category-panel-code').value).toBe('SHOES')
   })
 
@@ -195,12 +193,21 @@ describe('Classifications tree view', () => {
     await waitFor(() =>
       expect(toast.showSuccess).toHaveBeenCalledWith('Updated category!')
     )
-    expect(patchCategoryCall).toHaveBeenCalledWith('tnt', {
-      id: 'shoes',
-      localizedName: { en: 'Sneakers' },
-      metadata: { version: 3 },
-    })
-    expect(rebuildCategoryTreeCall).toHaveBeenCalledWith('tnt', 'clothes')
+    expect(patchCategoryCall).toHaveBeenCalledWith(
+      'shoes',
+      {
+        id: 'shoes',
+        localizedName: { en: 'Sneakers' },
+        metadata: { version: 3 },
+      },
+      { publish: undefined },
+      { tenant: 'tnt' }
+    )
+    expect(rebuildCategoryTreeCall).toHaveBeenCalledWith(
+      'clothes',
+      { showUnpublished: true },
+      { tenant: 'tnt' }
+    )
   })
 
   it('reports a quick edit that could not be saved', async () => {
@@ -256,28 +263,41 @@ describe('Classifications tree view', () => {
     fireEvent.click(panelButton('new-category-create'))
 
     await waitFor(() =>
-      expect(createNewCategory).toHaveBeenCalledWith('tnt', {
-        code: 'BOOTS',
-        localizedName: { en: 'Boots' },
-        localizedSlug: undefined,
-        localizedDescription: undefined,
-        // As on the full add page, a classification starts published.
-        published: true,
-        type: 'CLASSIFICATION',
-        parentId: 'clothes',
-        // shoes 0 | new | shirts 1: no gap, so the siblings are renumbered.
-        position: 1,
-      })
+      expect(createCategoryCall).toHaveBeenCalledWith(
+        {
+          code: 'BOOTS',
+          localizedName: { en: 'Boots' },
+          localizedSlug: undefined,
+          localizedDescription: undefined,
+          // As on the full add page, a classification starts published.
+          published: true,
+          type: 'CLASSIFICATION',
+          parentId: 'clothes',
+          // shoes 0 | new | shirts 1: no gap, so the siblings are renumbered.
+          position: 1,
+        },
+        { publish: true },
+        { tenant: 'tnt' }
+      )
     )
-    expect(patchCategoryCall).toHaveBeenCalledWith('tnt', {
-      id: 'shirts',
-      position: 2,
-      metadata: { version: 3 },
-    })
+    expect(patchCategoryCall).toHaveBeenCalledWith(
+      'shirts',
+      {
+        id: 'shirts',
+        position: 2,
+        metadata: { version: 3 },
+      },
+      { publish: undefined },
+      { tenant: 'tnt' }
+    )
     await waitFor(() =>
       expect(toast.showSuccess).toHaveBeenCalledWith('Created category!')
     )
-    expect(rebuildCategoryTreeCall).toHaveBeenCalledWith('tnt', 'clothes')
+    expect(rebuildCategoryTreeCall).toHaveBeenCalledWith(
+      'clothes',
+      { showUnpublished: true },
+      { tenant: 'tnt' }
+    )
     await waitFor(() =>
       expect(screen.getByTestId('search').textContent).toContain(
         'categoryId=new-id'
@@ -301,18 +321,23 @@ describe('Classifications tree view', () => {
     fireEvent.click(panelButton('new-category-create'))
 
     await waitFor(() =>
-      expect(createNewCategory).toHaveBeenCalledWith(
-        'tnt',
+      expect(createCategoryCall).toHaveBeenCalledWith(
         expect.objectContaining({
           code: 'FRUIT',
           type: 'CLASSIFICATION',
           parentId: 'food',
-        })
+        }),
+        { publish: true },
+        { tenant: 'tnt' }
       )
     )
     expect(patchCategoryCall).not.toHaveBeenCalled()
     await waitFor(() =>
-      expect(rebuildCategoryTreeCall).toHaveBeenCalledWith('tnt', 'food')
+      expect(rebuildCategoryTreeCall).toHaveBeenCalledWith(
+        'food',
+        { showUnpublished: true },
+        { tenant: 'tnt' }
+      )
     )
   })
 
@@ -333,21 +358,27 @@ describe('Classifications tree view', () => {
 
     // clothes 0 | new | food 1: no gap, so food moves down.
     await waitFor(() =>
-      expect(createNewCategory).toHaveBeenCalledWith(
-        'tnt',
+      expect(createCategoryCall).toHaveBeenCalledWith(
         expect.objectContaining({
           code: 'DRINKS',
           type: 'CLASSIFICATION',
           parentId: undefined,
           position: 1,
-        })
+        }),
+        { publish: true },
+        { tenant: 'tnt' }
       )
     )
-    expect(patchCategoryCall).toHaveBeenCalledWith('tnt', {
-      id: 'food',
-      position: 2,
-      metadata: { version: 3 },
-    })
+    expect(patchCategoryCall).toHaveBeenCalledWith(
+      'food',
+      {
+        id: 'food',
+        position: 2,
+        metadata: { version: 3 },
+      },
+      { publish: undefined },
+      { tenant: 'tnt' }
+    )
   })
 
   it('creates no classification without a code', async () => {
@@ -366,7 +397,7 @@ describe('Classifications tree view', () => {
         'Required'
       )
     ).toBeTruthy()
-    expect(createNewCategory).not.toHaveBeenCalled()
+    expect(createCategoryCall).not.toHaveBeenCalled()
   })
 
   it('deletes the selected classification after confirmation and clears the selection', async () => {
@@ -383,13 +414,21 @@ describe('Classifications tree view', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
 
     await waitFor(() =>
-      expect(deleteSingleCategory).toHaveBeenCalledWith('tnt', 'shoes', true)
+      expect(deleteCategoryCall).toHaveBeenCalledWith(
+        'shoes',
+        { withSubcategories: true },
+        { tenant: 'tnt' }
+      )
     )
     await waitFor(() =>
       expect(screen.getByTestId('search').textContent).toBe('?view=tree')
     )
     await waitFor(() =>
-      expect(rebuildCategoryTreeCall).toHaveBeenCalledWith('tnt', 'clothes')
+      expect(rebuildCategoryTreeCall).toHaveBeenCalledWith(
+        'clothes',
+        { showUnpublished: true },
+        { tenant: 'tnt' }
+      )
     )
     expect(
       within(screen.getByTestId('categories-tree')).queryByText('Shoes')
@@ -400,7 +439,7 @@ describe('Classifications tree view', () => {
   })
 
   it('reports a classification that could not be deleted and keeps it', async () => {
-    vi.mocked(deleteSingleCategory).mockRejectedValue(new Error('in use'))
+    vi.mocked(deleteCategoryCall).mockRejectedValue(new Error('in use'))
     renderTree('/?view=tree&categoryId=shoes')
     await screen.findByTestId('category-details-panel')
 
@@ -432,18 +471,23 @@ describe('Classifications tree view', () => {
     fireEvent.drop(contentOf('Food'), { dataTransfer: dataTransfer() })
 
     await waitFor(() =>
-      expect(patchCategoryCall).toHaveBeenCalledWith('tnt', {
-        id: 'shirts',
-        parentId: 'food',
-        metadata: { version: 3 },
-      })
+      expect(patchCategoryCall).toHaveBeenCalledWith(
+        'shirts',
+        {
+          id: 'shirts',
+          parentId: 'food',
+          metadata: { version: 3 },
+        },
+        { publish: undefined },
+        { tenant: 'tnt' }
+      )
     )
     expect(patchCategoryCall).toHaveBeenCalledTimes(1)
     await waitFor(() =>
       expect(
         vi
           .mocked(rebuildCategoryTreeCall)
-          .mock.calls.map(([, root]) => root)
+          .mock.calls.map(([root]) => root)
           .sort()
       ).toEqual(['clothes', 'food'])
     )
@@ -461,16 +505,26 @@ describe('Classifications tree view', () => {
 
     // No free position below 0, so both roots are renumbered.
     await waitFor(() => expect(patchCategoryCall).toHaveBeenCalledTimes(2))
-    expect(patchCategoryCall).toHaveBeenCalledWith('tnt', {
-      id: 'food',
-      position: 0,
-      metadata: { version: 3 },
-    })
-    expect(patchCategoryCall).toHaveBeenCalledWith('tnt', {
-      id: 'clothes',
-      position: 1,
-      metadata: { version: 3 },
-    })
+    expect(patchCategoryCall).toHaveBeenCalledWith(
+      'food',
+      {
+        id: 'food',
+        position: 0,
+        metadata: { version: 3 },
+      },
+      { publish: undefined },
+      { tenant: 'tnt' }
+    )
+    expect(patchCategoryCall).toHaveBeenCalledWith(
+      'clothes',
+      {
+        id: 'clothes',
+        position: 1,
+        metadata: { version: 3 },
+      },
+      { publish: undefined },
+      { tenant: 'tnt' }
+    )
   })
 
   it('lets a viewer neither drag, add, edit nor delete', async () => {
@@ -506,6 +560,6 @@ describe('Classifications tree view', () => {
     renderTree('/?view=tree')
 
     expect(await screen.findByText('No permissions')).toBeTruthy()
-    expect(getCategoryTreesCall).not.toHaveBeenCalled()
+    expect(listCategoryTreesCall).not.toHaveBeenCalled()
   })
 })
