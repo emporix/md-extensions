@@ -2,14 +2,14 @@ import { iconMap } from './agentHelpers'
 import humanRobotIdeaSvg from '../assets/agent-icons/human-robot-idea.svg?raw'
 import robotChecklistSvg from '../assets/agent-icons/robot-checklist.svg?raw'
 
-/** Makes the root <svg> fill its 1em box, as a Font Awesome glyph does: its own width and height are dropped. */
+/** Sizes the root <svg> 1em square, as tall as a Font Awesome glyph: its own width and height are dropped. */
 export const fitRoot = (svg: string): string =>
   svg.replace(/<svg\b[^>]*>/, (root) =>
     root
       .replace(/\s(?:width|height)="[^"]*"/g, '')
       .replace(
         '<svg',
-        '<svg style="width:100%;height:100%;display:block" aria-hidden="true"'
+        '<svg style="width:1em;height:1em;display:block" aria-hidden="true"'
       )
   )
 

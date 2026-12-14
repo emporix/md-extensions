@@ -14,14 +14,15 @@ export const AgentIcon: React.FC<AgentIconProps> = ({ icon, className }) => {
   const suffix = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const svg = icon ? svgIconMap[icon] : undefined
   if (svg) {
-    // Only bundled SVG assets reach this markup, never user input.
+    // Only bundled SVG assets reach this markup, never user input. The wrapper sets no size, so a class such as
+    // .agent-option-icon sizes its box as it does for a Font Awesome icon; the SVG stays 1em square and centred.
     return (
       <span
         className={className}
         style={{
-          display: 'inline-block',
-          width: '1em',
-          height: '1em',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
           verticalAlign: '-0.125em',
         }}
         dangerouslySetInnerHTML={{ __html: withUniqueIds(svg, suffix) }}

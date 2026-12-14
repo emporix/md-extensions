@@ -18,12 +18,12 @@ describe('agentIconKeys', () => {
 })
 
 describe('fitRoot', () => {
-  it('drops the root width and height and fills the box', () => {
+  it('drops the root width and height and sizes the icon 1em square', () => {
     const svg = fitRoot(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="64" height="64"><rect width="5" height="5"/></svg>'
     )
     expect(svg).toBe(
-      '<svg style="width:100%;height:100%;display:block" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="5" height="5"/></svg>'
+      '<svg style="width:1em;height:1em;display:block" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="5" height="5"/></svg>'
     )
   })
 })
