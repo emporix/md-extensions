@@ -3,11 +3,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
-import {
-  createNewCatalog,
-  fetchCatalog,
-  modifyCatalog,
-} from '@emporix/api-calls'
 import i18n from '../translations/i18n'
 import { EmployeeDomains } from '../configs/accessControls'
 import { renderAt } from '../test/renderWithRouter'
@@ -60,13 +55,36 @@ vi.mock('../components/mixins/useMixinsForm', () => ({
   },
 }))
 
-vi.mock('@emporix/api-calls', () => ({
-  fetchCatalogs: vi.fn(),
-  fetchCatalog: vi.fn(),
-  createNewCatalog: vi.fn(),
-  modifyCatalog: vi.fn(),
-  removeCatalog: vi.fn(),
+const catalogsApi = vi.hoisted(() => ({
+  getCatalog: vi.fn(),
+  createCatalog: vi.fn(),
+  updateCatalog: vi.fn(),
 }))
+
+// The page's view of the API: the hook bound to the host tenant, which the
+// mock passes first so the tests can check it. The hook's own test covers
+// the calls behind it.
+vi.mock('../hooks/api/catalogs', async () => {
+  const { useMemo } = await vi.importActual<typeof import('react')>('react')
+  const { useDashboardContext } = await vi.importActual<
+    typeof import('../context/Dashboard.context')
+  >('../context/Dashboard.context')
+  return {
+    useCatalogsApi: () => {
+      const { tenant } = useDashboardContext()
+      return useMemo(
+        () => ({
+          getCatalog: (arg: unknown) => catalogsApi.getCatalog(tenant, arg),
+          createCatalog: (arg: unknown) =>
+            catalogsApi.createCatalog(tenant, arg),
+          updateCatalog: (arg: unknown) =>
+            catalogsApi.updateCatalog(tenant, arg),
+        }),
+        [tenant]
+      )
+    },
+  }
+})
 
 vi.mock('../context/PermissionsProvider', () => ({
   usePermissions: () => ({
@@ -175,9 +193,11 @@ describe('Catalog add / edit', () => {
     await i18n.changeLanguage('en')
     window.location.hash = ''
     permissions.granted = [...allRights]
-    vi.mocked(fetchCatalog).mockResolvedValue(structuredClone(loaded) as never)
-    vi.mocked(createNewCatalog).mockResolvedValue('new-id')
-    vi.mocked(modifyCatalog).mockResolvedValue(true)
+    vi.mocked(catalogsApi.getCatalog).mockResolvedValue(
+      structuredClone(loaded) as never
+    )
+    vi.mocked(catalogsApi.createCatalog).mockResolvedValue('new-id')
+    vi.mocked(catalogsApi.updateCatalog).mockResolvedValue(true)
   })
 
   afterEach(() => {
@@ -189,7 +209,7 @@ describe('Catalog add / edit', () => {
     renderDetail('/summer')
 
     await waitFor(() => expect(idInput().value).toBe('summer'))
-    expect(fetchCatalog).toHaveBeenCalledWith('tenant-a', 'summer')
+    expect(catalogsApi.getCatalog).toHaveBeenCalledWith('tenant-a', 'summer')
     expect(nameInput().value).toBe('Summer')
     expect(descriptionInput().value).toBe('Summer goods')
     expect(idInput().disabled).toBe(true)
@@ -219,7 +239,7 @@ describe('Catalog add / edit', () => {
     await waitFor(() =>
       expect(screen.getByTestId('location').textContent).toBe('/new-id')
     )
-    expect(createNewCatalog).toHaveBeenCalledWith('tenant-a', {
+    expect(catalogsApi.createCatalog).toHaveBeenCalledWith('tenant-a', {
       id: 'autumn',
       name: { en: 'Autumn' },
       description: {},
@@ -239,10 +259,10 @@ describe('Catalog add / edit', () => {
     await waitFor(() => expect(saveButton().disabled).toBe(false))
     fireEvent.click(saveButton())
 
-    await waitFor(() => expect(createNewCatalog).toHaveBeenCalled())
-    expect(vi.mocked(createNewCatalog).mock.calls[0][1]).not.toHaveProperty(
-      'id'
-    )
+    await waitFor(() => expect(catalogsApi.createCatalog).toHaveBeenCalled())
+    expect(
+      vi.mocked(catalogsApi.createCatalog).mock.calls[0][1]
+    ).not.toHaveProperty('id')
   })
 
   it('keeps save disabled until a name exists in one language', async () => {
@@ -261,7 +281,9 @@ describe('Catalog add / edit', () => {
   })
 
   it('shows the generic error and keeps the values when create fails', async () => {
-    vi.mocked(createNewCatalog).mockRejectedValue(new Error('conflict'))
+    vi.mocked(catalogsApi.createCatalog).mockRejectedValue(
+      new Error('conflict')
+    )
     renderDetail('/add')
 
     type(idInput(), 'autumn')
@@ -281,7 +303,7 @@ describe('Catalog add / edit', () => {
   })
 
   it('shows the generic error and keeps the values when an update fails', async () => {
-    vi.mocked(modifyCatalog).mockRejectedValue(new Error('stale'))
+    vi.mocked(catalogsApi.updateCatalog).mockRejectedValue(new Error('stale'))
     renderDetail('/summer')
     await waitFor(() => expect(nameInput().value).toBe('Summer'))
 
@@ -321,7 +343,7 @@ describe('Catalog add / edit', () => {
         'Successfully updated catalog.'
       )
     )
-    expect(modifyCatalog).toHaveBeenCalledWith('tenant-a', {
+    expect(catalogsApi.updateCatalog).toHaveBeenCalledWith('tenant-a', {
       ...loaded,
       name: { en: 'Summer sale' },
       description: { en: 'Sale goods' },
@@ -329,15 +351,15 @@ describe('Catalog add / edit', () => {
       publishedSites: ['main', 'de'],
       visibility: { ...loaded.visibility, visible: false },
     })
-    await waitFor(() => expect(fetchCatalog).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(catalogsApi.getCatalog).toHaveBeenCalledTimes(2))
   })
 
-  it('sends the loaded mixins and metadata.mixins to modifyCatalog', async () => {
+  it('sends the loaded mixins and metadata.mixins to updateCatalog', async () => {
     const mixins = { aiProvenance: { source: 'ai', model: 'm1' } }
     const metadataMixins = {
       aiProvenance: 'https://example.test/ai-provenance.json',
     }
-    vi.mocked(fetchCatalog).mockResolvedValue(
+    vi.mocked(catalogsApi.getCatalog).mockResolvedValue(
       structuredClone({
         ...loaded,
         mixins,
@@ -351,8 +373,8 @@ describe('Catalog add / edit', () => {
     await waitFor(() => expect(saveButton().disabled).toBe(false))
     fireEvent.click(saveButton())
 
-    await waitFor(() => expect(modifyCatalog).toHaveBeenCalled())
-    const body = vi.mocked(modifyCatalog).mock.calls[0][1]
+    await waitFor(() => expect(catalogsApi.updateCatalog).toHaveBeenCalled())
+    const body = vi.mocked(catalogsApi.updateCatalog).mock.calls[0][1]
     expect(body.name).toEqual({ en: 'Summer sale' })
     expect(body.mixins).toEqual(mixins)
     expect(body.metadata.mixins).toEqual(metadataMixins)
@@ -370,14 +392,14 @@ describe('Catalog add / edit', () => {
     await waitFor(() => expect(saveButton().disabled).toBe(false))
     fireEvent.click(saveButton())
 
-    await waitFor(() => expect(modifyCatalog).toHaveBeenCalled())
-    expect(vi.mocked(modifyCatalog).mock.calls[0][1].visibility).toEqual(
-      loaded.visibility
-    )
+    await waitFor(() => expect(catalogsApi.updateCatalog).toHaveBeenCalled())
+    expect(
+      vi.mocked(catalogsApi.updateCatalog).mock.calls[0][1].visibility
+    ).toEqual(loaded.visibility)
   })
 
   it('shows empty date pickers and sends no date for a catalog without visibility dates', async () => {
-    vi.mocked(fetchCatalog).mockResolvedValue({
+    vi.mocked(catalogsApi.getCatalog).mockResolvedValue({
       ...structuredClone(loaded),
       visibility: { visible: true },
     } as never)
@@ -393,8 +415,10 @@ describe('Catalog add / edit', () => {
     await waitFor(() => expect(saveButton().disabled).toBe(false))
     fireEvent.click(saveButton())
 
-    await waitFor(() => expect(modifyCatalog).toHaveBeenCalled())
-    expect(vi.mocked(modifyCatalog).mock.calls[0][1].visibility).toEqual({
+    await waitFor(() => expect(catalogsApi.updateCatalog).toHaveBeenCalled())
+    expect(
+      vi.mocked(catalogsApi.updateCatalog).mock.calls[0][1].visibility
+    ).toEqual({
       visible: true,
     })
   })
@@ -471,7 +495,9 @@ describe('Catalog add / edit', () => {
   })
 
   it('goes back to the list with a translated error when the catalog cannot be loaded', async () => {
-    vi.mocked(fetchCatalog).mockRejectedValue({ response: { status: 404 } })
+    vi.mocked(catalogsApi.getCatalog).mockRejectedValue({
+      response: { status: 404 },
+    })
     renderDetail('/missing')
 
     await waitFor(() =>
@@ -484,21 +510,21 @@ describe('Catalog add / edit', () => {
   })
 
   it('loads a catalog whose id needs URL encoding and keeps the id in the update body', async () => {
-    vi.mocked(fetchCatalog).mockResolvedValue({
+    vi.mocked(catalogsApi.getCatalog).mockResolvedValue({
       ...structuredClone(loaded),
       id: 'a/b',
     } as never)
     renderDetail('/a%2Fb')
 
     await waitFor(() => expect(idInput().value).toBe('a/b'))
-    expect(fetchCatalog).toHaveBeenCalledWith('tenant-a', 'a%2Fb')
+    expect(catalogsApi.getCatalog).toHaveBeenCalledWith('tenant-a', 'a/b')
 
     type(nameInput(), 'Slash')
     await waitFor(() => expect(saveButton().disabled).toBe(false))
     fireEvent.click(saveButton())
 
     await waitFor(() =>
-      expect(modifyCatalog).toHaveBeenCalledWith(
+      expect(catalogsApi.updateCatalog).toHaveBeenCalledWith(
         'tenant-a',
         expect.objectContaining({ id: 'a/b' })
       )
@@ -513,13 +539,18 @@ describe('Catalog add / edit', () => {
         expect(screen.getByTestId('location').textContent).toBe(path)
       )
 
-      vi.mocked(fetchCatalog).mockRejectedValue({ response: { status: 404 } })
+      vi.mocked(catalogsApi.getCatalog).mockRejectedValue({
+        response: { status: 404 },
+      })
       switchTenant('tenant-b')
 
       await waitFor(() =>
         expect(screen.getByTestId('location').textContent).toBe('/')
       )
-      expect(fetchCatalog).not.toHaveBeenCalledWith('tenant-b', 'summer')
+      expect(catalogsApi.getCatalog).not.toHaveBeenCalledWith(
+        'tenant-b',
+        'summer'
+      )
       expect(toast.showError).not.toHaveBeenCalled()
     }
   )
@@ -570,11 +601,11 @@ describe('Catalog mixin tabs', () => {
     await i18n.changeLanguage('en')
     window.location.hash = ''
     permissions.granted = [...allRights]
-    vi.mocked(fetchCatalog).mockReset()
-    vi.mocked(fetchCatalog)
+    vi.mocked(catalogsApi.getCatalog).mockReset()
+    vi.mocked(catalogsApi.getCatalog)
       .mockResolvedValueOnce(structuredClone(withMixins) as never)
       .mockResolvedValue(structuredClone(savedOnce) as never)
-    vi.mocked(modifyCatalog).mockResolvedValue(true)
+    vi.mocked(catalogsApi.updateCatalog).mockResolvedValue(true)
   })
 
   afterEach(() => {
@@ -613,7 +644,7 @@ describe('Catalog mixin tabs', () => {
 
     await mixinsForm.onEdit?.({ code: 'S-2' }, { key: 'erp', url: ERP_V2 })
 
-    expect(modifyCatalog).toHaveBeenCalledWith('tenant-a', {
+    expect(catalogsApi.updateCatalog).toHaveBeenCalledWith('tenant-a', {
       ...withMixins,
       mixins: {
         erp: { code: 'S-2' },
@@ -628,7 +659,7 @@ describe('Catalog mixin tabs', () => {
       'Successfully updated catalog.'
     )
     // The saved catalog is loaded again and the tabs follow its mixins.
-    await waitFor(() => expect(fetchCatalog).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(catalogsApi.getCatalog).toHaveBeenCalledTimes(2))
     await waitFor(() =>
       expect(mixinsForm.loadMixins).toHaveBeenLastCalledWith(
         savedOnce.metadata.mixins,
@@ -642,7 +673,7 @@ describe('Catalog mixin tabs', () => {
 
     await mixinsForm.onEdit?.({ code: 'S-1' }, { key: 'erp', url: ERP_V1 })
 
-    const body = vi.mocked(modifyCatalog).mock.calls[0][1]
+    const body = vi.mocked(catalogsApi.updateCatalog).mock.calls[0][1]
     expect(body.mixins?.erp).toEqual({ code: 'S-1' })
     expect(body.mixins?.erp).not.toHaveProperty('note')
   })
@@ -661,8 +692,8 @@ describe('Catalog mixin tabs', () => {
   })
 
   it('keeps the mixins and the mixin tabs when the catalog form is saved', async () => {
-    vi.mocked(fetchCatalog).mockReset()
-    vi.mocked(fetchCatalog).mockResolvedValue(
+    vi.mocked(catalogsApi.getCatalog).mockReset()
+    vi.mocked(catalogsApi.getCatalog).mockResolvedValue(
       structuredClone(withMixins) as never
     )
     await openSummer()
@@ -671,8 +702,8 @@ describe('Catalog mixin tabs', () => {
     await waitFor(() => expect(saveButton().disabled).toBe(false))
     fireEvent.click(saveButton())
 
-    await waitFor(() => expect(fetchCatalog).toHaveBeenCalledTimes(2))
-    const body = vi.mocked(modifyCatalog).mock.calls[0][1]
+    await waitFor(() => expect(catalogsApi.getCatalog).toHaveBeenCalledTimes(2))
+    const body = vi.mocked(catalogsApi.updateCatalog).mock.calls[0][1]
     expect(body.mixins).toEqual(withMixins.mixins)
     expect(body.metadata.mixins).toEqual(withMixins.metadata.mixins)
     // Same mixins after the reload: the tabs are not reloaded, so unsaved
@@ -684,14 +715,16 @@ describe('Catalog mixin tabs', () => {
     await openSummer()
 
     await mixinsForm.onEdit?.({ code: 'S-2' }, { key: 'erp', url: ERP_V2 })
-    await waitFor(() => expect(fetchCatalog).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(catalogsApi.getCatalog).toHaveBeenCalledTimes(2))
 
     type(nameInput(), 'Summer sale')
     await waitFor(() => expect(saveButton().disabled).toBe(false))
     fireEvent.click(saveButton())
 
-    await waitFor(() => expect(modifyCatalog).toHaveBeenCalledTimes(2))
-    const body = vi.mocked(modifyCatalog).mock.calls[1][1]
+    await waitFor(() =>
+      expect(catalogsApi.updateCatalog).toHaveBeenCalledTimes(2)
+    )
+    const body = vi.mocked(catalogsApi.updateCatalog).mock.calls[1][1]
     expect(body.name).toEqual({ en: 'Summer sale' })
     expect(body.mixins).toEqual(savedOnce.mixins)
     expect(body.metadata.mixins).toEqual(savedOnce.metadata.mixins)
@@ -703,18 +736,20 @@ describe('Catalog mixin tabs', () => {
     type(nameInput(), 'Summer sale')
 
     await mixinsForm.onEdit?.({ code: 'S-2' }, { key: 'erp', url: ERP_V2 })
-    await waitFor(() => expect(fetchCatalog).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(catalogsApi.getCatalog).toHaveBeenCalledTimes(2))
 
     expect(nameInput().value).toBe('Summer sale')
     await waitFor(() => expect(saveButton().disabled).toBe(false))
     // The tab save sent the loaded name, not the unsaved one.
-    expect(vi.mocked(modifyCatalog).mock.calls[0][1].name).toEqual({
+    expect(vi.mocked(catalogsApi.updateCatalog).mock.calls[0][1].name).toEqual({
       en: 'Summer',
     })
   })
 
   it('shows an error and changes nothing when a mixin tab save fails', async () => {
-    vi.mocked(modifyCatalog).mockRejectedValueOnce(new Error('boom'))
+    vi.mocked(catalogsApi.updateCatalog).mockRejectedValueOnce(
+      new Error('boom')
+    )
     await openSummer()
 
     await mixinsForm.onEdit?.({ code: 'S-2' }, { key: 'erp', url: ERP_V2 })
@@ -724,15 +759,17 @@ describe('Catalog mixin tabs', () => {
       undefined
     )
     expect(toast.showSuccess).not.toHaveBeenCalled()
-    expect(fetchCatalog).toHaveBeenCalledTimes(1)
+    expect(catalogsApi.getCatalog).toHaveBeenCalledTimes(1)
     expect(mixinsForm.loadMixins).toHaveBeenCalledTimes(1)
 
     type(nameInput(), 'Summer sale')
     await waitFor(() => expect(saveButton().disabled).toBe(false))
     fireEvent.click(saveButton())
-    await waitFor(() => expect(modifyCatalog).toHaveBeenCalledTimes(2))
-    expect(vi.mocked(modifyCatalog).mock.calls[1][1].mixins).toEqual(
-      withMixins.mixins
+    await waitFor(() =>
+      expect(catalogsApi.updateCatalog).toHaveBeenCalledTimes(2)
     )
+    expect(
+      vi.mocked(catalogsApi.updateCatalog).mock.calls[1][1].mixins
+    ).toEqual(withMixins.mixins)
   })
 })

@@ -9,11 +9,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import {
-  fetchCatalogs,
-  getSchemasCall,
-  removeCatalog,
-} from '@emporix/api-calls'
+import { listSchemasCall } from '@emporix/api-calls/next'
 import i18n from '../../translations/i18n'
 import { EmployeeDomains } from '../../configs/accessControls'
 import { renderAt } from '../../test/renderWithRouter'
@@ -32,13 +28,38 @@ const configuration = vi.hoisted(() => ({
   update: vi.fn(),
 }))
 
-vi.mock('@emporix/api-calls', () => ({
-  fetchCatalogs: vi.fn(),
-  fetchCatalog: vi.fn(),
-  createNewCatalog: vi.fn(),
-  modifyCatalog: vi.fn(),
-  removeCatalog: vi.fn(),
-  getSchemasCall: vi.fn(),
+const catalogsApi = vi.hoisted(() => ({
+  getCatalogsPage: vi.fn(),
+  deleteCatalog: vi.fn(),
+}))
+
+// The screens' view of the API: the hook bound to the host tenant, which the
+// mock passes first so the tests can check it. The hook's own test covers
+// the calls behind it.
+vi.mock('../../hooks/api/catalogs', async () => {
+  const { useMemo } = await vi.importActual<typeof import('react')>('react')
+  const { useDashboardContext } = await vi.importActual<
+    typeof import('../../context/Dashboard.context')
+  >('../../context/Dashboard.context')
+  return {
+    useCatalogsApi: () => {
+      const { tenant } = useDashboardContext()
+      return useMemo(
+        () => ({
+          getCatalogsPage: (arg: unknown) =>
+            catalogsApi.getCatalogsPage(tenant, arg),
+          deleteCatalog: (arg: unknown) =>
+            catalogsApi.deleteCatalog(tenant, arg),
+        }),
+        [tenant]
+      )
+    },
+  }
+})
+
+vi.mock('@emporix/api-calls/next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/next')>()),
+  listSchemasCall: vi.fn(),
 }))
 
 vi.mock('../../context/PermissionsProvider', () => ({
@@ -129,7 +150,7 @@ const batchDeleteButton = () => {
 const confirmDialog = () => screen.getByRole('dialog')
 
 const lastQuery = () =>
-  vi.mocked(fetchCatalogs).mock.calls.at(-1)?.[1] as {
+  vi.mocked(catalogsApi.getCatalogsPage).mock.calls.at(-1)?.[1] as {
     currentPage?: number
     rows?: number
     sortField?: string
@@ -152,12 +173,15 @@ describe('Catalogs list', () => {
     configuration.saved = []
     configuration.mixins = []
     configuration.update.mockResolvedValue(undefined)
-    vi.mocked(getSchemasCall).mockResolvedValue([])
-    vi.mocked(fetchCatalogs).mockResolvedValue({
+    vi.mocked(listSchemasCall).mockResolvedValue({
+      values: [],
+      totalRecords: 0,
+    })
+    vi.mocked(catalogsApi.getCatalogsPage).mockResolvedValue({
       values: catalogs as never,
       totalRecords: 23,
     })
-    vi.mocked(removeCatalog).mockResolvedValue(undefined)
+    vi.mocked(catalogsApi.deleteCatalog).mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -180,7 +204,7 @@ describe('Catalogs list', () => {
     ]) {
       expect(headers().some((text) => text.includes(header))).toBe(true)
     }
-    expect(fetchCatalogs).toHaveBeenCalledWith(
+    expect(catalogsApi.getCatalogsPage).toHaveBeenCalledWith(
       'tenant-a',
       expect.objectContaining({ currentPage: 1, rows: 10 })
     )
@@ -200,7 +224,7 @@ describe('Catalogs list', () => {
     }
 
     beforeEach(() => {
-      vi.mocked(fetchCatalogs).mockResolvedValue({
+      vi.mocked(catalogsApi.getCatalogsPage).mockResolvedValue({
         values: [
           { ...catalogs[0], name: { en: 'Summer', 'de-AT': 'Sommer AT' } },
           catalogs[1],
@@ -254,18 +278,19 @@ describe('Catalogs list', () => {
       await waitFor(() =>
         expect(lastQuery().filters?.['name.en']?.value).toBe('Su')
       )
-      const callsBefore = vi.mocked(fetchCatalogs).mock.calls.length
+      const callsBefore = vi.mocked(catalogsApi.getCatalogsPage).mock.calls
+        .length
 
       switchContentLanguage('de-at')
 
       expect(await screen.findByText('Sommer AT')).toBeTruthy()
       await waitFor(() =>
-        expect(vi.mocked(fetchCatalogs).mock.calls.length).toBeGreaterThan(
-          callsBefore
-        )
+        expect(
+          vi.mocked(catalogsApi.getCatalogsPage).mock.calls.length
+        ).toBeGreaterThan(callsBefore)
       )
       const queriesAfter = vi
-        .mocked(fetchCatalogs)
+        .mocked(catalogsApi.getCatalogsPage)
         .mock.calls.slice(callsBefore)
         .map(([, query]) => JSON.stringify(query))
       expect(queriesAfter.filter((query) => query.includes('Su'))).toEqual([])
@@ -327,7 +352,9 @@ describe('Catalogs list', () => {
       renderList()
       await screen.findByText('Summer')
 
-      expect(vi.mocked(fetchCatalogs).mock.calls[0]?.[1]).toMatchObject({
+      expect(
+        vi.mocked(catalogsApi.getCatalogsPage).mock.calls[0]?.[1]
+      ).toMatchObject({
         sortField: 'createdAt',
         sortOrder: -1,
       })
@@ -387,7 +414,7 @@ describe('Catalogs list', () => {
   })
 
   it('shows an error toast when the catalogs cannot be loaded', async () => {
-    vi.mocked(fetchCatalogs).mockRejectedValue(new Error('boom'))
+    vi.mocked(catalogsApi.getCatalogsPage).mockRejectedValue(new Error('boom'))
     renderList()
 
     await waitFor(() =>
@@ -468,19 +495,27 @@ describe('Catalogs list', () => {
     })
 
     it('saves a mixin attribute picked in the panel with the standard columns', async () => {
-      vi.mocked(getSchemasCall).mockResolvedValue([
-        {
-          id: 'erp',
-          name: { en: 'ERP' },
-          attributes: [{ key: 'code', name: { en: 'ERP code' }, type: 'TEXT' }],
-        },
-      ] as never)
+      vi.mocked(listSchemasCall).mockResolvedValue({
+        values: [
+          {
+            id: 'erp',
+            name: { en: 'ERP' },
+            attributes: [
+              { key: 'code', name: { en: 'ERP code' }, type: 'TEXT' },
+            ],
+          },
+        ] as never,
+        totalRecords: 1,
+      })
       renderList()
       await screen.findByText('Summer')
 
       fireEvent.click(screen.getByTestId('table-extensions-open'))
       await waitFor(() =>
-        expect(getSchemasCall).toHaveBeenCalledWith('tenant-a', 'CATALOG')
+        expect(listSchemasCall).toHaveBeenCalledWith(
+          { type: 'CATALOG' },
+          { tenant: 'tenant-a' }
+        )
       )
       fireEvent.click(
         within(screen.getByTestId('mixin-columns-dropdown')).getByRole(
@@ -604,9 +639,14 @@ describe('Catalogs list', () => {
     )
 
     await waitFor(() =>
-      expect(removeCatalog).toHaveBeenCalledWith('tenant-a', 'summer')
+      expect(catalogsApi.deleteCatalog).toHaveBeenCalledWith(
+        'tenant-a',
+        'summer'
+      )
     )
-    await waitFor(() => expect(fetchCatalogs).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(catalogsApi.getCatalogsPage).toHaveBeenCalledTimes(2)
+    )
   })
 
   it('deletes nothing when the confirmation is cancelled', async () => {
@@ -621,7 +661,7 @@ describe('Catalogs list', () => {
     )
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(removeCatalog).not.toHaveBeenCalled()
+    expect(catalogsApi.deleteCatalog).not.toHaveBeenCalled()
   })
 
   it('batch deletes the selected catalogs, clears the selection and reloads', async () => {
@@ -636,15 +676,19 @@ describe('Catalogs list', () => {
       within(confirmDialog()).getByRole('button', { name: 'Yes' })
     )
 
-    await waitFor(() => expect(removeCatalog).toHaveBeenCalledTimes(2))
-    expect(removeCatalog).toHaveBeenCalledWith('tenant-a', 'summer')
-    expect(removeCatalog).toHaveBeenCalledWith('tenant-a', 'draft')
+    await waitFor(() =>
+      expect(catalogsApi.deleteCatalog).toHaveBeenCalledTimes(2)
+    )
+    expect(catalogsApi.deleteCatalog).toHaveBeenCalledWith('tenant-a', 'summer')
+    expect(catalogsApi.deleteCatalog).toHaveBeenCalledWith('tenant-a', 'draft')
     await waitFor(() => expect(batchDeleteButton().textContent).toBe('Delete'))
-    await waitFor(() => expect(fetchCatalogs).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(catalogsApi.getCatalogsPage).toHaveBeenCalledTimes(2)
+    )
   })
 
   it('names the id in an error toast when a delete fails', async () => {
-    vi.mocked(removeCatalog).mockRejectedValue(new Error('boom'))
+    vi.mocked(catalogsApi.deleteCatalog).mockRejectedValue(new Error('boom'))
     renderList()
     await screen.findByText('Summer')
 
@@ -664,7 +708,7 @@ describe('Catalogs list', () => {
   })
 
   it('opens and deletes a catalog whose id needs URL encoding', async () => {
-    vi.mocked(fetchCatalogs).mockResolvedValue({
+    vi.mocked(catalogsApi.getCatalogsPage).mockResolvedValue({
       values: [{ ...catalogs[0], id: 'a/b', name: { en: 'Slash' } }] as never,
       totalRecords: 1,
     })
@@ -678,7 +722,7 @@ describe('Catalogs list', () => {
       within(confirmDialog()).getByRole('button', { name: 'Yes' })
     )
     await waitFor(() =>
-      expect(removeCatalog).toHaveBeenCalledWith('tenant-a', 'a%2Fb')
+      expect(catalogsApi.deleteCatalog).toHaveBeenCalledWith('tenant-a', 'a/b')
     )
 
     fireEvent.click(screen.getByText('Slash'))
@@ -691,12 +735,14 @@ describe('Catalogs list', () => {
     fireEvent.click(within(rowFor('Summer')).getByRole('checkbox'))
     expect(batchDeleteButton().textContent).toBe('Delete (1)')
 
-    vi.mocked(fetchCatalogs).mockReturnValue(new Promise(() => {}))
+    vi.mocked(catalogsApi.getCatalogsPage).mockReturnValue(
+      new Promise(() => {})
+    )
     switchTenant('tenant-b')
 
     await waitFor(() => expect(batchDeleteButton().textContent).toBe('Delete'))
     expect(screen.queryByText('Summer')).toBeNull()
-    expect(fetchCatalogs).toHaveBeenLastCalledWith(
+    expect(catalogsApi.getCatalogsPage).toHaveBeenLastCalledWith(
       'tenant-b',
       expect.anything()
     )

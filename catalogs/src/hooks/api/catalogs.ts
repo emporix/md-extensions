@@ -1,41 +1,59 @@
 import { useMemo } from 'react'
 import {
-  createNewCatalog,
-  fetchCatalog,
-  fetchCatalogs,
-  modifyCatalog,
-  removeCatalog,
-} from '@emporix/api-calls'
+  createCatalogCall,
+  deleteCatalogCall,
+  getCatalogCall,
+  listCatalogsCall,
+  upsertCatalogCall,
+  type CatalogCreate,
+  type CatalogUpsert,
+  type PaginatedResponse,
+} from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
 import { useDashboardContext } from '../../context/Dashboard.context'
-import { toApiPagination } from '../../helpers/apiPagination'
 import type { PaginationProps } from '../usePagination'
 import type { Catalog } from '../../models/Catalog.model'
 
-/**
- * The api-calls functions put the id into the URL path as is; an id with
- * `/`, `?`, `#` or `%` must be encoded first.
- */
-const pathSegment = (id: string) => encodeURIComponent(id)
+/** The PUT body: the catalog without its read-only `status`, as MD sent it. */
+const toUpsertBody = (catalog: Catalog): CatalogUpsert => {
+  const body: Partial<Catalog> = { ...catalog }
+  delete body.status
+  return body as CatalogUpsert
+}
 
-/** Catalog calls bound to the host tenant. */
+/**
+ * Catalog calls bound to the host tenant. The calls encode the id in the
+ * path. The column filters go as query params, as before.
+ */
 export const useCatalogsApi = () => {
   const { tenant } = useDashboardContext()
 
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    const options = { tenant }
+    return {
       /** One page; forwards sort, paging and the column filters as query params. */
       getCatalogsPage: (params: Partial<PaginationProps>) =>
-        fetchCatalogs(tenant, toApiPagination(params)),
-      getCatalog: (id: string) => fetchCatalog(tenant, pathSegment(id)),
+        listCatalogsCall(fromDataTableState(params), options) as Promise<
+          PaginatedResponse<Catalog>
+        >,
+      getCatalog: (id: string) =>
+        getCatalogCall(id, options) as Promise<Catalog>,
       /** Resolves to the new catalog's id. */
-      createCatalog: (catalog: Catalog) => createNewCatalog(tenant, catalog),
-      // `modifyCatalog` builds the PUT path from the body's id and deletes
-      // `status` from the object it gets, so it receives a copy. The id is
-      // sent as is (as MD did): encoding it would also change the stored id.
-      updateCatalog: (catalog: Catalog) =>
-        modifyCatalog(tenant, { ...catalog }),
-      deleteCatalog: (id: string) => removeCatalog(tenant, pathSegment(id)),
-    }),
-    [tenant]
-  )
+      createCatalog: async (catalog: Catalog): Promise<string> => {
+        const { id } = await createCatalogCall(
+          catalog as CatalogCreate,
+          options
+        )
+        return id
+      },
+      /** Resolves to true when the PUT created the catalog. */
+      updateCatalog: async (catalog: Catalog): Promise<boolean> =>
+        (await upsertCatalogCall(
+          catalog.id,
+          toUpsertBody(catalog),
+          options
+        )) !== undefined,
+      deleteCatalog: (id: string) => deleteCatalogCall(id, options),
+    }
+  }, [tenant])
 }
