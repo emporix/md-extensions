@@ -1,74 +1,38 @@
 import { useCallback } from 'react'
-import { Metadata } from '../../models/Metadata.model'
-import { PaginationProps } from '../usePagination'
+import { listCountriesCall, listRegionsCall } from '@emporix/api-calls/next'
 import { useDashboardContext } from '../../context/Dashboard.context'
-import {
-  fetchAllCountries,
-  fetchAllActiveCountries,
-  fetchRegions,
-  patchCountry,
-} from '@emporix/api-calls'
-import { toApiPagination } from '../../helpers/apiPagination'
+import type { Country } from '../../models/Country.model'
+import type { Region } from '../../models/Region.model'
 
+/**
+ * Lean port of MD `hooks/api/countries`: the reads `useCountries` makes, with
+ * the requests MD's calls sent.
+ */
 export const useCountriesApi = () => {
   const { tenant } = useDashboardContext()
 
-  const syncAllRegions = useCallback(() => {
-    if (tenant) {
-      return fetchRegions(tenant)
-    } else {
+  /** Every region: one page of 1000, sorted by name, then code descending. */
+  const syncAllRegions = useCallback(async (): Promise<Region[]> => {
+    if (!tenant) {
       return Promise.reject('no tenant')
     }
+    const { values } = await listRegionsCall(
+      { pageSize: 1000, sort: 'name,code:desc' },
+      { tenant }
+    )
+    return values as unknown as Region[]
   }, [tenant])
 
-  const syncAllCountriesPaginated = useCallback(
-    (paginationParams: Partial<PaginationProps>) => {
-      if (tenant) {
-        return fetchAllCountries(tenant, toApiPagination(paginationParams))
-      } else {
-        return Promise.reject('no tenant')
-      }
-    },
-    [tenant]
-  )
-
+  /** Every country: page 1 of 1000, sorted by code. */
   const syncAllCountries = useCallback(() => {
-    if (tenant) {
-      return fetchAllCountries(tenant, { rows: 1000 })
-    } else {
+    if (!tenant) {
       return Promise.reject('no tenant')
     }
+    return listCountriesCall(
+      { pageNumber: 1, pageSize: 1000, sort: 'code:asc' },
+      { tenant }
+    ) as Promise<{ values: Country[]; totalRecords: number }>
   }, [tenant])
 
-  const syncAllActiveCountries = useCallback(() => {
-    if (tenant) {
-      return fetchAllActiveCountries(tenant)
-    } else {
-      return Promise.reject('no tenant')
-    }
-  }, [tenant])
-
-  const toggleCountryActive = useCallback(
-    (countryCode: string, active: boolean, metadata: Metadata) => {
-      if (tenant) {
-        return patchCountry(
-          tenant,
-          countryCode,
-          active,
-          metadata as unknown as Parameters<typeof patchCountry>[3]
-        )
-      } else {
-        return Promise.reject('no tenant')
-      }
-    },
-    [tenant]
-  )
-
-  return {
-    syncAllCountries,
-    toggleCountryActive,
-    syncAllRegions,
-    syncAllActiveCountries,
-    syncAllCountriesPaginated,
-  }
+  return { syncAllCountries, syncAllRegions }
 }
