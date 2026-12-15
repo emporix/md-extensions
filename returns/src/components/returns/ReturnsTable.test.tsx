@@ -11,7 +11,7 @@ import {
   within,
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { getReturnsCall, getSchemasCall } from '@emporix/api-calls'
+import { listReturnsCall, listSchemasCall } from '@emporix/api-calls/next'
 import i18n from '../../translations/i18n'
 import { DashboardProvider } from '../../context/Dashboard.context'
 import { RefreshValuesProvider } from '../../context/RefreshValuesProvider'
@@ -27,14 +27,11 @@ const configuration = vi.hoisted(() => ({
   tableConfigurations: [] as unknown[],
 }))
 
-vi.mock('@emporix/api-calls', () => ({
-  getReturnsCall: vi.fn(),
+vi.mock('@emporix/api-calls/next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/next')>()),
+  listReturnsCall: vi.fn(),
   deleteReturnCall: vi.fn(),
-  updateReturnCall: vi.fn(),
-  patchReturnCall: vi.fn(),
-  createReturnCall: vi.fn(),
-  getReturnsDetailsCall: vi.fn(),
-  getSchemasCall: vi.fn(),
+  listSchemasCall: vi.fn(),
 }))
 
 vi.mock('../../context/PermissionsProvider', () => ({
@@ -104,8 +101,11 @@ const headerCell = (text: string) =>
 describe('ReturnsTable', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en')
-    vi.mocked(getSchemasCall).mockResolvedValue([])
-    vi.mocked(getReturnsCall).mockResolvedValue({
+    vi.mocked(listSchemasCall).mockResolvedValue({
+      values: [],
+      totalRecords: 0,
+    })
+    vi.mocked(listReturnsCall).mockResolvedValue({
       values: rows as never,
       totalRecords: rows.length,
     } as never)
@@ -143,11 +143,12 @@ describe('ReturnsTable', () => {
     // The table applies a typed filter after a short delay.
     await waitFor(
       () => {
-        const [, pagination] = vi.mocked(getReturnsCall).mock.lastCall ?? []
-        expect(
-          (pagination as { filters: Record<string, { value: unknown }> })
-            .filters['requestor.email'].value
-        ).toBe('ann@')
+        const [params] = vi.mocked(listReturnsCall).mock.lastCall ?? []
+        expect(params?.filters).toContainEqual({
+          field: 'requestor.email',
+          op: 'contains',
+          value: 'ann@',
+        })
       },
       { timeout: 3000 }
     )
