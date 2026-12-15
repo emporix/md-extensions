@@ -1,10 +1,14 @@
 import { useCallback } from 'react'
-import { getMixinsSchemaCall } from '@emporix/api-calls'
+import { getMixinsSchemaCall } from '@emporix/api-calls/next'
+import type { MixinsSchema } from '../../models/Mixins.model'
 
 export const useMixinsApi = () => {
-  const getMixinsSchema = useCallback((url: string) => {
-    return getMixinsSchemaCall(url)
-  }, [])
+  /** The JSON schema of a mixin, read from its `metadata.url`. */
+  const getMixinsSchema = useCallback(
+    (url: string) =>
+      getMixinsSchemaCall(url) as unknown as Promise<MixinsSchema>,
+    []
+  )
 
   return {
     getMixinsSchema,

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams, useSearchParams } from 'react-router'
 import { Controller, useForm } from 'react-hook-form'
-import { createBrand, editBrand, fetchBrand } from '@emporix/api-calls'
 import {
   Editor,
   InputText,
@@ -26,6 +25,7 @@ import { getApiErrorDetails, makeCall } from '../helpers/api'
 import { useUIBlocker } from '../context/UIBlcoker'
 import { usePermissions } from '../context/PermissionsProvider'
 import { useRefresh } from '../context/RefreshValuesProvider'
+import { useBrandsApi } from '../hooks/api/brands'
 import { useMediaAssets } from '../hooks/api/mediaAssets'
 import useCustomNavigate from '../hooks/useCustomNavigate'
 import { useTabs } from '../hooks/useTabs'
@@ -56,6 +56,7 @@ const BrandPage = () => {
   const canManage = hasPermission(EmployeeDomains.BRANDS_MANAGER)
   const { refresh, setRefreshValue } = useRefresh()
   const { getAllAssetsForId } = useMediaAssets()
+  const { getBrand, createBrand, updateBrand } = useBrandsApi()
 
   const [brand, setBrand] = useState<Brand>()
   const [assets, setAssets] = useState<Asset[]>([])
@@ -76,7 +77,7 @@ const BrandPage = () => {
 
     void (async () => {
       try {
-        const fetched = await makeCall(() => fetchBrand(id), blockPanel)
+        const fetched = await makeCall(() => getBrand(id), blockPanel)
         setBrand(fetched)
         reset(createBrandForm(fetched))
       } catch (e: unknown) {
@@ -108,7 +109,7 @@ const BrandPage = () => {
 
     try {
       if (id) {
-        const updated = await makeCall(() => editBrand(payload), blockPanel)
+        const updated = await makeCall(() => updateBrand(payload), blockPanel)
         setBrand(updated)
         reset(createBrandForm(updated))
         showSuccess(t('brands.toasts.successUpdate'))
@@ -136,7 +137,7 @@ const BrandPage = () => {
     if (!brand) return
     try {
       const updated = await makeCall(
-        () => editBrand(toBrandMixinPayload(brand, key, data, url)),
+        () => updateBrand(toBrandMixinPayload(brand, key, data, url)),
         blockPanel
       )
       setBrand(updated)

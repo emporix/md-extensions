@@ -10,7 +10,6 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { editBrand, fetchBrand } from '@emporix/api-calls'
 import i18n from '../translations/i18n'
 import { EmployeeDomains } from '../configs/accessControls'
 import { RefreshValuesProvider } from '../context/RefreshValuesProvider'
@@ -57,11 +56,13 @@ vi.mock('../components/mixins/useMixinsForm', () => ({
   },
 }))
 
-vi.mock('@emporix/api-calls', () => ({
-  fetchBrand: vi.fn(),
-  editBrand: vi.fn(),
+const brandsApi = vi.hoisted(() => ({
+  getBrand: vi.fn(),
+  updateBrand: vi.fn(),
   createBrand: vi.fn(),
 }))
+
+vi.mock('../hooks/api/brands', () => ({ useBrandsApi: () => brandsApi }))
 
 vi.mock('../context/PermissionsProvider', () => ({
   usePermissions: () => ({
@@ -104,8 +105,8 @@ describe('Brand edit', () => {
     await i18n.changeLanguage('en')
     window.location.hash = ''
     permissions.granted = [EmployeeDomains.BRANDS_MANAGER]
-    vi.mocked(fetchBrand).mockResolvedValue(structuredClone(loaded) as never)
-    vi.mocked(editBrand).mockResolvedValue(structuredClone(loaded) as never)
+    brandsApi.getBrand.mockResolvedValue(structuredClone(loaded) as never)
+    brandsApi.updateBrand.mockResolvedValue(structuredClone(loaded) as never)
   })
 
   afterEach(() => {
@@ -113,7 +114,7 @@ describe('Brand edit', () => {
     vi.clearAllMocks()
   })
 
-  it('sends the loaded mixins and metadata.mixins to editBrand next to the edited name', async () => {
+  it('sends the loaded mixins and metadata.mixins to updateBrand next to the edited name', async () => {
     render(
       <MemoryRouter initialEntries={['/acme']}>
         <RefreshValuesProvider>
@@ -130,8 +131,11 @@ describe('Brand edit', () => {
     await waitFor(() => expect(save.disabled).toBe(false))
     fireEvent.click(save)
 
-    await waitFor(() => expect(editBrand).toHaveBeenCalled())
-    expect(editBrand).toHaveBeenCalledWith({ ...loaded, name: 'Acme 2' })
+    await waitFor(() => expect(brandsApi.updateBrand).toHaveBeenCalled())
+    expect(brandsApi.updateBrand).toHaveBeenCalledWith({
+      ...loaded,
+      name: 'Acme 2',
+    })
   })
 })
 
@@ -195,12 +199,10 @@ describe('Brand mixin tabs', () => {
     await i18n.changeLanguage('en')
     window.location.hash = ''
     permissions.granted = [EmployeeDomains.BRANDS_MANAGER]
-    vi.mocked(fetchBrand).mockReset()
-    vi.mocked(fetchBrand).mockResolvedValue(
-      structuredClone(withMixins) as never
-    )
-    vi.mocked(editBrand).mockReset()
-    vi.mocked(editBrand).mockResolvedValue(structuredClone(savedOnce) as never)
+    brandsApi.getBrand.mockReset()
+    brandsApi.getBrand.mockResolvedValue(structuredClone(withMixins) as never)
+    brandsApi.updateBrand.mockReset()
+    brandsApi.updateBrand.mockResolvedValue(structuredClone(savedOnce) as never)
   })
 
   afterEach(() => {
@@ -232,7 +234,7 @@ describe('Brand mixin tabs', () => {
 
     await mixinsForm.onEdit?.({ code: 'S-2' }, { key: 'erp', url: ERP_V2 })
 
-    expect(editBrand).toHaveBeenCalledWith({
+    expect(brandsApi.updateBrand).toHaveBeenCalledWith({
       ...withMixins,
       mixins: {
         erp: { code: 'S-2' },
@@ -258,7 +260,7 @@ describe('Brand mixin tabs', () => {
 
     await mixinsForm.onEdit?.({ code: 'S-1' }, { key: 'erp', url: ERP_V1 })
 
-    const body = vi.mocked(editBrand).mock.calls[0][0]
+    const body = brandsApi.updateBrand.mock.calls[0][0]
     expect(body.mixins?.erp).toEqual({ code: 'S-1' })
     expect(body.mixins?.erp).not.toHaveProperty('note')
   })
@@ -277,7 +279,7 @@ describe('Brand mixin tabs', () => {
   })
 
   it('keeps the mixins and the mixin tabs when the details are saved', async () => {
-    vi.mocked(editBrand).mockResolvedValue(
+    brandsApi.updateBrand.mockResolvedValue(
       structuredClone({ ...withMixins, name: 'Acme 2' }) as never
     )
     await open()
@@ -286,8 +288,8 @@ describe('Brand mixin tabs', () => {
     await waitFor(() => expect(saveButton().disabled).toBe(false))
     fireEvent.click(saveButton())
 
-    await waitFor(() => expect(editBrand).toHaveBeenCalled())
-    const body = vi.mocked(editBrand).mock.calls[0][0]
+    await waitFor(() => expect(brandsApi.updateBrand).toHaveBeenCalled())
+    const body = brandsApi.updateBrand.mock.calls[0][0]
     expect(body.mixins).toEqual(withMixins.mixins)
     expect(body.metadata?.mixins).toEqual(withMixins.metadata.mixins)
     await waitFor(() => expect(nameInput().value).toBe('Acme 2'))
@@ -304,8 +306,8 @@ describe('Brand mixin tabs', () => {
     await waitFor(() => expect(saveButton().disabled).toBe(false))
     fireEvent.click(saveButton())
 
-    await waitFor(() => expect(editBrand).toHaveBeenCalledTimes(2))
-    const body = vi.mocked(editBrand).mock.calls[1][0]
+    await waitFor(() => expect(brandsApi.updateBrand).toHaveBeenCalledTimes(2))
+    const body = brandsApi.updateBrand.mock.calls[1][0]
     expect(body.name).toBe('Acme 2')
     expect(body.mixins).toEqual(savedOnce.mixins)
     expect(body.metadata?.mixins).toEqual(savedOnce.metadata.mixins)
@@ -321,11 +323,11 @@ describe('Brand mixin tabs', () => {
     expect(nameInput().value).toBe('Acme 2')
     await waitFor(() => expect(saveButton().disabled).toBe(false))
     // The tab save sent the loaded name, not the unsaved one.
-    expect(vi.mocked(editBrand).mock.calls[0][0].name).toBe('Acme')
+    expect(brandsApi.updateBrand.mock.calls[0][0].name).toBe('Acme')
   })
 
   it('shows an error and changes nothing when a mixin tab save fails', async () => {
-    vi.mocked(editBrand).mockRejectedValueOnce(new Error('boom'))
+    brandsApi.updateBrand.mockRejectedValueOnce(new Error('boom'))
     await open()
 
     await mixinsForm.onEdit?.({ code: 'S-2' }, { key: 'erp', url: ERP_V2 })
@@ -340,8 +342,8 @@ describe('Brand mixin tabs', () => {
     fireEvent.change(nameInput(), { target: { value: 'Acme 2' } })
     await waitFor(() => expect(saveButton().disabled).toBe(false))
     fireEvent.click(saveButton())
-    await waitFor(() => expect(editBrand).toHaveBeenCalledTimes(2))
-    expect(vi.mocked(editBrand).mock.calls[1][0].mixins).toEqual(
+    await waitFor(() => expect(brandsApi.updateBrand).toHaveBeenCalledTimes(2))
+    expect(brandsApi.updateBrand.mock.calls[1][0].mixins).toEqual(
       withMixins.mixins
     )
   })

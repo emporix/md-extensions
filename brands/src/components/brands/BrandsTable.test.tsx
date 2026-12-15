@@ -11,7 +11,7 @@ import {
   within,
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { fetchBrands, getSchemasCall } from '@emporix/api-calls'
+import { listBrandsCall, listSchemasCall } from '@emporix/api-calls/next'
 import i18n from '../../translations/i18n'
 import { EmployeeDomains } from '../../configs/accessControls'
 import { DashboardProvider } from '../../context/Dashboard.context'
@@ -30,10 +30,11 @@ const configuration = vi.hoisted(() => ({
   update: vi.fn(),
 }))
 
-vi.mock('@emporix/api-calls', () => ({
-  fetchBrands: vi.fn(),
-  deleteBrand: vi.fn(),
-  getSchemasCall: vi.fn(),
+vi.mock('@emporix/api-calls/next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/next')>()),
+  listBrandsCall: vi.fn(),
+  deleteBrandCall: vi.fn(),
+  listSchemasCall: vi.fn(),
 }))
 
 vi.mock('../../context/PermissionsProvider', () => ({
@@ -104,8 +105,11 @@ describe('BrandsTable mixin columns', () => {
     permissions.granted = [EmployeeDomains.BRANDS_MANAGER]
     configuration.mixins = []
     configuration.update.mockResolvedValue(undefined)
-    vi.mocked(getSchemasCall).mockResolvedValue([])
-    vi.mocked(fetchBrands).mockResolvedValue({
+    vi.mocked(listSchemasCall).mockResolvedValue({
+      values: [],
+      totalRecords: 0,
+    })
+    vi.mocked(listBrandsCall).mockResolvedValue({
       values: rows as never,
       totalRecords: rows.length,
     })
@@ -130,19 +134,25 @@ describe('BrandsTable mixin columns', () => {
   })
 
   it('saves a mixin attribute picked in the panel with the standard columns', async () => {
-    vi.mocked(getSchemasCall).mockResolvedValue([
-      {
-        id: 'erp',
-        name: { en: 'ERP' },
-        attributes: [{ key: 'code', name: { en: 'ERP code' }, type: 'TEXT' }],
-      },
-    ] as never)
+    vi.mocked(listSchemasCall).mockResolvedValue({
+      values: [
+        {
+          id: 'erp',
+          name: { en: 'ERP' },
+          attributes: [{ key: 'code', name: { en: 'ERP code' }, type: 'TEXT' }],
+        },
+      ] as never,
+      totalRecords: 1,
+    })
     renderList()
     await screen.findByText('Acme')
 
     fireEvent.click(screen.getByTestId('table-extensions-open'))
     await waitFor(() =>
-      expect(getSchemasCall).toHaveBeenCalledWith('tenant-a', 'BRAND')
+      expect(listSchemasCall).toHaveBeenCalledWith(
+        { type: 'BRAND' },
+        { tenant: 'tenant-a' }
+      )
     )
     fireEvent.click(
       within(screen.getByTestId('mixin-columns-dropdown')).getByRole('combobox')
