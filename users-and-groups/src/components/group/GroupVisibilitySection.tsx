@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useFormContext, useWatch } from 'react-hook-form'
+import { useController, useFormContext, useWatch } from 'react-hook-form'
 import { Chips, Message, SecondaryButton } from '@emporix/component-library'
 import SectionBox from '../shared/SectionBox'
 import { useDashboardContext } from '../../context/Dashboard.context'
@@ -32,13 +32,23 @@ const T = 'usersAndGroups.groups.visibility'
 const GroupVisibilitySection = () => {
   const { t } = useTranslation()
   const { tenant } = useDashboardContext()
-  const { setValue, control } = useFormContext<GroupFormFields>()
-  const restrictions = useWatch({ control, name: 'restrictions' }) ?? []
+  const { control } = useFormContext<GroupFormFields>()
+  // useController marks the array field dirty through field.onChange, like
+  // AccessControlsTable does for accessControls.
+  const { field: restrictionsField } = useController({
+    name: 'restrictions',
+    control,
+    defaultValue: [],
+  })
+  const restrictions = restrictionsField.value ?? []
+  const formId = useWatch({ control, name: 'id' })
   const watchedAccessControls = useWatch({ control, name: 'accessControls' })
   const { hasPermission } = usePermissions()
   const { accessControlsByRole } = useGroupRole()
   const { isPredefinedGroup, group } = useGroupData()
-  const groupId = group?.id
+  const routeGroupId = group?.id
+  /** A new group uses the id typed in the form; an empty one is generated on create. */
+  const groupId = routeGroupId ?? (formId || undefined)
   const canManage =
     !isPredefinedGroup &&
     hasPermission(EmployeeDomains.USERS_AND_GROUPS_MANAGER)
@@ -50,11 +60,23 @@ const GroupVisibilitySection = () => {
   const [siteValues, setSiteValues] = useState<string[]>([])
   const [synced, setSynced] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
   /** Keys added in this session that have no value yet. */
   const [pendingKeys, setPendingKeys] = useState<string[]>([])
   const [picking, setPicking] = useState(false)
 
   useEffect(() => {
+    setPendingKeys([])
+    setPicking(false)
+  }, [routeGroupId])
+
+  useEffect(() => {
+    // Nothing of the previous tenant stays while the new tenant loads.
+    setTypes([])
+    setSiteValues([])
+    setSynced(false)
+    setLoadFailed(false)
+    setLoading(true)
     if (!tenant) return
     let active = true
     const load = async () => {
@@ -72,6 +94,7 @@ const GroupVisibilitySection = () => {
         if (active) setTypes(withRules)
       } catch (e) {
         console.error(e)
+        if (active) setLoadFailed(true)
       } finally {
         if (active) setLoading(false)
       }
@@ -114,22 +137,13 @@ const GroupVisibilitySection = () => {
   const groupIdUsable = isScopeGroupId(groupId)
 
   const updateOwnUserId = (on: boolean) =>
-    setValue('restrictions', setOwnUserId(restrictions, on), {
-      shouldDirty: true,
-      shouldValidate: true,
-    })
+    restrictionsField.onChange(setOwnUserId(restrictions, on))
 
   const updateOwnGroupId = (on: boolean) =>
-    setValue('restrictions', setOwnGroupId(restrictions, on), {
-      shouldDirty: true,
-      shouldValidate: true,
-    })
+    restrictionsField.onChange(setOwnGroupId(restrictions, on))
 
   const setValues = (key: string, values: string[]) =>
-    setValue('restrictions', setKeyValues(restrictions, key, values), {
-      shouldDirty: true,
-      shouldValidate: true,
-    })
+    restrictionsField.onChange(setKeyValues(restrictions, key, values))
 
   const userIdTypes = types.filter((type) => type.usesUserId)
   const groupIdTypes = types.filter((type) => type.usesGroupId)
@@ -180,7 +194,7 @@ const GroupVisibilitySection = () => {
     setValues(key, [])
   }
 
-  if (!isVisibilitySectionRelevant(types, restrictions)) {
+  if (!loadFailed && !isVisibilitySectionRelevant(types, restrictions)) {
     return null
   }
 
@@ -245,7 +259,11 @@ const GroupVisibilitySection = () => {
       )
       .join(' ')
     return (
-      <div key={key} className={styles.keyRow} data-testid="visibility-key">
+      <div
+        key={key}
+        className={styles.keyRow}
+        data-testid={`visibility-key-${key}`}
+      >
         <div className={styles.cardHead}>
           <div className={styles.keyHead}>
             <span className={styles.typeName}>
@@ -254,7 +272,11 @@ const GroupVisibilitySection = () => {
             <code className={styles.key}>{key}</code>
           </div>
           {canManage && (
-            <SecondaryButton size="small" onClick={() => removeKey(key)}>
+            <SecondaryButton
+              size="small"
+              data-testid={`visibility-key-${key}-remove`}
+              onClick={() => removeKey(key)}
+            >
               {t(`${T}.remove`)}
             </SecondaryButton>
           )}
@@ -272,6 +294,7 @@ const GroupVisibilitySection = () => {
           addOnBlur
           separator=","
           placeholder={t(`${T}.valuesPlaceholder`)}
+          data-testid={`visibility-key-${key}-values`}
           onChange={(e) => setValues(key, e.value)}
           error={valueErrors || undefined}
         />
@@ -283,12 +306,14 @@ const GroupVisibilitySection = () => {
                   synced ? `${T}.suggestions.synced` : `${T}.suggestions.tenant`
                 )}
                 values={tenantValues}
+                testId={`visibility-key-${key}-suggestion`}
                 onPick={(v) => setValues(key, [...values, v])}
               />
             )}
             {groupSiteValues.length > 0 && (
               <SecondaryButton
                 size="small"
+                data-testid={`visibility-key-${key}-copy-sites`}
                 onClick={() => setValues(key, [...values, ...groupSiteValues])}
               >
                 {t(`${T}.suggestions.copyGroupSites`, {
@@ -312,7 +337,15 @@ const GroupVisibilitySection = () => {
     <SectionBox className={styles.section} name={t(`${T}.title`)}>
       <p className={styles.description}>{t(`${T}.description`)}</p>
       {loading && <p className={styles.muted}>{t(`${T}.loading`)}</p>}
+      {loadFailed && (
+        <Message
+          severity="error"
+          text={t(`${T}.errors.loadFailed`)}
+          data-testid="visibility-load-error"
+        />
+      )}
       {!loading &&
+        !loadFailed &&
         addedKeys.length === 0 &&
         unusedKeys.length === 0 &&
         !ownUserId &&
@@ -326,6 +359,7 @@ const GroupVisibilitySection = () => {
             {canManage && (
               <SecondaryButton
                 size="small"
+                data-testid="visibility-user-id-remove"
                 onClick={() => updateOwnUserId(false)}
               >
                 {t(`${T}.remove`)}
@@ -343,6 +377,7 @@ const GroupVisibilitySection = () => {
             {canManage && (
               <SecondaryButton
                 size="small"
+                data-testid="visibility-group-id-remove"
                 onClick={() => updateOwnGroupId(false)}
               >
                 {t(`${T}.remove`)}
@@ -363,14 +398,21 @@ const GroupVisibilitySection = () => {
       {canManage && !loading && !nothingToAdd && (
         <div className={styles.addArea}>
           {!picking ? (
-            <SecondaryButton onClick={() => setPicking(true)}>
+            <SecondaryButton
+              data-testid="visibility-add"
+              onClick={() => setPicking(true)}
+            >
               + {t(`${T}.add`)}
             </SecondaryButton>
           ) : (
             <div className={styles.picker} data-testid="visibility-picker">
               <div className={styles.cardHead}>
                 <span className={styles.typeName}>{t(`${T}.pickTitle`)}</span>
-                <SecondaryButton size="small" onClick={() => setPicking(false)}>
+                <SecondaryButton
+                  size="small"
+                  data-testid="visibility-picker-cancel"
+                  onClick={() => setPicking(false)}
+                >
                   {t(`${T}.cancel`)}
                 </SecondaryButton>
               </div>
@@ -379,6 +421,7 @@ const GroupVisibilitySection = () => {
                   key={usage.key}
                   type="button"
                   className={styles.option}
+                  data-testid={`visibility-option-key-${usage.key}`}
                   onClick={() => addKey(usage.key)}
                 >
                   <span className={styles.optionHead}>
@@ -397,6 +440,7 @@ const GroupVisibilitySection = () => {
                 <button
                   type="button"
                   className={styles.option}
+                  data-testid="visibility-option-user-id"
                   onClick={() => {
                     updateOwnUserId(true)
                     setPicking(false)
@@ -452,6 +496,17 @@ const GroupVisibilitySection = () => {
         </div>
       )}
       {issues
+        .filter((i) => i.code === 'keyInvalid')
+        .map((i) => (
+          <Message
+            key={`keyInvalid-${i.code === 'keyInvalid' ? i.key : ''}`}
+            severity="error"
+            text={t(`${T}.errors.keyInvalid`, {
+              key: i.code === 'keyInvalid' ? i.key : '',
+            })}
+          />
+        ))}
+      {issues
         .filter((i) => i.code === 'tooManyValues' || i.code === 'tooLong')
         .map((i) => (
           <Message
@@ -471,10 +526,12 @@ const GroupVisibilitySection = () => {
 const SuggestionRow = ({
   label,
   values,
+  testId,
   onPick,
 }: {
   label: string
   values: string[]
+  testId: string
   onPick: (value: string) => void
 }) => (
   <div className={styles.suggestionRow}>
@@ -484,6 +541,7 @@ const SuggestionRow = ({
         key={value}
         type="button"
         className={styles.suggestion}
+        data-testid={`${testId}-${value}`}
         onClick={() => onPick(value)}
       >
         + {value}

@@ -140,6 +140,10 @@ export default {
           "No value is set for {{key}}, so members of this group see no custom instances of {{types}} through it. Only conditions on the member's own user id can still match.",
       },
       errors: {
+        loadFailed:
+          'The custom entities could not be loaded, so their visibility rules are not shown. Reload the page to try again.',
+        keyInvalid:
+          "{{key}} is not a valid restriction key: start with a letter, then up to 31 letters, digits or '_'.",
         valueInvalid:
           "'{{value}}' is not allowed: use up to 32 letters, digits, '.', '_' or '-'.",
         groupIdInvalid:

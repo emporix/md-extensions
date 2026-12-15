@@ -147,6 +147,10 @@ export default {
           'Für {{key}} ist kein Wert gesetzt, daher sehen Mitglieder dieser Gruppe darüber keine Instanzen von {{types}}. Nur Bedingungen auf die eigene Benutzer-ID können noch zutreffen.',
       },
       errors: {
+        loadFailed:
+          'Die Custom Entities konnten nicht geladen werden, daher werden ihre Sichtbarkeitsregeln nicht angezeigt. Laden Sie die Seite neu, um es erneut zu versuchen.',
+        keyInvalid:
+          "{{key}} ist kein gültiger Einschränkungsschlüssel: mit einem Buchstaben beginnen, dann bis zu 31 Buchstaben, Ziffern oder '_'.",
         valueInvalid:
           "'{{value}}' ist nicht erlaubt: bis zu 32 Buchstaben, Ziffern, '.', '_' oder '-'.",
         groupIdInvalid:
