@@ -1,15 +1,15 @@
-import { getApiClient } from '@emporix/api-calls'
+import { getApiClient } from '@emporix/api-calls/next'
 import { toLabelsQueryParams } from '../helpers/labels.helpers'
 import type { PaginatedResponse, PaginationProps } from '../hooks/usePagination'
 import type { Label } from '../models/Label.model'
 
 /**
- * Lists labels for the table. Replaces `fetchLabels` from
- * `@emporix/api-calls`, which sends filters as raw query params the label
- * service ignores instead of `q`.
- *
- * `language` overrides the client's `Accept-Language: *`: with `*` the
- * service sorts names by byte value (uppercase before lowercase).
+ * Lists labels for the table. A local call, not `listLabelsCall` from
+ * `@emporix/api-calls/next`: that call has no Accept-Language option, and
+ * `language` must override the client's `Accept-Language: *`, with which the
+ * service sorts names by byte value (uppercase before lowercase). The root
+ * `fetchLabels` it replaced sent the filters as raw query params, which the
+ * label service ignores; they go in `q` (`toLabelsQueryParams`).
  */
 export const fetchLabelsPage = async (
   pagination: Partial<PaginationProps>,

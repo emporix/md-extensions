@@ -13,10 +13,8 @@ import {
   getApiErrorDetails,
   makeCall,
 } from '../../helpers/api'
-import {
-  deleteLabelWithImage,
-  filterVisibleColumns,
-} from '../../helpers/labels.helpers'
+import { filterVisibleColumns } from '../../helpers/labels.helpers'
+import { useLabelsApi } from '../../hooks/api/labels'
 import type { Label } from '../../models/Label.model'
 import { useRefresh } from '../../context/RefreshValuesProvider'
 import { usePermissions } from '../../context/PermissionsProvider'
@@ -56,6 +54,7 @@ const LabelsTable = () => {
   const { fetchTableConfiguration, getTableMixinColumns } = useConfiguration()
   const { getUiLangValue } = useLocalizedValue()
   const { tenant } = useDashboardContext()
+  const { deleteLabelWithImage } = useLabelsApi()
 
   const { paginationParams, onPageCallback, onFilterCallback, onSortCallback } =
     usePagination(INITIAL_PAGINATION)

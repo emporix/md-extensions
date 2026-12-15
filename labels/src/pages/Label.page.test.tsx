@@ -10,7 +10,6 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { editLabel, fetchLabel } from '@emporix/api-calls'
 import i18n from '../translations/i18n'
 import { EmployeeDomains } from '../configs/accessControls'
 import { RefreshValuesProvider } from '../context/RefreshValuesProvider'
@@ -58,11 +57,13 @@ vi.mock('../components/mixins/useMixinsForm', () => ({
   },
 }))
 
-vi.mock('@emporix/api-calls', () => ({
-  fetchLabel: vi.fn(),
-  editLabel: vi.fn(),
+const labelsApi = vi.hoisted(() => ({
+  getLabel: vi.fn(),
+  updateLabel: vi.fn(),
   createLabel: vi.fn(),
 }))
+
+vi.mock('../hooks/api/labels', () => ({ useLabelsApi: () => labelsApi }))
 
 vi.mock('../context/PermissionsProvider', () => ({
   usePermissions: () => ({
@@ -106,8 +107,8 @@ describe('Label edit', () => {
     await i18n.changeLanguage('en')
     window.location.hash = ''
     permissions.granted = [EmployeeDomains.LABELS_MANAGER]
-    vi.mocked(fetchLabel).mockResolvedValue(structuredClone(loaded) as never)
-    vi.mocked(editLabel).mockResolvedValue(structuredClone(loaded) as never)
+    labelsApi.getLabel.mockResolvedValue(structuredClone(loaded) as never)
+    labelsApi.updateLabel.mockResolvedValue(structuredClone(loaded) as never)
   })
 
   afterEach(() => {
@@ -115,7 +116,7 @@ describe('Label edit', () => {
     vi.clearAllMocks()
   })
 
-  it('sends the loaded mixins and metadata.mixins to editLabel next to the edited name', async () => {
+  it('sends the loaded mixins and metadata.mixins to updateLabel next to the edited name', async () => {
     render(
       <MemoryRouter initialEntries={['/sale']}>
         <RefreshValuesProvider>
@@ -132,8 +133,11 @@ describe('Label edit', () => {
     await waitFor(() => expect(save.disabled).toBe(false))
     fireEvent.click(save)
 
-    await waitFor(() => expect(editLabel).toHaveBeenCalled())
-    expect(editLabel).toHaveBeenCalledWith({ ...loaded, name: 'Sale 2' })
+    await waitFor(() => expect(labelsApi.updateLabel).toHaveBeenCalled())
+    expect(labelsApi.updateLabel).toHaveBeenCalledWith({
+      ...loaded,
+      name: 'Sale 2',
+    })
   })
 })
 
@@ -197,12 +201,10 @@ describe('Label mixin tabs', () => {
     await i18n.changeLanguage('en')
     window.location.hash = ''
     permissions.granted = [EmployeeDomains.LABELS_MANAGER]
-    vi.mocked(fetchLabel).mockReset()
-    vi.mocked(fetchLabel).mockResolvedValue(
-      structuredClone(withMixins) as never
-    )
-    vi.mocked(editLabel).mockReset()
-    vi.mocked(editLabel).mockResolvedValue(structuredClone(savedOnce) as never)
+    labelsApi.getLabel.mockReset()
+    labelsApi.getLabel.mockResolvedValue(structuredClone(withMixins) as never)
+    labelsApi.updateLabel.mockReset()
+    labelsApi.updateLabel.mockResolvedValue(structuredClone(savedOnce) as never)
   })
 
   afterEach(() => {
@@ -234,7 +236,7 @@ describe('Label mixin tabs', () => {
 
     await mixinsForm.onEdit?.({ code: 'S-2' }, { key: 'erp', url: ERP_V2 })
 
-    expect(editLabel).toHaveBeenCalledWith({
+    expect(labelsApi.updateLabel).toHaveBeenCalledWith({
       ...withMixins,
       mixins: {
         erp: { code: 'S-2' },
@@ -260,7 +262,7 @@ describe('Label mixin tabs', () => {
 
     await mixinsForm.onEdit?.({ code: 'S-1' }, { key: 'erp', url: ERP_V1 })
 
-    const body = vi.mocked(editLabel).mock.calls[0][0]
+    const body = labelsApi.updateLabel.mock.calls[0][0]
     expect(body.mixins?.erp).toEqual({ code: 'S-1' })
     expect(body.mixins?.erp).not.toHaveProperty('note')
   })
@@ -279,7 +281,7 @@ describe('Label mixin tabs', () => {
   })
 
   it('keeps the mixins and the mixin tabs when the details are saved', async () => {
-    vi.mocked(editLabel).mockResolvedValue(
+    labelsApi.updateLabel.mockResolvedValue(
       structuredClone({ ...withMixins, name: 'Sale 2' }) as never
     )
     await open()
@@ -288,8 +290,8 @@ describe('Label mixin tabs', () => {
     await waitFor(() => expect(saveButton().disabled).toBe(false))
     fireEvent.click(saveButton())
 
-    await waitFor(() => expect(editLabel).toHaveBeenCalled())
-    const body = vi.mocked(editLabel).mock.calls[0][0]
+    await waitFor(() => expect(labelsApi.updateLabel).toHaveBeenCalled())
+    const body = labelsApi.updateLabel.mock.calls[0][0]
     expect(body.mixins).toEqual(withMixins.mixins)
     expect(body.metadata?.mixins).toEqual(withMixins.metadata.mixins)
     await waitFor(() => expect(nameInput().value).toBe('Sale 2'))
@@ -306,8 +308,8 @@ describe('Label mixin tabs', () => {
     await waitFor(() => expect(saveButton().disabled).toBe(false))
     fireEvent.click(saveButton())
 
-    await waitFor(() => expect(editLabel).toHaveBeenCalledTimes(2))
-    const body = vi.mocked(editLabel).mock.calls[1][0]
+    await waitFor(() => expect(labelsApi.updateLabel).toHaveBeenCalledTimes(2))
+    const body = labelsApi.updateLabel.mock.calls[1][0]
     expect(body.name).toBe('Sale 2')
     expect(body.mixins).toEqual(savedOnce.mixins)
     expect(body.metadata?.mixins).toEqual(savedOnce.metadata.mixins)
@@ -323,11 +325,11 @@ describe('Label mixin tabs', () => {
     expect(nameInput().value).toBe('Sale 2')
     await waitFor(() => expect(saveButton().disabled).toBe(false))
     // The tab save sent the loaded name, not the unsaved one.
-    expect(vi.mocked(editLabel).mock.calls[0][0].name).toBe('Sale')
+    expect(labelsApi.updateLabel.mock.calls[0][0].name).toBe('Sale')
   })
 
   it('shows an error and changes nothing when a mixin tab save fails', async () => {
-    vi.mocked(editLabel).mockRejectedValueOnce(new Error('boom'))
+    labelsApi.updateLabel.mockRejectedValueOnce(new Error('boom'))
     await open()
 
     await mixinsForm.onEdit?.({ code: 'S-2' }, { key: 'erp', url: ERP_V2 })
@@ -342,8 +344,8 @@ describe('Label mixin tabs', () => {
     fireEvent.change(nameInput(), { target: { value: 'Sale 2' } })
     await waitFor(() => expect(saveButton().disabled).toBe(false))
     fireEvent.click(saveButton())
-    await waitFor(() => expect(editLabel).toHaveBeenCalledTimes(2))
-    expect(vi.mocked(editLabel).mock.calls[1][0].mixins).toEqual(
+    await waitFor(() => expect(labelsApi.updateLabel).toHaveBeenCalledTimes(2))
+    expect(labelsApi.updateLabel.mock.calls[1][0].mixins).toEqual(
       withMixins.mixins
     )
   })
