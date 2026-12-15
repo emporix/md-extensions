@@ -1,18 +1,22 @@
 import { useCallback } from 'react'
 import {
-  addCustomer,
-  addCustomerAddress,
-  fetchCustomerProfile,
-  getAssistedBuyingLoginCall,
-  getCustomer,
-  getCustomers,
-  patchCustomerAddress,
+  buildQ,
+  createCustomerAddressCall,
+  createCustomerCall,
+  deleteCustomerCall,
+  fetchAll,
+  getCustomerCall,
+  listCustomersCall,
+  patchCustomerAddressCall,
   patchCustomerCall,
-  removeCustomer,
-  removeCustomerAddress,
-  updateCustomer,
-  updateCustomerAddress,
-} from '@emporix/api-calls'
+  type CustomerAddressCreate,
+  type CustomerAddressPatch,
+  type CustomerCreate,
+  type CustomerPatch,
+  type ListCustomersParams,
+  type QueryFilter,
+} from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
 import { PaginationProps } from '../usePagination'
 import {
   Customer,
@@ -22,9 +26,52 @@ import {
 import { usePermissions } from '../../context/PermissionsProvider'
 import { useDashboardContext } from '../../context/Dashboard.context'
 import { EmployeeDomains } from '../../configs/accessControls'
-import { toApiPagination } from '../../helpers/apiPagination'
-import { fetchAllRecords } from '../../helpers/paginationUtils'
 
+const CUSTOMERS_ONLY = 'type:("CUSTOMER" OR missing)'
+
+const isBlank = (value: unknown) =>
+  value === null || value === undefined || `${value}` === ''
+
+/**
+ * A list of values (the reference selector's id batch) is an in-list; any
+ * other value a substring match, as MD's customer list searched. MD sent the
+ * id batch as one substring of the joined ids, `id:~(a,b)`, which matches no
+ * customer.
+ */
+const toFilter = (field: string, value: unknown): QueryFilter[] => {
+  if (Array.isArray(value)) {
+    const values = value.filter((entry) => !isBlank(entry)).map(String)
+    return values.length > 0 ? [{ field, op: 'in', value: values }] : []
+  }
+  return isBlank(value) ? [] : [{ field, op: 'contains', value: String(value) }]
+}
+
+/**
+ * List params as MD's customer list sent them: the table filters, then the
+ * customer type, and the mixins expanded.
+ */
+export const toCustomerListParams = (
+  pagination: Partial<PaginationProps>,
+  businessModel?: CustomerBusinessModel
+): ListCustomersParams => {
+  const { pageNumber, pageSize, sort } = fromDataTableState(pagination)
+  const filters = Object.entries(pagination.filters ?? {}).flatMap(
+    ([field, entry]) =>
+      toFilter(field, (entry as { value?: unknown } | undefined)?.value)
+  )
+  const q =
+    [buildQ(filters), CUSTOMERS_ONLY].filter(Boolean).join(' ') +
+    (businessModel ? `; businessModel:${businessModel}` : '')
+  return {
+    pageNumber,
+    pageSize,
+    ...(sort ? { sort } : {}),
+    q,
+    expand: 'mixin:*',
+  }
+}
+
+/** Port of MD `hooks/api/customers`: the calls the contact page and the mixins reference selector use. */
 export const useCustomerApi = () => {
   const { tenant } = useDashboardContext()
   const { hasPermission } = usePermissions()
@@ -35,171 +82,153 @@ export const useCustomerApi = () => {
       paginationParams: Partial<PaginationProps>,
       businessModel?: CustomerBusinessModel
     ) => {
-      if (tenant && canViewCustomers) {
-        return getCustomers(
-          tenant,
-          toApiPagination(paginationParams),
-          businessModel
-        )
-      } else if (!canViewCustomers) {
+      if (!canViewCustomers) {
         return Promise.reject('no permissions')
-      } else {
+      }
+      if (!tenant) {
         return Promise.reject('no tenant')
       }
+      return listCustomersCall(
+        toCustomerListParams(paginationParams, businessModel),
+        { tenant }
+      ) as unknown as Promise<{ values: Customer[]; totalRecords: number }>
     },
     [tenant, canViewCustomers]
   )
 
-  const getAllCustomers = useCallback(
-    (pagination?: Partial<PaginationProps>): Promise<Customer[]> =>
-      fetchAllRecords((p) => syncCustomers(p), {
-        currentPage: 1,
-        rows: 100,
-        ...pagination,
-      }),
-    [syncCustomers]
-  )
-
+  /** The customer with its addresses and mixins. */
   const syncCustomer = useCallback(
-    (customerId: string) => {
-      if (tenant) {
-        return getCustomer(tenant, customerId)
-      } else {
+    (customerId: string): Promise<Customer> => {
+      if (!tenant) {
         return Promise.reject('no tenant')
       }
+      return getCustomerCall(
+        customerId,
+        { expand: 'addresses,mixin:*' },
+        { tenant }
+      ) as unknown as Promise<Customer>
     },
     [tenant]
   )
 
+  /** Every matching customer, in pages of `pagination.rows` (100). */
+  const getAllCustomers = useCallback(
+    async (pagination?: Partial<PaginationProps>): Promise<Customer[]> => {
+      if (!canViewCustomers) {
+        return Promise.reject('no permissions')
+      }
+      if (!tenant) {
+        return Promise.reject('no tenant')
+      }
+      return fetchAll(
+        listCustomersCall,
+        toCustomerListParams({ currentPage: 1, rows: 100, ...pagination }),
+        { tenant, retries: 2 }
+      ) as unknown as Promise<Customer[]>
+    },
+    [tenant, canViewCustomers]
+  )
+
+  /** PATCHes the customer with the object as given. */
   const editCustomer = useCallback(
-    (customer: Customer) => {
-      if (tenant && customer.id) {
-        return updateCustomer(tenant, customer.id, customer)
-      } else {
+    (customer: Customer): Promise<void> => {
+      if (!tenant || !customer.id) {
         return Promise.reject('no data')
       }
+      return patchCustomerCall(
+        customer.id,
+        customer as unknown as CustomerPatch,
+        { tenant }
+      )
     },
     [tenant]
   )
 
+  /** PATCHes the given fields of the customer. */
   const patchCustomer = useCallback(
-    (customer: Partial<Customer>) => {
-      if (tenant && customer.id) {
-        return patchCustomerCall(tenant, customer.id, customer)
-      } else {
+    (customer: Partial<Customer>): Promise<void> => {
+      if (!tenant || !customer.id) {
         return Promise.reject('no data')
       }
+      return patchCustomerCall(
+        customer.id,
+        customer as unknown as CustomerPatch,
+        { tenant }
+      )
     },
     [tenant]
   )
 
+  /**
+   * Creates the customer. A contact gets no password reset e-mail, as before;
+   * the API sends one by default.
+   */
   const createCustomer = useCallback(
-    (customer: Customer): Promise<{ id: string; link: string }> => {
-      if (tenant) {
-        return addCustomer(tenant, customer)
-      } else {
+    (customer: Customer): Promise<{ id: string }> => {
+      if (!tenant) {
         return Promise.reject('no data')
       }
+      return createCustomerCall(
+        customer as unknown as CustomerCreate,
+        { sendPasswordResetNotifications: customer?.type !== 'CONTACT' },
+        { tenant }
+      )
     },
     [tenant]
   )
 
   const deleteCustomer = useCallback(
-    (customerId: string) => {
-      if (tenant) {
-        return removeCustomer(tenant, customerId)
-      } else {
+    (customerId: string): Promise<void> => {
+      if (!tenant) {
         return Promise.reject('no data')
       }
+      return deleteCustomerCall(customerId, { tenant })
     },
     [tenant]
   )
 
   const createCustomerAddress = useCallback(
     (customerId: string, address: CustomerAddress) => {
-      if (tenant) {
-        return addCustomerAddress(tenant, customerId, address)
-      } else {
+      if (!tenant) {
         return Promise.reject('no data')
       }
+      return createCustomerAddressCall(
+        customerId,
+        address as unknown as CustomerAddressCreate,
+        { tenant }
+      )
     },
     [tenant]
   )
 
+  /** PATCHes the address with the object as given. */
   const editCustomerAddress = useCallback(
-    (customerId: string, address: CustomerAddress) => {
+    (customerId: string, address: CustomerAddress): Promise<void> => {
       if (!address.id) {
         return Promise.reject('no address id')
       }
-      if (tenant) {
-        return updateCustomerAddress(tenant, customerId, address.id, address)
-      } else {
+      if (!tenant) {
         return Promise.reject('no data')
       }
-    },
-    [tenant]
-  )
-
-  const partiallyEditCustomerAddress = useCallback(
-    (customerId: string, address: Partial<CustomerAddress>) => {
-      if (!address.id) {
-        return Promise.reject('no address id')
-      }
-      if (tenant) {
-        return patchCustomerAddress(tenant, customerId, address.id, address)
-      } else {
-        return Promise.reject('no data')
-      }
-    },
-    [tenant]
-  )
-
-  const deleteCustomerAddress = useCallback(
-    (customerId: string, addressId: string) => {
-      if (tenant) {
-        return removeCustomerAddress(tenant, customerId, addressId)
-      } else {
-        return Promise.reject('no data')
-      }
-    },
-    [tenant]
-  )
-
-  const getCustomerProfile = useCallback(
-    (customerId: string) => {
-      if (tenant) {
-        return fetchCustomerProfile(tenant, customerId)
-      } else {
-        return Promise.reject('no data')
-      }
-    },
-    [tenant]
-  )
-
-  const getAssistedBuyingLogin = useCallback(
-    (customerId: string) => {
-      if (tenant) {
-        return getAssistedBuyingLoginCall(tenant, customerId)
-      } else {
-        return Promise.reject('no data')
-      }
+      return patchCustomerAddressCall(
+        customerId,
+        address.id,
+        address as unknown as CustomerAddressPatch,
+        { tenant }
+      )
     },
     [tenant]
   )
 
   return {
     syncCustomers,
-    getAllCustomers,
     syncCustomer,
+    getAllCustomers,
     editCustomer,
     patchCustomer,
     createCustomer,
     deleteCustomer,
     createCustomerAddress,
     editCustomerAddress,
-    partiallyEditCustomerAddress,
-    deleteCustomerAddress,
-    getCustomerProfile,
-    getAssistedBuyingLogin,
   }
 }
