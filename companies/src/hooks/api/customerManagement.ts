@@ -1,26 +1,33 @@
 import { useCallback } from 'react'
 import {
-  createContactFlow,
+  createContactAssignmentCall,
   createLegalEntityCall,
-  createLocationCall,
   deleteContactAssignmentCall,
-  deleteContactcall,
   deleteLegalEntityCall,
   deleteLocationCall,
-  fetchContactAssignmentCall,
-  fetchContactAssignmentsCall,
-  fetchContactsCall,
-  fetchContactsForEntityCall,
-  fetchLegalEntitiesCall,
-  fetchLegalEntityCall,
-  fetchLocationCall,
-  getLocations,
-  updateContactFlow,
-  updateLegalEntityCall,
-  updateLocationCall,
-} from '@emporix/api-calls'
+  fetchAll,
+  getContactAssignmentCall,
+  getLocationCall,
+  listContactAssignmentsCall,
+  listLegalEntitiesCall,
+  upsertContactAssignmentCall,
+  upsertLegalEntityCall,
+  upsertLocationCall,
+  type ContactAssignmentCreate,
+  type ContactAssignmentUpsert,
+  type LegalEntityCreate,
+  type LegalEntityUpsert,
+  type LocationCreate,
+  type LocationUpsert,
+  type PaginatedResponse,
+} from '@emporix/api-calls/next'
+import {
+  createLegalEntityLocation,
+  getLegalEntityWithContacts,
+  listLegalEntitiesWithContacts,
+} from '@emporix/api-calls/platform'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
 import { PaginationProps } from '../usePagination'
-import { apiPagination, toApiPagination } from '../../helpers/apiPagination'
 import {
   ApprovalGroup,
   ContactAssignment,
@@ -28,239 +35,271 @@ import {
   Location,
 } from '../../models/LegalEntity.model'
 import { useDashboardContext } from '../../context/Dashboard.context'
-import { fetchAllRecords } from '../../helpers/paginationUtils'
 
+type LegalEntityPage = PaginatedResponse<LegalEntity>
+
+/**
+ * Customer Management calls bound to the host tenant, with the requests MD's
+ * calls sent. The calls encode ids in the path.
+ */
 export const useCustomerManagementApi = () => {
   const { tenant } = useDashboardContext()
 
+  /** The child legal entities (one page of 100), with their contacts when asked. */
   const getSubsidiaries = useCallback(
-    (parentId: string, withContacts: boolean) => {
-      if (tenant) {
-        return fetchLegalEntitiesCall(
-          tenant,
-          { rows: 100 },
-          { parentId, withContacts }
-        )
-      } else {
+    (parentId: string, withContacts: boolean): Promise<LegalEntityPage> => {
+      if (!tenant) {
         return Promise.reject('no tenant')
       }
+      const params = { pageSize: 100, parentId }
+      return (withContacts
+        ? listLegalEntitiesWithContacts(params, { tenant })
+        : listLegalEntitiesCall(params, {
+            tenant,
+          })) as unknown as Promise<LegalEntityPage>
     },
     [tenant]
   )
 
+  /**
+   * One page of legal entities. `withContacts` adds each entity's contact
+   * assignments, in one more request per entity.
+   */
   const getLegalEntities = useCallback(
-    (pagination: Partial<PaginationProps>, withContacts = true) => {
-      if (tenant) {
-        return fetchLegalEntitiesCall(tenant, toApiPagination(pagination), {
-          withContacts,
-        })
-      } else {
+    (
+      pagination: Partial<PaginationProps>,
+      withContacts = true
+    ): Promise<LegalEntityPage> => {
+      if (!tenant) {
         return Promise.reject('no tenant')
       }
+      const params = fromDataTableState(pagination)
+      return (withContacts
+        ? listLegalEntitiesWithContacts(params, { tenant })
+        : listLegalEntitiesCall(params, {
+            tenant,
+          })) as unknown as Promise<LegalEntityPage>
     },
     [tenant]
   )
 
+  /** Every matching legal entity, without contacts, in pages of `pagination.rows` (100). */
   const getAllLegalEntities = useCallback(
-    (pagination?: Partial<PaginationProps>): Promise<LegalEntity[]> =>
-      fetchAllRecords((p) => getLegalEntities(p, false), {
-        currentPage: 1,
-        rows: 100,
-        ...pagination,
-      }),
-    [getLegalEntities]
-  )
-
-  const getContacts = useCallback(
-    (pagination: Partial<PaginationProps>) => {
-      if (tenant) {
-        return fetchContactsCall(tenant, toApiPagination(pagination))
-      } else {
+    async (pagination?: Partial<PaginationProps>): Promise<LegalEntity[]> => {
+      if (!tenant) {
         return Promise.reject('no tenant')
       }
+      return fetchAll(
+        listLegalEntitiesCall,
+        fromDataTableState({ currentPage: 1, rows: 100, ...pagination }),
+        { tenant, retries: 2 }
+      ) as unknown as Promise<LegalEntity[]>
     },
     [tenant]
   )
 
-  const getContactsAssignments = useCallback(
-    (pagination: Partial<PaginationProps>, params?: Record<string, string>) => {
-      if (tenant) {
-        return fetchContactAssignmentsCall(
-          tenant,
-          toApiPagination(pagination),
-          params
-        )
-      } else {
+  /** A legal entity with its contact assignments, in one more request. */
+  const getLegalEntity = useCallback(
+    (legalEntityId: string): Promise<LegalEntity> => {
+      if (!tenant) {
         return Promise.reject('no tenant')
       }
+      return getLegalEntityWithContacts(legalEntityId, {
+        tenant,
+      }) as unknown as Promise<LegalEntity>
     },
     [tenant]
   )
 
-  const getContactAssignment = useCallback(
-    (contactAssignmentId: string) => {
-      if (tenant) {
-        return fetchContactAssignmentCall(tenant, contactAssignmentId)
-      } else {
+  /** Resolves to the new legal entity's id. */
+  const createLegalEntity = useCallback(
+    async (legalEntity: Partial<LegalEntity>): Promise<string> => {
+      if (!tenant) {
         return Promise.reject('no tenant')
       }
+      const { id } = await createLegalEntityCall(
+        { ...legalEntity } as unknown as LegalEntityCreate,
+        { tenant }
+      )
+      return id
     },
     [tenant]
   )
 
-  const deleteContactAssignment = useCallback(
-    (contactAssignmentId: string) => {
-      if (tenant) {
-        return deleteContactAssignmentCall(tenant, contactAssignmentId)
-      } else {
+  /** PUTs the legal entity as given; the service replaces what it leaves out. */
+  const updateLegalEntity = useCallback(
+    async (legalEntity: Partial<LegalEntity>): Promise<void> => {
+      if (!tenant) {
         return Promise.reject('no tenant')
       }
-    },
-    [tenant]
-  )
-
-  const updateLocation = useCallback(
-    (location: Partial<Location>) => {
-      if (tenant) {
-        return updateLocationCall(tenant, location)
-      } else {
-        return Promise.reject('no tenant')
-      }
-    },
-    [tenant]
-  )
-
-  const createLocation = useCallback(
-    (legalEntityId: string, location: Partial<Location>) => {
-      if (tenant) {
-        return createLocationCall(tenant, legalEntityId, location)
-      } else {
-        return Promise.reject('no tenant')
-      }
-    },
-    [tenant]
-  )
-
-  const createContactWithAssignment = useCallback(
-    (contactAssignment: Partial<ContactAssignment>) => {
-      if (tenant) {
-        return createContactFlow(tenant, contactAssignment)
-      } else {
-        return Promise.reject('no tenant')
-      }
-    },
-    [tenant]
-  )
-
-  const deleteLocation = useCallback(
-    (locationId: string) => {
-      if (tenant) {
-        return deleteLocationCall(tenant, locationId)
-      } else {
-        return Promise.reject('no tenant')
-      }
-    },
-    [tenant]
-  )
-
-  const deleteContact = useCallback(
-    (contactId: string) => {
-      if (tenant) {
-        return deleteContactcall(tenant, contactId)
-      } else {
-        return Promise.reject('no tenant')
-      }
+      await upsertLegalEntityCall(
+        legalEntity.id as string,
+        { ...legalEntity } as unknown as LegalEntityUpsert,
+        { tenant }
+      )
     },
     [tenant]
   )
 
   const deleteLegalEntity = useCallback(
     (legalEntityId: string) => {
-      if (tenant) {
-        return deleteLegalEntityCall(tenant, legalEntityId)
-      } else {
+      if (!tenant) {
         return Promise.reject('no tenant')
       }
+      return deleteLegalEntityCall(legalEntityId, { tenant })
     },
     [tenant]
   )
 
-  const getLegalEntity = useCallback(
-    (legalEntityId: string) => {
-      if (tenant) {
-        return fetchLegalEntityCall(tenant, legalEntityId)
-      } else {
+  /** The legal entity's contact assignments: one page of 100, as MD read them. */
+  const getContactsForEntity = useCallback(
+    async (legalEntityId: string): Promise<ContactAssignment[]> => {
+      if (!tenant) {
         return Promise.reject('no tenant')
       }
+      const { values } = await listContactAssignmentsCall(
+        { legalEntityId, pageSize: 100 },
+        { tenant }
+      )
+      return values as unknown as ContactAssignment[]
+    },
+    [tenant]
+  )
+
+  const getContactAssignment = useCallback(
+    (contactAssignmentId: string): Promise<ContactAssignment> => {
+      if (!tenant) {
+        return Promise.reject('no tenant')
+      }
+      return getContactAssignmentCall(contactAssignmentId, undefined, {
+        tenant,
+      }) as unknown as Promise<ContactAssignment>
+    },
+    [tenant]
+  )
+
+  /** Resolves to the new contact assignment's id. */
+  const createContactWithAssignment = useCallback(
+    async (contactAssignment: Partial<ContactAssignment>): Promise<string> => {
+      if (!tenant) {
+        return Promise.reject('no tenant')
+      }
+      const body = {
+        id: contactAssignment?.id,
+        legalEntity: { id: contactAssignment?.legalEntity?.id },
+        customer: { id: contactAssignment?.customer?.id },
+        type: contactAssignment.type,
+        primary: contactAssignment.primary,
+      }
+      const { id } = await createContactAssignmentCall(
+        body as unknown as ContactAssignmentCreate,
+        { tenant }
+      )
+      return id
+    },
+    [tenant]
+  )
+
+  /**
+   * PUTs the assignment's references, type, primary flag and version. Sends
+   * nothing when one of them (or the id) is missing, as MD did.
+   */
+  const updateContactWithAssignment = useCallback(
+    async (contactAssignment: Partial<ContactAssignment>): Promise<void> => {
+      if (!tenant) {
+        return Promise.reject('no tenant')
+      }
+      const { id, legalEntity, customer, type, primary, metadata } =
+        contactAssignment
+      if (
+        !id ||
+        !legalEntity?.id ||
+        !customer?.id ||
+        !type ||
+        !metadata?.version
+      ) {
+        return
+      }
+      await upsertContactAssignmentCall(
+        id,
+        {
+          legalEntity: { id: legalEntity.id },
+          customer: { id: customer.id },
+          type,
+          primary,
+          metadata: { version: metadata.version },
+        } as unknown as ContactAssignmentUpsert,
+        { tenant }
+      )
+    },
+    [tenant]
+  )
+
+  const deleteContactAssignment = useCallback(
+    (contactAssignmentId: string) => {
+      if (!tenant) {
+        return Promise.reject('no tenant')
+      }
+      return deleteContactAssignmentCall(contactAssignmentId, { tenant })
     },
     [tenant]
   )
 
   const getLocation = useCallback(
+    (locationId: string): Promise<Location> => {
+      if (!tenant) {
+        return Promise.reject('no tenant')
+      }
+      return getLocationCall(locationId, undefined, {
+        tenant,
+      }) as unknown as Promise<Location>
+    },
+    [tenant]
+  )
+
+  /**
+   * Creates the location and adds it first to the legal entity's addresses.
+   * Resolves to the new location's id.
+   */
+  const createLocation = useCallback(
+    async (
+      legalEntityId: string,
+      location: Partial<Location>
+    ): Promise<string> => {
+      if (!tenant) {
+        return Promise.reject('no tenant')
+      }
+      const { id } = await createLegalEntityLocation(
+        legalEntityId,
+        { ...location } as unknown as LocationCreate,
+        { tenant }
+      )
+      return id
+    },
+    [tenant]
+  )
+
+  /** PUTs the location as given. */
+  const updateLocation = useCallback(
+    async (location: Partial<Location>): Promise<void> => {
+      if (!tenant) {
+        return Promise.reject('no tenant')
+      }
+      await upsertLocationCall(
+        location.id as string,
+        { ...location } as unknown as LocationUpsert,
+        { tenant }
+      )
+    },
+    [tenant]
+  )
+
+  const deleteLocation = useCallback(
     (locationId: string) => {
-      if (tenant) {
-        return fetchLocationCall(tenant, locationId)
-      } else {
+      if (!tenant) {
         return Promise.reject('no tenant')
       }
-    },
-    [tenant]
-  )
-
-  const getLocationsForEntity = useCallback(
-    (
-      locationIds: string[],
-      pagination: Partial<PaginationProps> = apiPagination({ rows: 60 })
-    ) => {
-      if (tenant) {
-        return getLocations(tenant, toApiPagination(pagination), locationIds)
-      } else {
-        return Promise.reject('no tenant')
-      }
-    },
-    [tenant]
-  )
-
-  const getContactsForEntity = useCallback(
-    (legalEntityId: string) => {
-      if (tenant) {
-        return fetchContactsForEntityCall(tenant, legalEntityId)
-      } else {
-        return Promise.reject('no tenant')
-      }
-    },
-    [tenant]
-  )
-
-  const updateContactWithAssignment = useCallback(
-    (contactAssignment: Partial<ContactAssignment>) => {
-      if (tenant) {
-        return updateContactFlow(tenant, contactAssignment)
-      } else {
-        return Promise.reject('no tenant')
-      }
-    },
-    [tenant]
-  )
-
-  const updateLegalEntity = useCallback(
-    (legalEntity: Partial<LegalEntity>) => {
-      if (tenant) {
-        return updateLegalEntityCall(tenant, legalEntity)
-      } else {
-        return Promise.reject('no tenant')
-      }
-    },
-    [tenant]
-  )
-
-  const createLegalEntity = useCallback(
-    (legalEntity: Partial<LegalEntity>) => {
-      if (tenant) {
-        return createLegalEntityCall(tenant, legalEntity)
-      } else {
-        return Promise.reject('no tenant')
-      }
+      return deleteLocationCall(locationId, { tenant })
     },
     [tenant]
   )
@@ -313,10 +352,7 @@ export const useCustomerManagementApi = () => {
     updateLegalEntity,
     deleteLegalEntity,
     updateContactWithAssignment,
-    deleteContact,
     getContactAssignment,
-    getContactsAssignments,
-    getContacts,
     createContactWithAssignment,
     deleteContactAssignment,
     deleteLocation,
@@ -325,7 +361,6 @@ export const useCustomerManagementApi = () => {
     getLocation,
     getContactsForEntity,
     getSubsidiaries,
-    getLocationsForEntity,
     getLegalEntities,
     getAllLegalEntities,
     getLegalEntity,

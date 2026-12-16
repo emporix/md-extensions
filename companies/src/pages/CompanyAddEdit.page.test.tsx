@@ -237,7 +237,7 @@ describe('Company add / edit', () => {
       if (id === 'P1') return { id: 'P1', name: 'Parent Co' }
       throw { response: { status: 404, data: { message: 'Not found' } } }
     })
-    api.createLegalEntity.mockResolvedValue({ data: { id: 'NEW1' } })
+    api.createLegalEntity.mockResolvedValue('NEW1')
     api.updateLegalEntity.mockResolvedValue({ data: {} })
     api.getSubsidiaries.mockResolvedValue({ values: [] })
     api.deleteLocation.mockResolvedValue({})

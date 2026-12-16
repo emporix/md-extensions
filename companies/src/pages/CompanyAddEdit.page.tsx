@@ -270,11 +270,11 @@ const CompanyAddEdit = () => {
     } else {
       try {
         blockPanel(true)
-        const createResponse = await createLegalEntity(companyData)
+        const newId = await createLegalEntity(companyData)
         showSuccess(t('companies.toast.create.title'))
         // Saved: the new company's page is not "leaving unsaved changes".
         releaseNavigation()
-        navigate(companyDetailPath(createResponse.data.id))
+        navigate(companyDetailPath(newId))
       } catch (e: unknown) {
         showError(t('companies.toasts.errorSave'), getApiErrorDetails(e))
         console.error(e)
