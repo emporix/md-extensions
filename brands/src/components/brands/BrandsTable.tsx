@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router'
-import { deleteBrand, fetchBrands } from '@emporix/api-calls'
 import {
   DataTable,
   useToast,
@@ -9,7 +8,7 @@ import {
 } from '@emporix/component-library'
 
 import { getApiErrorDetails, makeCall } from '../../helpers/api'
-import { toApiPagination } from '../../helpers/apiPagination'
+import { useBrandsApi } from '../../hooks/api/brands'
 import type { Brand } from '../../models/Brand.model'
 import { useRefresh } from '../../context/RefreshValuesProvider'
 import { usePermissions } from '../../context/PermissionsProvider'
@@ -41,6 +40,7 @@ const BrandsTable = () => {
   const canManage = hasPermission(EmployeeDomains.BRANDS_MANAGER)
   const { fetchVisibleColumns, getTableMixinColumns } = useConfiguration()
   const { getUiLangValue } = useLocalizedValue()
+  const { getBrands, deleteBrand } = useBrandsApi()
 
   const { paginationParams, onPageCallback, onFilterCallback, onSortCallback } =
     usePagination()
@@ -57,7 +57,7 @@ const BrandsTable = () => {
     async (params: Partial<PaginationProps>) => {
       try {
         const { values, totalRecords } = await makeCall(
-          () => fetchBrands(toApiPagination(params)),
+          () => getBrands(params),
           setIsLoading
         )
         setBrands(values)
@@ -66,7 +66,7 @@ const BrandsTable = () => {
         showError(t('brands.toasts.errorFetch'), getApiErrorDetails(e))
       }
     },
-    [showError, t]
+    [getBrands, showError, t]
   )
 
   useEffect(() => {

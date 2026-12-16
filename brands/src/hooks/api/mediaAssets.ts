@@ -1,21 +1,25 @@
 import { useCallback } from 'react'
 import {
-  delAsset,
-  downloadAsset,
-  fetchAsset,
-  getAssetsForId,
-  postFileAsset,
-  putAsset,
-} from '@emporix/api-calls'
+  createMediaAssetCall,
+  deleteMediaAssetCall,
+  downloadMediaAssetCall,
+  getMediaAssetCall,
+  listMediaAssetsCall,
+  type MediaAssetAccess,
+} from '@emporix/api-calls/next'
 import type { AxiosProgressEvent } from 'axios'
 import { MediaAccess, type Asset, type RefId } from '../../models/Assets.model'
 import { useDashboardContext } from '../../context/Dashboard.context'
 
+/**
+ * Port of MD `hooks/api/mediaAssets`: the calls the media tab and the mixin
+ * references use.
+ */
 export const useMediaAssets = () => {
-  // Ported from management-dashboard, where this read useTenant(); in the
-  // remote the tenant comes from the host-provided appState.
+  // In the remote the tenant comes from the host-provided appState.
   const { tenant } = useDashboardContext()
 
+  /** Uploads `file` as a BLOB asset of `refIds`, with the body MD's call built. */
   const uploadFileAsset = useCallback(
     (
       file: File,
@@ -26,17 +30,31 @@ export const useMediaAssets = () => {
       if (!tenant) {
         return Promise.reject(new Error('Missing tenant'))
       }
-      return postFileAsset(tenant, file, onUploadProgress, refIds, access)
+      return createMediaAssetCall(
+        file,
+        {
+          type: 'BLOB',
+          details: { filename: file.name, mimeType: file.type },
+          access: access as MediaAssetAccess,
+          refIds,
+        },
+        { tenant, onUploadProgress }
+      )
     },
     [tenant]
   )
 
+  /** The assets that reference `id`, one page (60) as MD's call read them. */
   const getAllAssetsForId = useCallback(
-    (id: string) => {
+    async (id: string): Promise<Asset[]> => {
       if (!tenant) {
         return Promise.reject(new Error('Missing tenant'))
       }
-      return getAssetsForId(tenant, id)
+      const { values } = await listMediaAssetsCall(
+        { q: `refIds.id:${id}` },
+        { tenant }
+      )
+      return values as unknown as Asset[]
     },
     [tenant]
   )
@@ -46,37 +64,28 @@ export const useMediaAssets = () => {
       if (!tenant) {
         return Promise.reject(new Error('Missing tenant'))
       }
-      return delAsset(tenant, assetId)
+      return deleteMediaAssetCall(assetId, { tenant })
     },
     [tenant]
   )
 
   const getAsset = useCallback(
-    (assetId: string) => {
+    (assetId: string): Promise<Asset> => {
       if (!tenant) {
         return Promise.reject(new Error('Missing tenant'))
       }
-      return fetchAsset(tenant, assetId)
+      return getMediaAssetCall(assetId, { tenant }) as unknown as Promise<Asset>
     },
     [tenant]
   )
 
-  const updateAsset = useCallback(
-    (file: Blob, asset: Asset) => {
-      if (!tenant) {
-        return Promise.reject(new Error('Missing tenant'))
-      }
-      return putAsset(tenant, file, asset)
-    },
-    [tenant]
-  )
-
+  /** The file itself, as a Blob. */
   const downloadAssetFile = useCallback(
     (assetId: string) => {
       if (!tenant) {
         return Promise.reject(new Error('Missing tenant'))
       }
-      return downloadAsset(tenant, assetId)
+      return downloadMediaAssetCall(assetId, { tenant })
     },
     [tenant]
   )
@@ -86,7 +95,6 @@ export const useMediaAssets = () => {
     getAllAssetsForId,
     deleteAsset,
     getAsset,
-    updateAsset,
     downloadAssetFile,
   }
 }
