@@ -4,26 +4,22 @@
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
-import {
-  fetchBasicConfiguration,
-  updateSingleConfiguration,
-} from '@emporix/api-calls'
+import { listBasicConfigurationsCall } from '@emporix/api-calls/next'
+import { upsertConfiguration } from '@emporix/api-calls/platform'
 import { DashboardProvider } from '../context/Dashboard.context'
 import { ConfigurationProvider } from '../context/ConfigurationProvider'
 import { RefreshValuesProvider } from '../context/RefreshValuesProvider'
 import { useCategoriesTableConfig } from './useCategoriesTableConfig'
 
-vi.mock('@emporix/api-calls', async () => {
-  const actual =
-    await vi.importActual<typeof import('@emporix/api-calls')>(
-      '@emporix/api-calls'
-    )
-  return {
-    ...actual,
-    fetchBasicConfiguration: vi.fn(),
-    updateSingleConfiguration: vi.fn(),
-  }
-})
+vi.mock('@emporix/api-calls/next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/next')>()),
+  listBasicConfigurationsCall: vi.fn(),
+}))
+
+vi.mock('@emporix/api-calls/platform', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/platform')>()),
+  upsertConfiguration: vi.fn(),
+}))
 
 const saved = {
   key: 'ext_categories',
@@ -55,12 +51,14 @@ describe('useCategoriesTableConfig', () => {
   })
 
   it('reads and stores the ext_categories preference in the MD shape', async () => {
-    vi.mocked(fetchBasicConfiguration).mockResolvedValue({
-      currencies: [],
-      languages: [],
-      tableConfigurations: [saved],
-    } as never)
-    vi.mocked(updateSingleConfiguration).mockResolvedValue(true)
+    // The stored preference, as the configuration service returns it.
+    vi.mocked(listBasicConfigurationsCall).mockResolvedValue([
+      {
+        key: saved.key,
+        value: { table: { columns: saved.columns, mixins: saved.mixins } },
+      },
+    ] as never)
+    vi.mocked(upsertConfiguration).mockResolvedValue({} as never)
     const { result } = renderHook(() => useCategoriesTableConfig(), {
       wrapper,
     })
@@ -75,15 +73,12 @@ describe('useCategoriesTableConfig', () => {
       await result.current.saveTableConfig(columns, [])
     })
 
-    expect(updateSingleConfiguration).toHaveBeenCalledWith(
-      'tnt',
+    expect(upsertConfiguration).toHaveBeenCalledWith(
       'ext_categories',
-      {
-        key: 'ext_categories',
-        value: { table: { columns, mixins: [] } },
-      }
+      { value: { table: { columns, mixins: [] } } },
+      { tenant: 'tnt' }
     )
     // The saved preference is read back.
-    expect(fetchBasicConfiguration).toHaveBeenCalledTimes(2)
+    expect(listBasicConfigurationsCall).toHaveBeenCalledTimes(2)
   })
 })
