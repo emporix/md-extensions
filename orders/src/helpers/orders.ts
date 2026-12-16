@@ -1,8 +1,11 @@
-import type { AddEntry, OrderEntries } from '@emporix/api-calls'
-import type { Order } from '../models/Order.model'
+import type { OrderEntriesUpdate } from '@emporix/api-calls/next'
+import type { AddEntry, Order } from '../models/Order.model'
 import type { Product } from '../models/Product.model'
 
-type AddEntriesFn = (orderId: string, entries: OrderEntries) => Promise<Order>
+type AddEntriesFn = (
+  orderId: string,
+  entries: OrderEntriesUpdate
+) => Promise<Order>
 
 /** Sends the full entry list to the order and returns the updated order. */
 export const addNewEntries = async (

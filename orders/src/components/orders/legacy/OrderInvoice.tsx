@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getOrderInvoiceLink } from '@emporix/api-calls'
 import { SectionBox } from '@emporix/component-library'
 import LabeledValue from '../../shared/LabeledValue'
+import { getOrderInvoiceLink } from '../../../hooks/api/orders'
 import type { Invoice } from '../../../models/Order.model'
 import styles from './Legacy.module.scss'
 

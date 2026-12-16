@@ -6,7 +6,6 @@ import {
   type DataTableColumnProps,
   type QuantityStepperChangeEvent,
 } from '@emporix/component-library'
-import type { AddEntry } from '@emporix/api-calls'
 import OrderTooltip, {
   type OrderTooltipConfig,
 } from '../../components/orders/OrderTooltip'
@@ -17,7 +16,7 @@ import { usePermissions } from '../../context/PermissionsProvider'
 import { trimCloudinaryImage } from '../../helpers/images'
 import { addNewEntries, removeDuplicatedEntries } from '../../helpers/orders'
 import { EmployeeDomains, VendorDomains } from '../../configs/accessControls'
-import { Entry, Order, OrderStatus } from '../../models/Order.model'
+import { AddEntry, Entry, Order, OrderStatus } from '../../models/Order.model'
 import styles from './columns.module.scss'
 
 const COLUMNS_PATH = 'orders.tables.entries'

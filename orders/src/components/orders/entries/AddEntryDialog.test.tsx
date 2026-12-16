@@ -7,7 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CategoryTree } from '@emporix/api-calls'
+import type { CategoryTree } from '@emporix/api-calls/next'
 import { EmployeeDomains } from '../../../configs/accessControls'
 import type Localized from '../../../models/Localized.model'
 import { ProductType } from '../../../models/Order.model'

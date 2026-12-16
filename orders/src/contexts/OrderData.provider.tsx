@@ -9,11 +9,10 @@ import {
 } from 'react'
 import { useParams } from 'react-router'
 import { useToast } from '@emporix/component-library'
-import type { AddEntry } from '@emporix/api-calls'
 import { useDashboardContext } from '../context/Dashboard.context'
 import { getApiErrorMessage } from '../helpers/api'
 import { useOrdersApi } from '../hooks/api/orders'
-import type { Order } from '../models/Order.model'
+import type { AddEntry, Order } from '../models/Order.model'
 
 type OrderDataContextType = {
   /** Loaded order, or `undefined` while loading / after a failed load. */
