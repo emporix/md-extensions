@@ -91,15 +91,89 @@ describe('QuotesTabHistory', () => {
     expect(screen.getByText('here is the quote')).toBeTruthy()
   })
 
-  it("shows the customer's request with the reason in brackets", async () => {
+  it('shows only the comment, without the reason, in the Comment column', async () => {
     quotesApi.getQuoteHistory.mockResolvedValue(history)
     renderTab()
 
     expect(
-      await screen.findByText(
-        'Please give as agreed 10% discount! (Provided price too high)'
-      )
+      await screen.findByText('Please give as agreed 10% discount!')
     ).toBeTruthy()
+    expect(screen.queryByText(/Provided price too high/)).toBeNull()
+  })
+
+  it('shows a dash in the Comment column and the code in Reason for a reason without a comment', async () => {
+    quotesApi.getQuoteHistory.mockResolvedValue([
+      {
+        id: 'r1',
+        path: '/status',
+        newValue: {
+          value: 'DECLINED',
+          quoteReason: {
+            code: 'PROVIDED_PRICE_TO_HIGH',
+            message: { en: 'Provided price too high' },
+          },
+        },
+        userFirstName: 'Anna',
+        userLastName: 'Morales',
+        userType: 'CUSTOMER',
+        modifiedAt: '2026-11-27T11:40:00.000Z',
+      },
+    ])
+    renderTab()
+
+    expect(await screen.findByText('PROVIDED PRICE TO HIGH')).toBeTruthy()
+    expect(screen.queryByText(/Provided price too high/)).toBeNull()
+    const row = screen.getByText('PROVIDED PRICE TO HIGH').closest('tr')!
+    const cells = Array.from(row.querySelectorAll('td'))
+    expect(cells[cells.length - 1].textContent).toBe('-')
+  })
+
+  it('falls back to the reason message in Reason when there is no reason code', async () => {
+    quotesApi.getQuoteHistory.mockResolvedValue([
+      {
+        id: 'r2',
+        path: '/status',
+        newValue: {
+          value: 'DECLINED',
+          quoteReason: { message: { en: 'Too expensive' } },
+        },
+        userFirstName: 'Anna',
+        userLastName: 'Morales',
+        userType: 'CUSTOMER',
+        modifiedAt: '2026-11-27T11:41:00.000Z',
+      },
+    ])
+    renderTab()
+
+    const message = await screen.findByText('Too expensive')
+    const cells = Array.from(message.closest('tr')!.querySelectorAll('td'))
+    expect(cells[cells.length - 2].textContent).toBe('Too expensive')
+    expect(cells[cells.length - 1].textContent).toBe('-')
+  })
+
+  it('shows a dash in Reason when the reason has no code and no message in the content language', async () => {
+    quotesApi.getQuoteHistory.mockResolvedValue([
+      {
+        id: 'r3',
+        path: '/status',
+        newValue: {
+          value: 'DECLINED',
+          comment: 'only a german reason',
+          quoteReason: { message: { de: 'Zu teuer' } },
+        },
+        userFirstName: 'Anna',
+        userLastName: 'Morales',
+        userType: 'CUSTOMER',
+        modifiedAt: '2026-11-27T11:42:00.000Z',
+      },
+    ])
+    renderTab()
+
+    const comment = await screen.findByText('only a german reason')
+    const cells = Array.from(comment.closest('tr')!.querySelectorAll('td'))
+    expect(cells[cells.length - 2].textContent).toBe('-')
+    expect(screen.queryByText('--')).toBeNull()
+    expect(screen.queryByText('Zu teuer')).toBeNull()
   })
 
   it('shows the reason code of a status change in its own column', async () => {
@@ -108,6 +182,38 @@ describe('QuotesTabHistory', () => {
 
     expect(await screen.findByText('Reason')).toBeTruthy()
     expect(screen.getByText('PROVIDED PRICE TO HIGH')).toBeTruthy()
+  })
+
+  it('shows a comment row with its event label and comment text', async () => {
+    quotesApi.getQuoteHistory.mockResolvedValue([
+      {
+        id: 'c1',
+        path: '/comment',
+        newValue: { employeeComment: 'Is a bulk discount possible?' },
+        userFirstName: 'Anna',
+        userLastName: 'Morales',
+        userType: 'CUSTOMER',
+        modifiedAt: '2026-11-27T11:30:00.000Z',
+      },
+    ])
+    renderTab()
+
+    expect(await screen.findByText('Comment added')).toBeTruthy()
+    expect(screen.getByText('Is a bulk discount possible?')).toBeTruthy()
+    expect(screen.getByText('Anna Morales (CUSTOMER)')).toBeTruthy()
+  })
+
+  it('shows the customer comment on the request row', async () => {
+    quotesApi.getQuoteHistory.mockResolvedValue([])
+    render(
+      <DashboardProvider appState={appState}>
+        <QuotesTabHistory
+          quote={{ ...quote, customerComment: 'Please hurry' }}
+        />
+      </DashboardProvider>
+    )
+
+    expect(await screen.findByText('Please hurry')).toBeTruthy()
   })
 
   it('shows the request alone while there is no status change', async () => {

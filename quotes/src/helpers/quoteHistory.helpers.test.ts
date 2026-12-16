@@ -24,14 +24,105 @@ const statusEntry = (over: Partial<QuoteHistoryEntry> = {}) =>
     ...over,
   }) as QuoteHistoryEntry
 
+const commentEntry = (over: Partial<QuoteHistoryEntry> = {}) =>
+  ({
+    id: 'c1',
+    op: 'ADD',
+    path: '/comment',
+    newValue: { employeeComment: ' a question ' },
+    userFirstName: 'Markus',
+    userLastName: 'Wellner',
+    userType: 'EMPLOYEE',
+    modifiedAt: '2026-11-27T11:30:00.000Z',
+    ...over,
+  }) as QuoteHistoryEntry
+
 describe('quote history rows', () => {
-  test('keeps only the status changes', () => {
+  test('ignores the entries of any other path', () => {
     const rows = toQuoteStatusHistoryRows([
       statusEntry(),
       statusEntry({ id: 'h2', path: '/items' }),
-      statusEntry({ id: 'h3', path: '/comment' }),
     ])
     expect(rows.map((row) => row.id)).toEqual(['h1'])
+  })
+
+  test('shows a comment added by a customer as a comment row', () => {
+    const [row] = toQuoteStatusHistoryRows([
+      commentEntry({
+        userType: 'CUSTOMER',
+        userFirstName: 'Anna',
+        userLastName: 'Morales',
+      }),
+    ])
+    expect(row).toEqual({
+      id: 'c1',
+      kind: 'comment',
+      date: '2026-11-27T11:30:00.000Z',
+      changedBy: 'Anna Morales (CUSTOMER)',
+      comment: 'a question',
+    })
+  })
+
+  test('shows a comment added by an employee as a comment row', () => {
+    const [row] = toQuoteStatusHistoryRows([commentEntry()])
+    expect(row).toMatchObject({
+      kind: 'comment',
+      changedBy: 'Markus Wellner (EMPLOYEE)',
+      comment: 'a question',
+    })
+    expect(row.status).toBeUndefined()
+    expect(row.reason).toBeUndefined()
+    expect(row.reasonCode).toBeUndefined()
+  })
+
+  test('has no comment text for an empty or missing employeeComment', () => {
+    const rows = toQuoteStatusHistoryRows([
+      commentEntry({ id: 'a', newValue: { employeeComment: '  ' } }),
+      commentEntry({ id: 'b', newValue: {} }),
+    ])
+    expect(rows).toHaveLength(2)
+    expect(rows.every((row) => row.comment === undefined)).toBe(true)
+  })
+
+  test('sorts comment and status rows together, newest first', () => {
+    const rows = buildQuoteHistoryRows(quote, [
+      statusEntry({ id: 's1', modifiedAt: '2026-11-27T11:00:00.000Z' }),
+      commentEntry({ id: 'c1', modifiedAt: '2026-11-27T12:00:00.000Z' }),
+      statusEntry({ id: 's2', modifiedAt: '2026-11-27T13:00:00.000Z' }),
+    ])
+    expect(rows.map((row) => row.id)).toEqual(['s2', 'c1', 's1', 'created-Q1'])
+  })
+
+  test('shows the customer comment on the request row', () => {
+    const [row] = buildQuoteHistoryRows(
+      { ...quote, customerComment: ' please hurry ' },
+      []
+    )
+    expect(row.comment).toBe('please hurry')
+  })
+
+  test('falls back to the additionalInfo userComment on the request row', () => {
+    const withMixin = {
+      ...quote,
+      customerComment: '  ',
+      mixins: { additionalInfo: { userComment: 'from the mixin' } },
+    }
+    expect(buildQuoteHistoryRows(withMixin, [])[0].comment).toBe(
+      'from the mixin'
+    )
+  })
+
+  test('prefers the customer comment over the mixin comment', () => {
+    const both = {
+      ...quote,
+      customerComment: 'top level',
+      mixins: { additionalInfo: { userComment: 'from the mixin' } },
+    }
+    expect(buildQuoteHistoryRows(both, [])[0].comment).toBe('top level')
+  })
+
+  test('has no comment on the request row without either comment', () => {
+    expect(buildQuoteHistoryRows(quote, [])[0].comment).toBeUndefined()
   })
 
   test('names who changed it, with the user type', () => {
