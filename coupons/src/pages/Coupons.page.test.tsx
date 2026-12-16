@@ -9,7 +9,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { fetchCoupons, removeCoupon } from '@emporix/api-calls'
+import { deleteCouponCall, listCouponsCall } from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
 import i18n from '../translations/i18n'
 import { EmployeeDomains } from '../configs/accessControls'
 import { renderAt } from '../test/renderWithRouter'
@@ -27,16 +28,17 @@ const tableConfig = vi.hoisted(() => ({
   getTableMixinColumns: vi.fn(),
 }))
 
-vi.mock('@emporix/api-calls', async () => {
+vi.mock('@emporix/api-calls/next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/next')>()),
+  listCouponsCall: vi.fn(),
+  deleteCouponCall: vi.fn(),
+}))
+
+// The real conversion, spied on: the tests read the table state of each list request.
+vi.mock('@emporix/api-calls/primereact', async (importOriginal) => {
   const actual =
-    await vi.importActual<typeof import('@emporix/api-calls')>(
-      '@emporix/api-calls'
-    )
-  return {
-    ...actual,
-    fetchCoupons: vi.fn(),
-    removeCoupon: vi.fn(),
-  }
+    await importOriginal<typeof import('@emporix/api-calls/primereact')>()
+  return { ...actual, fromDataTableState: vi.fn(actual.fromDataTableState) }
 })
 
 vi.mock('../context/PermissionsProvider', () => ({
@@ -131,18 +133,18 @@ describe('Coupons list', () => {
       () => tableConfig.columns
     )
     tableConfig.getTableMixinColumns.mockReturnValue([])
-    vi.mocked(fetchCoupons).mockResolvedValue({
+    vi.mocked(listCouponsCall).mockResolvedValue({
       values: coupons as never,
       totalRecords: 23,
     })
-    vi.mocked(removeCoupon).mockResolvedValue({} as never)
+    vi.mocked(deleteCouponCall).mockResolvedValue()
   })
 
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()
-    vi.mocked(fetchCoupons).mockReset()
-    vi.mocked(removeCoupon).mockReset()
+    vi.mocked(listCouponsCall).mockReset()
+    vi.mocked(deleteCouponCall).mockReset()
   })
 
   // Scenario 1
@@ -167,8 +169,10 @@ describe('Coupons list', () => {
     ]) {
       expect(within(table()).getAllByText(header).length).toBeGreaterThan(0)
     }
-    expect(vi.mocked(fetchCoupons).mock.calls[0][0]).toBe('tnt')
-    expect(vi.mocked(fetchCoupons).mock.calls[0][1]).toMatchObject({
+    expect(vi.mocked(listCouponsCall).mock.calls[0][1]).toEqual({
+      tenant: 'tnt',
+    })
+    expect(vi.mocked(fromDataTableState).mock.calls[0][0]).toMatchObject({
       currentPage: 1,
       rows: 10,
     })
@@ -177,7 +181,7 @@ describe('Coupons list', () => {
   })
 
   it('shows a toast when the list cannot be loaded', async () => {
-    vi.mocked(fetchCoupons).mockRejectedValue(new Error('boom'))
+    vi.mocked(listCouponsCall).mockRejectedValue(new Error('boom'))
     renderList()
 
     await waitFor(() =>
@@ -196,7 +200,7 @@ describe('Coupons list', () => {
     fireEvent.mouseDown(await screen.findByRole('option', { name: 'Percent' }))
 
     await waitFor(() =>
-      expect(vi.mocked(fetchCoupons).mock.lastCall?.[1]).toMatchObject({
+      expect(vi.mocked(fromDataTableState).mock.lastCall?.[0]).toMatchObject({
         filters: { discountType: { value: 'PERCENT' } },
       })
     )
@@ -208,7 +212,7 @@ describe('Coupons list', () => {
     // The cleared column filter is dropped from the request.
     await waitFor(() => {
       const filters = (
-        vi.mocked(fetchCoupons).mock.lastCall?.[1] as {
+        vi.mocked(fromDataTableState).mock.lastCall?.[0] as {
           filters?: Record<string, { value?: unknown }>
         }
       ).filters
@@ -227,7 +231,7 @@ describe('Coupons list', () => {
 
     fireEvent.change(codeFilter, { target: { value: 'SALE' } })
     await waitFor(() =>
-      expect(vi.mocked(fetchCoupons).mock.lastCall?.[1]).toMatchObject({
+      expect(vi.mocked(fromDataTableState).mock.lastCall?.[0]).toMatchObject({
         filters: { code: { value: 'SALE' } },
       })
     )
@@ -238,7 +242,7 @@ describe('Coupons list', () => {
 
     await waitFor(() => {
       const filters = (
-        vi.mocked(fetchCoupons).mock.lastCall?.[1] as {
+        vi.mocked(fromDataTableState).mock.lastCall?.[0] as {
           filters?: Record<string, { value?: unknown }>
         }
       ).filters
@@ -314,7 +318,7 @@ describe('Coupons list', () => {
     // api-calls ≥ 1.5.3 sends a boolean `equals` value unquoted
     // (`categoryRestricted:false`); a string here would be quoted and match nothing.
     await waitFor(() =>
-      expect(vi.mocked(fetchCoupons).mock.lastCall?.[1]).toMatchObject({
+      expect(vi.mocked(fromDataTableState).mock.lastCall?.[0]).toMatchObject({
         filters: { categoryRestricted: { value: false, matchMode: 'equals' } },
       })
     )
@@ -358,7 +362,7 @@ describe('Coupons list', () => {
   })
 
   it('opens the coupon on row click, encoding the code', async () => {
-    vi.mocked(fetchCoupons).mockResolvedValue({
+    vi.mocked(listCouponsCall).mockResolvedValue({
       values: [{ ...coupons[0], code: 'SALE#1' }] as never,
       totalRecords: 1,
     })
@@ -393,8 +397,8 @@ describe('Coupons list', () => {
         'Coupon deleted successfully'
       )
     )
-    expect(removeCoupon).toHaveBeenCalledWith('tnt', 'SALE10')
-    await waitFor(() => expect(fetchCoupons).toHaveBeenCalledTimes(2))
+    expect(deleteCouponCall).toHaveBeenCalledWith('SALE10', { tenant: 'tnt' })
+    await waitFor(() => expect(listCouponsCall).toHaveBeenCalledTimes(2))
   })
 
   it('batch deletes the selected coupons and clears the selection', async () => {
@@ -414,17 +418,16 @@ describe('Coupons list', () => {
         'Coupons deleted successfully'
       )
     )
-    expect(removeCoupon).toHaveBeenCalledWith('tnt', 'SALE10')
-    expect(removeCoupon).toHaveBeenCalledWith('tnt', 'FIVE')
+    expect(deleteCouponCall).toHaveBeenCalledWith('SALE10', { tenant: 'tnt' })
+    expect(deleteCouponCall).toHaveBeenCalledWith('FIVE', { tenant: 'tnt' })
     await waitFor(() => expect(batchDeleteButton().textContent).toBe('Delete'))
   })
 
   it('names the failed and the deleted codes in one error toast', async () => {
-    vi.mocked(removeCoupon).mockImplementation(async (_tenant, code) => {
+    vi.mocked(deleteCouponCall).mockImplementation(async (code) => {
       if (code === 'FIVE') {
         throw { response: { data: { message: 'in use' } } }
       }
-      return {} as never
     })
     renderList()
     await screen.findByText('SALE10')
@@ -448,7 +451,7 @@ describe('Coupons list', () => {
     renderList()
     await screen.findByText('SALE10')
     // Another user deleted the rows of page 2 meanwhile.
-    vi.mocked(fetchCoupons)
+    vi.mocked(listCouponsCall)
       .mockResolvedValueOnce({ values: [], totalRecords: 10 })
       .mockResolvedValue({ values: coupons as never, totalRecords: 10 })
 
@@ -460,15 +463,15 @@ describe('Coupons list', () => {
     fireEvent.click(pageTwo)
 
     await waitFor(() =>
-      expect(vi.mocked(fetchCoupons).mock.lastCall?.[1]).toMatchObject({
+      expect(vi.mocked(fromDataTableState).mock.lastCall?.[0]).toMatchObject({
         currentPage: 1,
       })
     )
     expect(
       vi
-        .mocked(fetchCoupons)
+        .mocked(fromDataTableState)
         .mock.calls.some(
-          ([, pagination]) =>
+          ([pagination]) =>
             (pagination as { currentPage?: number }).currentPage === 2
         )
     ).toBe(true)
@@ -481,11 +484,13 @@ describe('Coupons list', () => {
     fireEvent.click(within(rowFor('SALE10')).getByRole('checkbox'))
     expect(batchDeleteButton().textContent).toBe('Delete (1)')
 
-    vi.mocked(fetchCoupons).mockReturnValue(new Promise(() => {}))
+    vi.mocked(listCouponsCall).mockReturnValue(new Promise(() => {}))
     switchTenant('other')
 
     await waitFor(() => expect(batchDeleteButton().textContent).toBe('Delete'))
     expect(screen.queryByText('SALE10')).toBeNull()
-    expect(vi.mocked(fetchCoupons).mock.lastCall?.[0]).toBe('other')
+    expect(vi.mocked(listCouponsCall).mock.lastCall?.[1]).toEqual({
+      tenant: 'other',
+    })
   })
 })

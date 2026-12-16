@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ValidationError } from '@emporix/api-calls'
+import { EmporixValidationError } from '@emporix/api-calls/next'
 import {
   getCouponErrorMessage,
   getCouponFieldErrorText,
@@ -12,9 +12,22 @@ const axiosError = (status: number, data: unknown) => ({
   response: { status, data },
 })
 
+/** What a client created with `mapErrors: true` rejects a validation answer with. */
+const validationError = (details?: { field: string; message: string }[]) => {
+  const data = { type: 'validation_violation', message: 'Invalid', details }
+  return new EmporixValidationError(
+    {
+      isAxiosError: true,
+      message: 'Request failed',
+      ...axiosError(400, data),
+    } as never,
+    data
+  )
+}
+
 describe('getCouponSaveErrors', () => {
-  it('maps a ValidationError from the interceptor to form fields', () => {
-    const error = new ValidationError([
+  it('maps an EmporixValidationError to form fields', () => {
+    const error = validationError([
       { field: 'name', message: 'must not be blank' },
       { field: 'discountAbsolute.amount', message: 'must be >= 0' },
     ])
@@ -42,7 +55,7 @@ describe('getCouponSaveErrors', () => {
   })
 
   it('sends unknown fields and duplicates to the toast', () => {
-    const error = new ValidationError([
+    const error = validationError([
       { field: 'issuedTo', message: 'unknown customer' },
       { field: 'restrictions.validFor[1]', message: 'first' },
       { field: 'restrictions.validFor[2]', message: 'second' },
@@ -74,7 +87,7 @@ describe('getCouponSaveErrors', () => {
   })
 
   it('maps currencies to their amount fields and other fields to the toast', () => {
-    const error = new ValidationError([
+    const error = validationError([
       { field: 'discountAbsolute.currency', message: 'unsupported' },
       { field: 'restrictions.minOrderValue.currency', message: 'unsupported' },
       { field: 'discountType', message: 'invalid' },
@@ -94,9 +107,7 @@ describe('getCouponSaveErrors', () => {
       fieldErrors: [],
       unmapped: [],
     })
-    expect(
-      getCouponSaveErrors(new ValidationError(undefined as never))
-    ).toEqual({
+    expect(getCouponSaveErrors(validationError(undefined))).toEqual({
       fieldErrors: [],
       unmapped: [],
     })

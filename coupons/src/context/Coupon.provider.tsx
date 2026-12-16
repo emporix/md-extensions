@@ -10,7 +10,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { useToast } from '@emporix/component-library'
-import type { Coupon } from '@emporix/api-calls'
+import type { Coupon } from '@emporix/api-calls/next'
 import { useCouponsApi } from '../hooks/api/coupons'
 import useCustomNavigate from '../hooks/useCustomNavigate'
 import { couponsListPath } from '../constants/paths'

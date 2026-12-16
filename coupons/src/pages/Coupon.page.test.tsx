@@ -4,12 +4,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import {
-  createNewCoupon,
-  fetchCoupon,
-  fetchCurrencies,
-  modifyCoupon,
+  createCouponCall,
+  getCouponCall,
+  listCurrenciesCall,
   patchCouponCall,
-} from '@emporix/api-calls'
+  updateCouponCall,
+} from '@emporix/api-calls/next'
 import i18n from '../translations/i18n'
 import { EmployeeDomains } from '../configs/accessControls'
 import { renderAt } from '../test/renderWithRouter'
@@ -27,20 +27,14 @@ const mixins = vi.hoisted(() => ({
   loadMixins: vi.fn(),
 }))
 
-vi.mock('@emporix/api-calls', async () => {
-  const actual =
-    await vi.importActual<typeof import('@emporix/api-calls')>(
-      '@emporix/api-calls'
-    )
-  return {
-    ...actual,
-    fetchCoupon: vi.fn(),
-    createNewCoupon: vi.fn(),
-    modifyCoupon: vi.fn(),
-    patchCouponCall: vi.fn(),
-    fetchCurrencies: vi.fn(),
-  }
-})
+vi.mock('@emporix/api-calls/next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/next')>()),
+  getCouponCall: vi.fn(),
+  createCouponCall: vi.fn(),
+  updateCouponCall: vi.fn(),
+  patchCouponCall: vi.fn(),
+  listCurrenciesCall: vi.fn(),
+}))
 
 vi.mock('../context/PermissionsProvider', () => ({
   usePermissions: () => ({
@@ -173,25 +167,28 @@ describe('Coupon add / edit', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en')
     permissions.granted = [...MANAGER]
-    vi.mocked(fetchCurrencies).mockResolvedValue([
-      { code: 'EUR', name: { en: 'Euro' } },
-      { code: 'USD', name: { en: 'US Dollar' } },
-    ] as never)
-    vi.mocked(fetchCoupon).mockResolvedValue(coupon as never)
-    vi.mocked(createNewCoupon).mockResolvedValue('NEW10')
-    vi.mocked(modifyCoupon).mockResolvedValue(true)
-    vi.mocked(patchCouponCall).mockResolvedValue(true)
+    vi.mocked(listCurrenciesCall).mockResolvedValue({
+      values: [
+        { code: 'EUR', name: { en: 'Euro' } },
+        { code: 'USD', name: { en: 'US Dollar' } },
+      ],
+      totalRecords: 2,
+    } as never)
+    vi.mocked(getCouponCall).mockResolvedValue(coupon as never)
+    vi.mocked(createCouponCall).mockResolvedValue({ id: 'NEW10' })
+    vi.mocked(updateCouponCall).mockResolvedValue()
+    vi.mocked(patchCouponCall).mockResolvedValue()
   })
 
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()
     for (const fn of [
-      fetchCoupon,
-      createNewCoupon,
-      modifyCoupon,
+      getCouponCall,
+      createCouponCall,
+      updateCouponCall,
       patchCouponCall,
-      fetchCurrencies,
+      listCurrenciesCall,
     ]) {
       vi.mocked(fn).mockReset()
     }
@@ -200,7 +197,7 @@ describe('Coupon add / edit', () => {
   // Scenario 4
   it('creates a coupon and opens its edit page', async () => {
     renderCoupon('/add')
-    await waitFor(() => expect(fetchCurrencies).toHaveBeenCalled())
+    await waitFor(() => expect(listCurrenciesCall).toHaveBeenCalled())
 
     typeInto('coupon-name', 'New ten')
     typeInto('coupon-code', 'NEW10')
@@ -210,8 +207,8 @@ describe('Coupon add / edit', () => {
     await waitFor(() =>
       expect(toast.showSuccess).toHaveBeenCalledWith('Coupon was created!')
     )
-    const [tenant, payload] = vi.mocked(createNewCoupon).mock.calls[0]
-    expect(tenant).toBe('tnt')
+    const [payload, options] = vi.mocked(createCouponCall).mock.calls[0]
+    expect(options).toEqual({ tenant: 'tnt' })
     expect(payload).toMatchObject({
       code: 'NEW10',
       name: 'New ten',
@@ -224,7 +221,7 @@ describe('Coupon add / edit', () => {
   // Scenario 5
   it('shows field messages and sends nothing for an invalid form', async () => {
     renderCoupon('/add')
-    await waitFor(() => expect(fetchCurrencies).toHaveBeenCalled())
+    await waitFor(() => expect(listCurrenciesCall).toHaveBeenCalled())
 
     typeInto('coupon-code', 'add')
     await waitFor(() => expect(saveButton().disabled).toBe(false))
@@ -237,12 +234,12 @@ describe('Coupon add / edit', () => {
     expect(toast.showError).toHaveBeenCalledWith(
       'Please correct the highlighted fields'
     )
-    expect(createNewCoupon).not.toHaveBeenCalled()
+    expect(createCouponCall).not.toHaveBeenCalled()
   })
 
   // Scenario 6
   it('maps a rejected save onto the field and keeps the values', async () => {
-    vi.mocked(createNewCoupon).mockRejectedValue({
+    vi.mocked(createCouponCall).mockRejectedValue({
       response: {
         status: 400,
         data: {
@@ -251,7 +248,7 @@ describe('Coupon add / edit', () => {
       },
     })
     renderCoupon('/add')
-    await waitFor(() => expect(fetchCurrencies).toHaveBeenCalled())
+    await waitFor(() => expect(listCurrenciesCall).toHaveBeenCalled())
 
     typeInto('coupon-name', 'Too long name')
     typeInto('coupon-code', 'LONG')
@@ -264,11 +261,11 @@ describe('Coupon add / edit', () => {
   })
 
   it('marks a duplicate code on create', async () => {
-    vi.mocked(createNewCoupon).mockRejectedValue({
+    vi.mocked(createCouponCall).mockRejectedValue({
       response: { status: 409, data: {} },
     })
     renderCoupon('/add')
-    await waitFor(() => expect(fetchCurrencies).toHaveBeenCalled())
+    await waitFor(() => expect(listCurrenciesCall).toHaveBeenCalled())
 
     typeInto('coupon-name', 'Dup')
     typeInto('coupon-code', 'DUP')
@@ -297,11 +294,12 @@ describe('Coupon add / edit', () => {
     await waitFor(() =>
       expect(toast.showSuccess).toHaveBeenCalledWith('Coupon was updated!')
     )
-    const [tenant, payload, oldCode] = vi.mocked(modifyCoupon).mock.calls[0]
-    expect(tenant).toBe('tnt')
+    const [oldCode, payload, options] =
+      vi.mocked(updateCouponCall).mock.calls[0]
+    expect(options).toEqual({ tenant: 'tnt' })
     expect(oldCode).toBe('SALE#1')
     expect(payload).toMatchObject({ code: 'SALE#1', name: 'Summer sale' })
-    await waitFor(() => expect(fetchCoupon).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(getCouponCall).toHaveBeenCalledTimes(2))
   })
 
   // Scenario 8
@@ -314,12 +312,12 @@ describe('Coupon add / edit', () => {
     fireEvent.click(discardButton())
 
     await waitFor(() => expect(input('coupon-name').value).toBe('Spring sale'))
-    expect(modifyCoupon).not.toHaveBeenCalled()
+    expect(updateCouponCall).not.toHaveBeenCalled()
   })
 
   // Scenario 9
   it('returns to the list when the coupon cannot be loaded', async () => {
-    vi.mocked(fetchCoupon).mockRejectedValue({
+    vi.mocked(getCouponCall).mockRejectedValue({
       response: { data: { message: 'Not found' } },
     })
     renderCoupon('/MISSING')
@@ -342,9 +340,11 @@ describe('Coupon add / edit', () => {
 
     await waitFor(() => expect(location()).toBe('/'))
     expect(screen.queryByDisplayValue('Edited for tnt')).toBeNull()
-    expect(fetchCoupon).toHaveBeenCalledTimes(1)
-    expect(fetchCoupon).not.toHaveBeenCalledWith('other', 'SALE#1')
-    expect(modifyCoupon).not.toHaveBeenCalled()
+    expect(getCouponCall).toHaveBeenCalledTimes(1)
+    expect(getCouponCall).not.toHaveBeenCalledWith('SALE#1', undefined, {
+      tenant: 'other',
+    })
+    expect(updateCouponCall).not.toHaveBeenCalled()
   })
 
   // Scenario 3 (form)
@@ -362,7 +362,7 @@ describe('Coupon add / edit', () => {
   // Scenario 10
   it('shows the inputs of the chosen discount type with tenant currencies', async () => {
     renderCoupon('/add')
-    await waitFor(() => expect(fetchCurrencies).toHaveBeenCalled())
+    await waitFor(() => expect(listCurrenciesCall).toHaveBeenCalled())
     openTab('types')
 
     // New coupons start as an absolute discount in the first tenant currency.
@@ -387,8 +387,8 @@ describe('Coupon add / edit', () => {
     fireEvent.click(await screen.findByText('pick segments'))
     fireEvent.click(saveButton())
 
-    await waitFor(() => expect(modifyCoupon).toHaveBeenCalled())
-    const payload = vi.mocked(modifyCoupon).mock.calls[0][1]
+    await waitFor(() => expect(updateCouponCall).toHaveBeenCalled())
+    const payload = vi.mocked(updateCouponCall).mock.calls[0][1]
     expect(payload).toMatchObject({
       segmentRestricted: true,
       restrictions: { segments: ['seg-1'] },
@@ -404,7 +404,7 @@ describe('Coupon add / edit', () => {
 
     it('creates a coupon with total and per-customer limits', async () => {
       renderCoupon('/add')
-      await waitFor(() => expect(fetchCurrencies).toHaveBeenCalled())
+      await waitFor(() => expect(listCurrenciesCall).toHaveBeenCalled())
 
       typeInto('coupon-name', 'Limited')
       openTab('rules')
@@ -413,15 +413,15 @@ describe('Coupon add / edit', () => {
       await waitFor(() => expect(saveButton().disabled).toBe(false))
       fireEvent.click(saveButton())
 
-      await waitFor(() => expect(createNewCoupon).toHaveBeenCalled())
-      expect(vi.mocked(createNewCoupon).mock.calls[0][1]).toMatchObject({
+      await waitFor(() => expect(createCouponCall).toHaveBeenCalled())
+      expect(vi.mocked(createCouponCall).mock.calls[0][0]).toMatchObject({
         maxRedemptions: 100,
         maxRedemptionsPerCustomer: 1,
       })
     })
 
     it('shows stored limits and unlimited ones as empty', async () => {
-      vi.mocked(fetchCoupon).mockResolvedValue({
+      vi.mocked(getCouponCall).mockResolvedValue({
         ...coupon,
         maxRedemptions: 5,
         maxRedemptionsPerCustomer: -1,
@@ -438,7 +438,7 @@ describe('Coupon add / edit', () => {
     })
 
     it('sends -1 for a cleared limit', async () => {
-      vi.mocked(fetchCoupon).mockResolvedValue(limitedCoupon as never)
+      vi.mocked(getCouponCall).mockResolvedValue(limitedCoupon as never)
       renderCoupon('/SALE%231')
       await screen.findByText('Spring sale')
       openTab('rules')
@@ -447,15 +447,15 @@ describe('Coupon add / edit', () => {
       await waitFor(() => expect(saveButton().disabled).toBe(false))
       fireEvent.click(saveButton())
 
-      await waitFor(() => expect(modifyCoupon).toHaveBeenCalled())
-      expect(vi.mocked(modifyCoupon).mock.calls[0][1]).toMatchObject({
+      await waitFor(() => expect(updateCouponCall).toHaveBeenCalled())
+      expect(vi.mocked(updateCouponCall).mock.calls[0][1]).toMatchObject({
         maxRedemptions: -1,
         maxRedemptionsPerCustomer: 1,
       })
     })
 
     it('blocks the per-customer limit when anonymous customers may redeem', async () => {
-      vi.mocked(fetchCoupon).mockResolvedValue(limitedCoupon as never)
+      vi.mocked(getCouponCall).mockResolvedValue(limitedCoupon as never)
       renderCoupon('/SALE%231')
       await screen.findByText('Spring sale')
       openTab('rules')
@@ -472,8 +472,8 @@ describe('Coupon add / edit', () => {
       ).toBeTruthy()
       fireEvent.click(saveButton())
 
-      await waitFor(() => expect(modifyCoupon).toHaveBeenCalled())
-      expect(vi.mocked(modifyCoupon).mock.calls[0][1]).toMatchObject({
+      await waitFor(() => expect(updateCouponCall).toHaveBeenCalled())
+      expect(vi.mocked(updateCouponCall).mock.calls[0][1]).toMatchObject({
         allowAnonymous: true,
         maxRedemptions: 5,
         maxRedemptionsPerCustomer: -1,
@@ -482,7 +482,7 @@ describe('Coupon add / edit', () => {
 
     it('rejects a limit of zero and sends nothing', async () => {
       renderCoupon('/add')
-      await waitFor(() => expect(fetchCurrencies).toHaveBeenCalled())
+      await waitFor(() => expect(listCurrenciesCall).toHaveBeenCalled())
 
       typeInto('coupon-name', 'Limited')
       openTab('rules')
@@ -493,12 +493,12 @@ describe('Coupon add / edit', () => {
       expect(
         await screen.findByText('Enter a whole number of 1 or more')
       ).toBeTruthy()
-      expect(createNewCoupon).not.toHaveBeenCalled()
+      expect(createCouponCall).not.toHaveBeenCalled()
     })
 
     it('clears a per-customer error when the audience turns anonymous', async () => {
       renderCoupon('/add')
-      await waitFor(() => expect(fetchCurrencies).toHaveBeenCalled())
+      await waitFor(() => expect(listCurrenciesCall).toHaveBeenCalled())
 
       typeInto('coupon-name', 'Limited')
       openTab('rules')
@@ -516,12 +516,12 @@ describe('Coupon add / edit', () => {
           screen.queryByText('Enter a whole number of 1 or more')
         ).toBeNull()
       )
-      expect(createNewCoupon).not.toHaveBeenCalled()
+      expect(createCouponCall).not.toHaveBeenCalled()
     })
 
     it('keeps the limits read-only for a viewer', async () => {
       permissions.granted = [EmployeeDomains.COUPONS_VIEWER]
-      vi.mocked(fetchCoupon).mockResolvedValue(limitedCoupon as never)
+      vi.mocked(getCouponCall).mockResolvedValue(limitedCoupon as never)
       renderCoupon('/SALE%231')
       await screen.findByText('Spring sale')
       openTab('rules')
@@ -558,8 +558,8 @@ describe('Coupon add / edit', () => {
     fireEvent.click(await screen.findByText('pick vendors'))
     fireEvent.click(saveButton())
 
-    await waitFor(() => expect(modifyCoupon).toHaveBeenCalled())
-    expect(vi.mocked(modifyCoupon).mock.calls[0][1]).toMatchObject({
+    await waitFor(() => expect(updateCouponCall).toHaveBeenCalled())
+    expect(vi.mocked(updateCouponCall).mock.calls[0][1]).toMatchObject({
       vendorRestricted: true,
       restrictions: { vendors: ['ven-1'] },
     })
@@ -583,19 +583,19 @@ describe('Coupon add / edit', () => {
       { key: 'loyalty', url: 'https://schema/loyalty.json' }
     )
     expect(patchCouponCall).toHaveBeenCalledWith(
-      'tnt',
+      'SALE#1',
       {
         mixins: { loyalty: { tier: 'silver' } },
         metadata: { mixins: { loyalty: 'https://schema/loyalty.json' } },
       },
-      'SALE#1'
+      { tenant: 'tnt' }
     )
     expect(toast.showSuccess).toHaveBeenCalledWith('Coupon was updated!')
   })
 
   it('hides mixin tabs and disables the audit log on create', async () => {
     renderCoupon('/add')
-    await waitFor(() => expect(fetchCurrencies).toHaveBeenCalled())
+    await waitFor(() => expect(listCurrenciesCall).toHaveBeenCalled())
 
     expect(tab('mixin-loyalty')).toBeNull()
     expect(tab('audit-log')?.getAttribute('aria-disabled')).toBe('true')
