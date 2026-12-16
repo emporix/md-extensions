@@ -1,12 +1,16 @@
 import { useCallback } from 'react'
 import {
-  getReturnsCall,
-  deleteReturnCall,
-  updateReturnCall,
-  patchReturnCall,
   createReturnCall,
-  getReturnsDetailsCall,
-} from '@emporix/api-calls'
+  deleteReturnCall,
+  getReturnCall,
+  listReturnsCall,
+  patchReturnCall,
+  updateReturnCall,
+  type ReturnCreate,
+  type ReturnPatchOperation,
+  type ReturnUpdate,
+} from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
 import { PaginationProps } from '../usePagination'
 import {
   ReturnDetails,
@@ -14,8 +18,11 @@ import {
   ReturnUpdateRequest,
 } from '../../models/Returns.model'
 import { useDashboardContext } from '../../context/Dashboard.context'
-import { toApiPagination } from '../../helpers/apiPagination'
 
+/**
+ * Returns calls bound to the host tenant, with the requests the old calls
+ * sent. The calls encode the return id in the path.
+ */
 export const useReturnsApi = () => {
   const { tenant } = useDashboardContext()
 
@@ -24,27 +31,29 @@ export const useReturnsApi = () => {
       if (!tenant) {
         return Promise.reject(new Error('No tenant'))
       }
-      return Promise.all(ids.map((id) => deleteReturnCall(tenant, id)))
+      return Promise.all(ids.map((id) => deleteReturnCall(id, { tenant })))
     },
     [tenant]
   )
 
+  /** One page of returns, with the table filters in `q` as before. */
   const getReturns = useCallback(
     (pagination: Partial<PaginationProps>) => {
       if (!tenant) {
         return Promise.reject(new Error('No tenant'))
       }
-      return getReturnsCall(tenant, toApiPagination(pagination))
+      return listReturnsCall(fromDataTableState(pagination), { tenant })
     },
     [tenant]
   )
 
+  /** Resolves to the new return's `{ id }`. */
   const createReturn = useCallback(
     (form: ReturnForm) => {
       if (!tenant) {
         return Promise.reject(new Error('No tenant'))
       }
-      return createReturnCall(tenant, form as never)
+      return createReturnCall(form as unknown as ReturnCreate, { tenant })
     },
     [tenant]
   )
@@ -54,27 +63,38 @@ export const useReturnsApi = () => {
       if (!tenant) {
         return Promise.reject(new Error('No tenant'))
       }
-      return getReturnsDetailsCall(tenant, returnId) as Promise<ReturnDetails>
+      return getReturnCall(returnId, {
+        tenant,
+      }) as unknown as Promise<ReturnDetails>
     },
     [tenant]
   )
 
+  /** PUTs the return as given, its id included, as before. */
   const updateReturn = useCallback(
     (returnDetails: ReturnDetails) => {
       if (!tenant) {
         return Promise.reject(new Error('No tenant'))
       }
-      return updateReturnCall(tenant, returnDetails as never)
+      return updateReturnCall(
+        returnDetails.id,
+        returnDetails as unknown as ReturnUpdate,
+        { tenant }
+      )
     },
     [tenant]
   )
 
+  /** PATCHes the operations; a single operation goes as a list of one. */
   const patchReturn = useCallback(
     (id: string, operations: ReturnUpdateRequest[] | ReturnUpdateRequest) => {
       if (!tenant) {
         return Promise.reject(new Error('No tenant'))
       }
-      return patchReturnCall(tenant, id, operations)
+      const list = Array.isArray(operations) ? operations : [operations]
+      return patchReturnCall(id, list as unknown as ReturnPatchOperation[], {
+        tenant,
+      })
     },
     [tenant]
   )
