@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getApiClient } from '@emporix/api-calls'
+import { getApiClient } from '@emporix/api-calls/next'
 import { fetchLabelsPage } from './labels'
 
-vi.mock('@emporix/api-calls', () => ({
+vi.mock('@emporix/api-calls/next', () => ({
   getApiClient: vi.fn(),
 }))
 

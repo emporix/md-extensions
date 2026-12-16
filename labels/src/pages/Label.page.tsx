@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams, useSearchParams } from 'react-router'
 import { Controller, useForm } from 'react-hook-form'
-import { createLabel, editLabel, fetchLabel } from '@emporix/api-calls'
 import {
   Dropdown,
   Editor,
@@ -33,6 +32,7 @@ import { useDashboardContext } from '../context/Dashboard.context'
 import { useUIBlocker } from '../context/UIBlcoker'
 import { usePermissions } from '../context/PermissionsProvider'
 import { useRefresh } from '../context/RefreshValuesProvider'
+import { useLabelsApi } from '../hooks/api/labels'
 import { useMediaAssets } from '../hooks/api/mediaAssets'
 import useCustomNavigate from '../hooks/useCustomNavigate'
 import { useTabs } from '../hooks/useTabs'
@@ -64,6 +64,7 @@ const LabelPage = () => {
   const canManage = hasPermission(EmployeeDomains.LABELS_MANAGER)
   const { refresh, setRefreshValue } = useRefresh()
   const { getAllAssetsForId } = useMediaAssets()
+  const { getLabel, createLabel, updateLabel } = useLabelsApi()
 
   const { tenant } = useDashboardContext()
   const trackLabelRequest = useRef(createRequestTracker()).current
@@ -116,7 +117,7 @@ const LabelPage = () => {
 
     void loadLatest(
       trackLabelRequest,
-      () => makeCall(() => fetchLabel(id), blockPanel),
+      () => makeCall(() => getLabel(id), blockPanel),
       (fetched) => {
         setLabel(fetched)
         reset(createLabelForm(fetched))
@@ -153,7 +154,7 @@ const LabelPage = () => {
 
     try {
       if (id) {
-        const updated = await makeCall(() => editLabel(payload), blockPanel)
+        const updated = await makeCall(() => updateLabel(payload), blockPanel)
         setLabel(updated)
         reset(createLabelForm(updated))
         showSuccess(t('labels.toasts.successUpdate'))
@@ -181,7 +182,7 @@ const LabelPage = () => {
     if (!label) return
     try {
       const updated = await makeCall(
-        () => editLabel(toLabelMixinPayload(label, key, data, url)),
+        () => updateLabel(toLabelMixinPayload(label, key, data, url)),
         blockPanel
       )
       setLabel(updated)
