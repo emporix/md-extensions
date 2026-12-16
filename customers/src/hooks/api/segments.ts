@@ -1,57 +1,62 @@
 import { useCallback } from 'react'
-import { getSegmentByIdCall, getSegmentsCall } from '@emporix/api-calls'
+import {
+  fetchAll,
+  getSegmentCall,
+  listSegmentsCall,
+  type ListSegmentsParams,
+} from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
 import { PaginationProps } from '../usePagination'
 import { Segment } from '../../models/Segment.model'
 import { useDashboardContext } from '../../context/Dashboard.context'
-import { apiPagination, toApiPagination } from '../../helpers/apiPagination'
-import { fetchAllRecords } from '../../helpers/paginationUtils'
 
-/** Lean port of MD `hooks/api/segments` — only the calls the mixins reference selector uses. */
+/** Lean port of MD `hooks/api/segments`: the calls the mixins reference selector and the customer page use. */
 export const useSegmentsApi = () => {
   const { tenant } = useDashboardContext()
 
   const getSegments = useCallback(
-    (
-      paginationParams: Partial<PaginationProps>,
-      siteCode?: string,
-      params?: Record<string, string>
+    async (
+      paginationParams: Partial<PaginationProps>
     ): Promise<{ segments: Segment[]; totalRecords: number }> => {
       if (!tenant) {
         return Promise.reject('no config')
       }
-      return getSegmentsCall(
-        tenant,
-        toApiPagination(paginationParams),
-        siteCode,
-        params
+      const { values, totalRecords } = await listSegmentsCall(
+        fromDataTableState(paginationParams),
+        { tenant }
       )
+      return { segments: values as unknown as Segment[], totalRecords }
     },
     [tenant]
   )
 
+  /**
+   * Every matching segment, in pages of `pagination.rows` (100). As before,
+   * `siteCode` adds a `siteCode:` clause to the query, and `params` go along
+   * as query params (the customer page asks for one customer's segments).
+   */
   const getAllSegments = useCallback(
-    (
+    async (
       pagination?: Partial<PaginationProps>,
       siteCode?: string,
-      params?: Record<string, string>
+      params?: Pick<ListSegmentsParams, 'customerId'>
     ): Promise<Segment[]> => {
       if (!tenant) {
         return Promise.reject('no config')
       }
-      const initialPagination = apiPagination({
+      const listParams = fromDataTableState({
         currentPage: 1,
         rows: 100,
+        ...pagination,
       })
-      const fetchPage = async (page: Partial<PaginationProps>) => {
-        const { segments, totalRecords } = await getSegmentsCall(
-          tenant,
-          { ...initialPagination, ...toApiPagination(page) },
-          siteCode,
-          params
-        )
-        return { values: segments, totalRecords }
-      }
-      return fetchAllRecords(fetchPage, pagination)
+      const q = siteCode
+        ? [listParams.q, `siteCode:${siteCode}`].filter(Boolean).join(' ')
+        : listParams.q
+      return fetchAll(
+        listSegmentsCall,
+        { ...listParams, ...(q ? { q } : {}), ...params },
+        { tenant, retries: 2 }
+      ) as unknown as Promise<Segment[]>
     },
     [tenant]
   )
@@ -61,7 +66,9 @@ export const useSegmentsApi = () => {
       if (!tenant) {
         return Promise.reject('no config')
       }
-      return getSegmentByIdCall(tenant, id)
+      return getSegmentCall(id, undefined, {
+        tenant,
+      }) as unknown as Promise<Segment>
     },
     [tenant]
   )
