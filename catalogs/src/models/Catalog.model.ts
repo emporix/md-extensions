@@ -1,17 +1,10 @@
-import type { fetchCatalog } from '@emporix/api-calls'
+import type { Catalog as ApiCatalog } from '@emporix/api-calls/next'
 import type Localized from './Localized.model'
 import type { Mixins } from './Mixins.model'
 
 /**
- * A catalog of the Catalog Service. The type comes from the api-calls
- * signature of `fetchCatalog`; the package has exported a `Catalog` model as
- * well since 1.6.0.
- */
-type ApiCatalog = Awaited<ReturnType<typeof fetchCatalog>>
-
-/**
- * api-calls declares `mixins` / `metadata.mixins` since 1.10.0; the local type
- * keeps them explicit. The Catalog Service replaces
+ * A catalog of the Catalog Service: the `@emporix/api-calls/next` type, with
+ * `mixins` / `metadata.mixins` kept explicit. The Catalog Service replaces
  * `mixins` / `metadata.mixins` on PUT, so a save must send the loaded ones
  * back; `toCatalogPayload` does that by spreading the loaded catalog.
  */
@@ -67,9 +60,9 @@ export const toCatalogPayload = (
   form: CatalogFormFields,
   loaded?: Catalog
 ): Catalog => {
-  const visibility: Catalog['visibility'] = {
+  const visibility: NonNullable<Catalog['visibility']> = {
     visible: form.visible,
-  } as Catalog['visibility']
+  }
   if (form.visibleFrom) visibility.from = form.visibleFrom
   if (form.visibleTo) visibility.to = form.visibleTo
 
