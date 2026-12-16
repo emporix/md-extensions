@@ -83,7 +83,7 @@ const CompaniesSelector = ({
         params as Partial<PaginationProps>,
         false
       )
-      return { values: values as LegalEntity[], totalRecords }
+      return { values: values as unknown as LegalEntity[], totalRecords }
     },
     [getLegalEntities]
   )

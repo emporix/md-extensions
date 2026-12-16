@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ProductRow, withCategoryScope } from '@emporix/api-calls'
 import {
   Dialog,
   PrimaryButton,
@@ -23,7 +22,9 @@ import { getApiErrorDetails } from '../../helpers/api'
 import {
   hasSameIds,
   toQuoteProductRow,
+  withCategoryScope,
 } from '../../helpers/productsBrowser.helpers'
+import type { ProductRow } from '../../models/ProductRow.model'
 import styles from './QuotesSelectProductsDialog.module.scss'
 
 /** MD `PRODUCT_PICKER_COLUMNS`. */

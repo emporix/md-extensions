@@ -1,5 +1,5 @@
-import { ProductRow } from '@emporix/api-calls'
 import { Item, QuoteEditOp, QuoteUpdateRequest } from '../models/Quotes.model'
+import type { ProductRow } from '../models/ProductRow.model'
 
 export const mapProductRowToQuoteItem = (
   productRow: ProductRow

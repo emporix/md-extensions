@@ -8,10 +8,11 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react'
+import { listBasicConfigurationsCall } from '@emporix/api-calls/next'
 import {
-  fetchBasicConfiguration,
-  updateSingleConfiguration,
-} from '@emporix/api-calls'
+  parseBasicConfiguration,
+  upsertConfiguration,
+} from '@emporix/api-calls/platform'
 import {
   ColumnVisibility,
   Configuration,
@@ -63,20 +64,27 @@ export const useConfiguration = () => useContext(ConfigurationContext)
 export const ConfigurationProvider = ({ children }: PropsWithChildren) => {
   const { tenant, contentLanguage, currency } = useDashboardContext()
   const [configuration, setConfig] = useState<Configuration>()
-  // The host can switch tenants while a request is in flight; a response for
-  // the previous tenant must not overwrite the current tenant's configuration.
-  const tenantRef = useRef(tenant)
-  tenantRef.current = tenant
+  // Requests can overlap: the host switches tenant or content language, or a
+  // table-config save reloads. Only the latest request may set the
+  // configuration, so a late response never overwrites a newer one.
+  const latestRequest = useRef(0)
+  // The tenant the host shows now. A table-config save that ends after a
+  // switch must not reload: its closure would load the old tenant as the
+  // latest request and install that configuration under the new tenant.
+  const currentTenant = useRef(tenant)
 
   const refreshConfiguration = async () => {
-    const requestTenant = tenant
-    if (!requestTenant) return
-    const c = await fetchBasicConfiguration(requestTenant)
-    if (requestTenant !== tenantRef.current) return
+    const request = ++latestRequest.current
+    if (!tenant) return
+    const c = parseBasicConfiguration(
+      await listBasicConfigurationsCall({ tenant })
+    )
+    if (request !== latestRequest.current) return
     setConfig(c)
   }
 
   useEffect(() => {
+    currentTenant.current = tenant
     setConfig(undefined)
   }, [tenant])
 
@@ -137,10 +145,12 @@ export const ConfigurationProvider = ({ children }: PropsWithChildren) => {
   const updateTableConfiguration = useCallback(
     async (configurationKey: string, tableConfig: TableConfig) => {
       if (!tenant) return
-      await updateSingleConfiguration(tenant, configurationKey, {
-        key: configurationKey,
-        value: tableConfig,
-      })
+      await upsertConfiguration(
+        configurationKey,
+        { value: tableConfig },
+        { tenant }
+      )
+      if (currentTenant.current !== tenant) return
       await refreshConfiguration()
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps

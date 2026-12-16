@@ -282,7 +282,7 @@ const QuotesTabGeneral = (props: StylableProps) => {
           } as Partial<PaginationProps>,
           false
         )
-        const match = (values as LegalEntity[]).find(
+        const match = (values as unknown as LegalEntity[]).find(
           (company) => company.name === name
         )
         if (!match) return undefined
