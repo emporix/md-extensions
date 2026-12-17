@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   GROUP_ID_RESTRICTION,
+  grantsTypeAccess,
+  groupEntryNames,
   isScopeGroupId,
   isVisibilitySectionRelevant,
-  reachesType,
+  readsGroupEntry,
   restrictionKeyUsages,
   setKeyValues,
   setOwnGroupId,
@@ -193,24 +195,88 @@ describe('visibilityIssues', () => {
   })
 })
 
-describe('reachesType', () => {
+describe('grantsTypeAccess', () => {
+  it.each([['custom.po_invoice_read'], ['custom.po_invoice_manage']])(
+    'is true with %s',
+    (scope) => {
+      expect(grantsTypeAccess(new Set([scope]), 'PO_INVOICE')).toBe(true)
+    }
+  )
+
   it.each([
     ['schema.custominstance_read'],
     ['schema.custominstance_manage'],
-    ['custom.po_invoice_read'],
-    ['custom.po_invoice_manage_own'],
+    ['custom.po_invoice_read_own'],
     ['custom.po_invoice_read_restricted'],
-    ['custom.po_invoice_manage_restricted'],
-  ])('is true with %s', (scope) => {
-    expect(reachesType(new Set([scope]), 'PO_INVOICE')).toBe(true)
+    ['custom-entity-visibility.po_invoice.read'],
+    ['custom.non_po_invoice_read'],
+  ])('is false with only %s', (scope) => {
+    expect(grantsTypeAccess(new Set([scope]), 'PO_INVOICE')).toBe(false)
+  })
+})
+
+describe('groupEntryNames', () => {
+  it('lists the keys with a value and the reserved entries', () => {
+    expect(
+      groupEntryNames(
+        splitRestrictions([
+          'DE',
+          'region:eu',
+          'empty:',
+          USER_ID_RESTRICTION,
+          GROUP_ID_RESTRICTION,
+        ])
+      )
+    ).toEqual(['region', 'user.id', 'group.id'])
   })
 
-  it('is false without a scope for the type', () => {
+  it('is empty when no entry has a value', () => {
+    expect(groupEntryNames(splitRestrictions(['DE', 'region:']))).toEqual([])
+  })
+})
+
+describe('readsGroupEntry', () => {
+  const contract = visibilityTypeInfo(
+    'Contract',
+    'Contract',
+    rule([['mixins.region', 'restrictions.region']], [['owner', 'user.id']])
+  )!
+  const team = visibilityTypeInfo(
+    'Team',
+    'Team',
+    rule([['mixins.team', 'group.id']])
+  )!
+
+  it('is true when the rule reads a key the group has a value for', () => {
+    expect(readsGroupEntry(contract, splitRestrictions(['region:eu']))).toBe(
+      true
+    )
+  })
+
+  it('is false for a key without a value', () => {
+    expect(readsGroupEntry(contract, splitRestrictions(['region:']))).toBe(
+      false
+    )
+  })
+
+  it('is false when the rule reads none of the group keys', () => {
     expect(
-      reachesType(
-        new Set(['custom.non_po_invoice_read', 'product.product_read']),
-        'PO_INVOICE'
-      )
+      readsGroupEntry(contract, splitRestrictions(['companyCode:0101']))
+    ).toBe(false)
+  })
+
+  it('matches user.id:self and group.id:self only with a rule reading them', () => {
+    expect(
+      readsGroupEntry(contract, splitRestrictions([USER_ID_RESTRICTION]))
+    ).toBe(true)
+    expect(
+      readsGroupEntry(contract, splitRestrictions([GROUP_ID_RESTRICTION]))
+    ).toBe(false)
+    expect(
+      readsGroupEntry(team, splitRestrictions([GROUP_ID_RESTRICTION]))
+    ).toBe(true)
+    expect(
+      readsGroupEntry(team, splitRestrictions([USER_ID_RESTRICTION]))
     ).toBe(false)
   })
 })

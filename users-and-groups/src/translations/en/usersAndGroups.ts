@@ -100,7 +100,7 @@ export default {
       },
       title: 'Custom instance visibility',
       description:
-        'Members of this group see only the custom instances that match the restrictions added here. Add a restriction for each key a visibility rule reads; access itself is assigned in Access Controls Assignment.',
+        "Members of this group see only the custom instances that match the restrictions added here. A restriction narrows the group's own read or manage access to the custom instances of a type; it gives no access by itself. Add a restriction for each key a visibility rule reads. If a user is in several groups, a group that restricts a type wins over a group that does not restrict it.",
       loading: 'Loading visibility rules…',
       noRules:
         'No custom entity has a visibility rule yet. Add one in Custom Entities.',
@@ -129,15 +129,15 @@ export default {
       },
       warnings: {
         noAccessAll:
-          'This restriction has no effect yet: this group has no access to {{types}}. Assign access in Access Controls Assignment.',
+          'This restriction has no effect yet: this group has no read or manage access to the custom instances of {{types}}. Assign an access control that gives that access in Access Controls Assignment.',
         noAccessSome:
-          'This group has no access to {{types}}, so the restriction does not apply there.',
-        noValues:
-          'Add at least one value for {{key}}, or remove the restriction.',
+          'This group has no read or manage access to the custom instances of {{types}}, so the restriction does not apply there.',
         unused:
           "No custom entity's visibility rule uses {{key}} anymore, so it has no effect.",
         bareScope:
-          "No value is set for {{key}}, so members of this group see no custom instances of {{types}} through it. Only conditions on the member's own user id can still match.",
+          "{{key}} has no value, so it doesn't restrict anything. Add a value, or remove the restriction.",
+        orphan:
+          "The visibility rule of {{type}} doesn't use {{keys}}, so this group isn't restricted for {{type}}: its members see all {{type}} custom instances.",
       },
       errors: {
         loadFailed:

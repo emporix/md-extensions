@@ -2,12 +2,13 @@
  * Group-level configuration for custom instance visibility (COP-7708).
  *
  * A custom entity type's visibility rule compares a custom instance field with
- * `restrictions.<key>`, `user.id` or `group.id`. iam reads the group's
- * restrictions written as `key:value` (plus the reserved `user.id:self` and
- * `group.id:self`) and the generated access controls
- * `custom-entity-visibility.<type>.read|manage` to issue
- * `custom.<type>_read_restricted--key=value#…` scopes. Entries without `:`
- * are site restrictions and are left untouched here.
+ * `restrictions.<key>`, `user.id` or `group.id`. The group's restrictions are
+ * written as `key:value` (plus the reserved `user.id:self` and
+ * `group.id:self`). iam restricts the group for a type when the group's access
+ * controls give the plain `custom.<type>_read` or `_manage` scope and the
+ * type's rule reads at least one of those entries; otherwise the group keeps
+ * its plain access. A key without a value restricts nothing. Entries without
+ * `:` are site restrictions and are left untouched here.
  */
 
 export const RESTRICTION_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,31}$/
@@ -209,29 +210,44 @@ export const setKeyValues = (
   return [...kept, ...unique.map((value) => `${key}:${value}`)]
 }
 
-const GENERIC_SCOPES = [
-  'schema.custominstance_read',
-  'schema.custominstance_manage',
-]
-const TYPE_SCOPE_SUFFIXES = [
-  '_read',
-  '_manage',
-  '_read_own',
-  '_manage_own',
-  '_read_restricted',
-  '_manage_restricted',
+/**
+ * Whether the scopes of the group's access controls give plain read or manage
+ * access to the custom instances of a type, the access a visibility
+ * restriction narrows. Type scopes are lower case.
+ */
+export const grantsTypeAccess = (
+  scopes: Set<string>,
+  typeId: string
+): boolean => {
+  const base = `custom.${typeId.toLowerCase()}`
+  return scopes.has(`${base}_read`) || scopes.has(`${base}_manage`)
+}
+
+/** Names of the group's entries that restrict something: keys with a value, `user.id`, `group.id`. */
+export const groupEntryNames = ({
+  keyed,
+  ownUserId,
+  ownGroupId,
+}: SplitRestrictions): string[] => [
+  ...Array.from(keyed.entries())
+    .filter(([, values]) => values.some(Boolean))
+    .map(([key]) => key),
+  ...(ownUserId ? [USER_ID_KEY] : []),
+  ...(ownGroupId ? [GROUP_ID_KEY] : []),
 ]
 
-/**
- * Whether the scopes of the group's access controls reach the custom instances
- * of a type by any route: the generic custom instance scopes, the type's own
- * scopes, or its visibility (restricted) scopes. Type scopes are lower case.
- */
-export const reachesType = (scopes: Set<string>, typeId: string): boolean => {
-  if (GENERIC_SCOPES.some((scope) => scopes.has(scope))) return true
-  const base = `custom.${typeId.toLowerCase()}`
-  return TYPE_SCOPE_SUFFIXES.some((suffix) => scopes.has(base + suffix))
-}
+/** Whether the type's rule reads at least one of the group's entries, so iam restricts the group for it. */
+export const readsGroupEntry = (
+  type: VisibilityTypeInfo,
+  split: SplitRestrictions
+): boolean =>
+  groupEntryNames(split).some((name) =>
+    name === USER_ID_KEY
+      ? type.usesUserId
+      : name === GROUP_ID_KEY
+        ? type.usesGroupId
+        : type.keys.some((k) => k.key === name)
+  )
 
 export type VisibilityIssue =
   | { code: 'valueInvalid'; key: string; value: string }

@@ -102,7 +102,7 @@ export default {
       },
       title: 'Sichtbarkeit benutzerdefinierter Instanzen',
       description:
-        'Mitglieder dieser Gruppe sehen nur die benutzerdefinierten Instanzen, die zu den hier hinzugefügten Einschränkungen passen. Fügen Sie für jeden Schlüssel, den eine Sichtbarkeitsregel liest, eine Einschränkung hinzu; der Zugriff selbst wird unter Zugriffskontrollen zugewiesen.',
+        'Mitglieder dieser Gruppe sehen nur die benutzerdefinierten Instanzen, die zu den hier hinzugefügten Einschränkungen passen. Eine Einschränkung grenzt den eigenen Lese- oder Verwaltungszugriff der Gruppe auf die benutzerdefinierten Instanzen eines Typs ein; sie gewährt selbst keinen Zugriff. Fügen Sie für jeden Schlüssel, den eine Sichtbarkeitsregel liest, eine Einschränkung hinzu. Ist ein Benutzer in mehreren Gruppen, hat für denselben Typ eine einschränkende Gruppe Vorrang vor einer Gruppe ohne Einschränkung.',
       loading: 'Sichtbarkeitsregeln werden geladen…',
       noRules:
         'Noch keine benutzerdefinierte Entität hat eine Sichtbarkeitsregel. Fügen Sie sie unter Benutzerdefinierte Entitäten hinzu.',
@@ -136,15 +136,15 @@ export default {
       },
       warnings: {
         noAccessAll:
-          'Diese Einschränkung wirkt noch nicht: Diese Gruppe hat keinen Zugriff auf {{types}}. Weisen Sie den Zugriff unter Zugriffskontrollen zu.',
+          'Diese Einschränkung wirkt noch nicht: Diese Gruppe hat keinen Lese- oder Verwaltungszugriff auf die benutzerdefinierten Instanzen von {{types}}. Weisen Sie unter Zugriffskontrollen eine Zugriffskontrolle zu, die diesen Zugriff gewährt.',
         noAccessSome:
-          'Diese Gruppe hat keinen Zugriff auf {{types}}, dort gilt die Einschränkung nicht.',
-        noValues:
-          'Fügen Sie mindestens einen Wert für {{key}} hinzu oder entfernen Sie die Einschränkung.',
+          'Diese Gruppe hat keinen Lese- oder Verwaltungszugriff auf die benutzerdefinierten Instanzen von {{types}}, dort gilt die Einschränkung nicht.',
         unused:
           'Keine Sichtbarkeitsregel einer benutzerdefinierten Entität verwendet {{key}} mehr, daher hat die Einschränkung keine Wirkung.',
         bareScope:
-          'Für {{key}} ist kein Wert gesetzt, daher sehen Mitglieder dieser Gruppe darüber keine Instanzen von {{types}}. Nur Bedingungen auf die eigene Benutzer-ID können noch zutreffen.',
+          'Für {{key}} ist kein Wert gesetzt, daher schränkt der Schlüssel nichts ein. Fügen Sie einen Wert hinzu oder entfernen Sie die Einschränkung.',
+        orphan:
+          'Die Sichtbarkeitsregel von {{type}} verwendet {{keys}} nicht, daher ist diese Gruppe für {{type}} nicht eingeschränkt: Ihre Mitglieder sehen alle benutzerdefinierten Instanzen von {{type}}.',
       },
       errors: {
         loadFailed:

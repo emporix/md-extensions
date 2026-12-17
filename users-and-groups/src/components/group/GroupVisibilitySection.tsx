@@ -12,9 +12,11 @@ import { useGroupData } from '../../context/Group.provider'
 import { useGroupRole } from '../../context/GroupRole.provider'
 import { GroupFormFields } from '../../helpers/groups/groupForm.helpers'
 import {
+  grantsTypeAccess,
+  groupEntryNames,
   isScopeGroupId,
   isVisibilitySectionRelevant,
-  reachesType,
+  readsGroupEntry,
   RestrictionKeyUsage,
   restrictionKeyUsages,
   setKeyValues,
@@ -127,12 +129,8 @@ const GroupVisibilitySection = () => {
   }, [tenant])
 
   const usages = useMemo(() => restrictionKeyUsages(types), [types])
-  const {
-    site: groupSites,
-    keyed,
-    ownUserId,
-    ownGroupId,
-  } = splitRestrictions(restrictions)
+  const split = splitRestrictions(restrictions)
+  const { site: groupSites, keyed, ownUserId, ownGroupId } = split
   const issues = visibilityIssues(restrictions, groupId)
   const groupIdUsable = isScopeGroupId(groupId)
 
@@ -164,9 +162,23 @@ const GroupVisibilitySection = () => {
       ? Array.from(
           new Set(
             entries
-              .filter((e) => !reachesType(groupScopes, e.typeId))
+              .filter((e) => !grantsTypeAccess(groupScopes, e.typeId))
               .map((e) => e.typeName)
           )
+        )
+      : []
+  /** The group's entries that restrict something. */
+  const entryNames = groupEntryNames(split)
+  /**
+   * Types the group reads but whose rule reads none of its entries: iam does
+   * not restrict the group for them, so its members see every instance.
+   */
+  const orphanTypes =
+    accessKnown && entryNames.length > 0
+      ? types.filter(
+          (type) =>
+            grantsTypeAccess(groupScopes, type.id) &&
+            !readsGroupEntry(type, split)
         )
       : []
   const addedKeys = usages.filter(
@@ -323,10 +335,11 @@ const GroupVisibilitySection = () => {
             )}
           </div>
         )}
-        {values.length === 0 && (
+        {!values.some(Boolean) && (
           <Message
             severity="warn"
-            text={t(`${T}.warnings.noValues`, { key })}
+            text={t(`${T}.warnings.bareScope`, { key })}
+            data-testid={`visibility-key-${key}-no-value`}
           />
         )}
       </div>
@@ -395,6 +408,17 @@ const GroupVisibilitySection = () => {
           )}
         </div>
       )}
+      {orphanTypes.map((type) => (
+        <Message
+          key={`orphan-${type.id}`}
+          severity="warn"
+          text={t(`${T}.warnings.orphan`, {
+            type: type.name,
+            keys: entryNames.join(', '),
+          })}
+          data-testid={`visibility-orphan-${type.id}`}
+        />
+      ))}
       {canManage && !loading && !nothingToAdd && (
         <div className={styles.addArea}>
           {!picking ? (

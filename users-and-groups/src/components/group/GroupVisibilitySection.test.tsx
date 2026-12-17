@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
   group: undefined as Group | undefined,
   customEntities: vi.fn(),
   restrictions: vi.fn(),
+  accessControls: [] as Array<{ id: string; scopes: string[] }>,
 }))
 
 vi.mock('../../context/Dashboard.context', () => ({
@@ -36,7 +37,7 @@ vi.mock('../../context/Group.provider', () => ({
 }))
 
 vi.mock('../../context/GroupRole.provider', () => ({
-  useGroupRole: () => ({ accessControlsByRole: [] }),
+  useGroupRole: () => ({ accessControlsByRole: state.accessControls }),
 }))
 
 vi.mock('../../context/PermissionsProvider', () => ({
@@ -69,13 +70,33 @@ const regionType = {
   },
 }
 
-const groupWith = (id: string, restrictions: string[] = []): Group =>
+const companyType = {
+  id: 'Invoice',
+  name: { en: 'Invoice' },
+  visibility: {
+    anyOf: [
+      {
+        allOf: [
+          { field: 'mixins.companyCode', from: 'restrictions.companyCode' },
+        ],
+      },
+    ],
+  },
+}
+
+const accessControl = (id: string, scopes: string[]) => ({ id, scopes })
+
+const groupWith = (
+  id: string,
+  restrictions: string[] = [],
+  accessControls: string[] = []
+): Group =>
   ({
     id,
     code: id,
     name: { en: id },
     description: { en: '' },
-    accessControls: [],
+    accessControls,
     templates: [],
     restrictions,
     metadata: { version: 1 },
@@ -120,6 +141,7 @@ beforeEach(() => {
   state.group = groupWith('g1')
   state.customEntities.mockResolvedValue([regionType])
   state.restrictions.mockResolvedValue({ value: ['eu', 'us', 'site1'] })
+  state.accessControls = []
 })
 
 afterEach(() => {
@@ -247,6 +269,86 @@ describe('GroupVisibilitySection', () => {
     )
     await act(async () => {
       resolveNext([])
+    })
+  })
+
+  describe('access and restriction warnings', () => {
+    beforeEach(() => {
+      state.customEntities.mockResolvedValue([regionType, companyType])
+      state.accessControls = [
+        accessControl('contract-read', ['custom.contract_read']),
+        accessControl('invoice-manage', ['custom.invoice_manage']),
+        accessControl('generic-read', ['schema.custominstance_read']),
+      ]
+    })
+
+    it('warns per type when the rule reads none of the group entries', async () => {
+      state.group = groupWith(
+        'g1',
+        ['region:eu'],
+        ['contract-read', 'invoice-manage']
+      )
+      await renderSection()
+
+      expect(screen.getByTestId('visibility-orphan-Invoice').textContent).toBe(
+        "The visibility rule of Invoice doesn't use region, so this group isn't restricted for Invoice: its members see all Invoice custom instances."
+      )
+      expect(screen.queryByTestId('visibility-orphan-Contract')).toBeNull()
+    })
+
+    it('does not warn for a type the group cannot read', async () => {
+      state.group = groupWith('g1', ['region:eu'], ['contract-read'])
+      await renderSection()
+
+      expect(screen.queryByTestId('visibility-orphan-Invoice')).toBeNull()
+    })
+
+    it('does not warn when the group has no entry with a value', async () => {
+      state.group = groupWith('g1', [], ['contract-read', 'invoice-manage'])
+      await renderSection()
+
+      expect(screen.queryByTestId('visibility-orphan-Invoice')).toBeNull()
+      expect(screen.queryByTestId('visibility-orphan-Contract')).toBeNull()
+    })
+
+    it("counts the group's own id as an entry the rule reads", async () => {
+      state.group = groupWith(
+        'g1',
+        ['group.id:self'],
+        ['contract-read', 'invoice-manage']
+      )
+      await renderSection()
+
+      expect(screen.queryByTestId('visibility-orphan-Contract')).toBeNull()
+      expect(screen.getByTestId('visibility-orphan-Invoice').textContent).toBe(
+        "The visibility rule of Invoice doesn't use group.id, so this group isn't restricted for Invoice: its members see all Invoice custom instances."
+      )
+    })
+
+    it('ignores generic custom instance scopes when checking access', async () => {
+      state.group = groupWith('g1', ['region:eu'], ['generic-read'])
+      await renderSection()
+
+      expect(
+        screen.getByText(
+          'This restriction has no effect yet: this group has no read or manage access to the custom instances of Contract. Assign an access control that gives that access in Access Controls Assignment.'
+        )
+      ).toBeTruthy()
+      expect(screen.queryByTestId('visibility-orphan-Invoice')).toBeNull()
+    })
+
+    it('says a key without a value restricts nothing', async () => {
+      state.group = groupWith('g1', [], ['contract-read'])
+      await renderSection()
+      fireEvent.click(screen.getByTestId('visibility-add'))
+      fireEvent.click(screen.getByTestId('visibility-option-key-region'))
+
+      expect(
+        screen.getByTestId('visibility-key-region-no-value').textContent
+      ).toBe(
+        "region has no value, so it doesn't restrict anything. Add a value, or remove the restriction."
+      )
+      expect(screen.queryByText(/see no custom instances/i)).toBeNull()
     })
   })
 })
