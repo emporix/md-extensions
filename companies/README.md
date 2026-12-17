@@ -83,4 +83,4 @@ Companies has no Firebase Hosting site of its own. It is published into the `com
 
 ## UI
 
-No PrimeReact, PrimeFlex or PrimeIcons dependency. UI comes from `@emporix/component-library` `2.31.1` (≥ 2.20.0 for `Chips` and `SplitButton`), whose stylesheet is imported once in `RemoteComponent.tsx`; feature styles are SCSS Modules. See `docs/CL_WIDGET_STATUS.md` for the component-library equivalent of each PrimeReact widget.
+No PrimeReact, PrimeFlex or PrimeIcons dependency. UI comes from `@emporix/component-library` `2.33.1` (≥ 2.20.0 for `Chips` and `SplitButton`), whose stylesheet is imported once in `RemoteComponent.tsx`; feature styles are SCSS Modules. See `docs/CL_WIDGET_STATUS.md` for the component-library equivalent of each PrimeReact widget.
