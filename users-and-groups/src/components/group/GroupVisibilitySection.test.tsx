@@ -84,6 +84,24 @@ const companyType = {
   },
 }
 
+const regionTicketType = {
+  id: 'Ticket',
+  name: { en: 'Ticket' },
+  visibility: {
+    anyOf: [
+      { allOf: [{ field: 'mixins.region', from: 'restrictions.region' }] },
+    ],
+  },
+}
+
+const ownerType = {
+  id: 'Task',
+  name: { en: 'Task' },
+  visibility: {
+    anyOf: [{ allOf: [{ field: 'mixins.owner', from: 'user.id' }] }],
+  },
+}
+
 const accessControl = (id: string, scopes: string[]) => ({ id, scopes })
 
 const groupWith = (
@@ -279,6 +297,7 @@ describe('GroupVisibilitySection', () => {
         accessControl('contract-read', ['custom.contract_read']),
         accessControl('invoice-manage', ['custom.invoice_manage']),
         accessControl('generic-read', ['schema.custominstance_read']),
+        accessControl('task-read', ['custom.task_read']),
       ]
     })
 
@@ -291,9 +310,59 @@ describe('GroupVisibilitySection', () => {
       await renderSection()
 
       expect(screen.getByTestId('visibility-orphan-Invoice').textContent).toBe(
-        "The visibility rule of Invoice doesn't use region, so this group isn't restricted for Invoice: its members see all Invoice custom instances."
+        "The visibility rule of Invoice doesn't use region, so this group doesn't restrict Invoice: its members see all Invoice custom instances unless another of their groups restricts Invoice."
       )
       expect(screen.queryByTestId('visibility-orphan-Contract')).toBeNull()
+    })
+
+    it('warns for a type the group reaches only through its plain manage scope', async () => {
+      state.group = groupWith('g1', ['region:eu'], ['invoice-manage'])
+      await renderSection()
+
+      expect(screen.getByTestId('visibility-orphan-Invoice').textContent).toBe(
+        "The visibility rule of Invoice doesn't use region, so this group doesn't restrict Invoice: its members see all Invoice custom instances unless another of their groups restricts Invoice."
+      )
+      expect(screen.queryByTestId('visibility-orphan-Contract')).toBeNull()
+    })
+
+    it('warns about the types without access when the group reads only some of them', async () => {
+      state.customEntities.mockResolvedValue([regionType, regionTicketType])
+      state.group = groupWith('g1', ['region:eu'], ['contract-read'])
+      await renderSection()
+
+      expect(
+        screen.getByText(
+          'This group has no read or manage access to the custom instances of Ticket, so the restriction does not apply there.'
+        )
+      ).toBeTruthy()
+      expect(
+        screen.queryByText(/This restriction has no effect yet/)
+      ).toBeNull()
+    })
+
+    it("warns when the group's only entry is its own user id and the rule does not read user.id", async () => {
+      state.customEntities.mockResolvedValue([ownerType, companyType])
+      state.group = groupWith(
+        'g1',
+        ['user.id:self'],
+        ['task-read', 'invoice-manage']
+      )
+      await renderSection()
+
+      expect(screen.getByTestId('visibility-orphan-Invoice').textContent).toBe(
+        "The visibility rule of Invoice doesn't use user.id, so this group doesn't restrict Invoice: its members see all Invoice custom instances unless another of their groups restricts Invoice."
+      )
+      expect(screen.queryByTestId('visibility-orphan-Task')).toBeNull()
+    })
+
+    it('does not warn when the group reads only types whose rule reads user.id', async () => {
+      state.customEntities.mockResolvedValue([ownerType, companyType])
+      state.group = groupWith('g1', ['user.id:self'], ['task-read'])
+      await renderSection()
+
+      expect(screen.getByTestId('visibility-user-id')).toBeTruthy()
+      expect(screen.queryByTestId('visibility-orphan-Task')).toBeNull()
+      expect(screen.queryByTestId('visibility-orphan-Invoice')).toBeNull()
     })
 
     it('does not warn for a type the group cannot read', async () => {
@@ -321,7 +390,7 @@ describe('GroupVisibilitySection', () => {
 
       expect(screen.queryByTestId('visibility-orphan-Contract')).toBeNull()
       expect(screen.getByTestId('visibility-orphan-Invoice').textContent).toBe(
-        "The visibility rule of Invoice doesn't use group.id, so this group isn't restricted for Invoice: its members see all Invoice custom instances."
+        "The visibility rule of Invoice doesn't use group.id, so this group doesn't restrict Invoice: its members see all Invoice custom instances unless another of their groups restricts Invoice."
       )
     })
 

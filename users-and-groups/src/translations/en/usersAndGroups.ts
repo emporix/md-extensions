@@ -137,7 +137,7 @@ export default {
         bareScope:
           "{{key}} has no value, so it doesn't restrict anything. Add a value, or remove the restriction.",
         orphan:
-          "The visibility rule of {{type}} doesn't use {{keys}}, so this group isn't restricted for {{type}}: its members see all {{type}} custom instances.",
+          "The visibility rule of {{type}} doesn't use {{keys}}, so this group doesn't restrict {{type}}: its members see all {{type}} custom instances unless another of their groups restricts {{type}}.",
       },
       errors: {
         loadFailed:

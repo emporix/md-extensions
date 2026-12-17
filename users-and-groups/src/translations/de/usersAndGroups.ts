@@ -144,7 +144,7 @@ export default {
         bareScope:
           'Für {{key}} ist kein Wert gesetzt, daher schränkt der Schlüssel nichts ein. Fügen Sie einen Wert hinzu oder entfernen Sie die Einschränkung.',
         orphan:
-          'Die Sichtbarkeitsregel von {{type}} verwendet {{keys}} nicht, daher ist diese Gruppe für {{type}} nicht eingeschränkt: Ihre Mitglieder sehen alle benutzerdefinierten Instanzen von {{type}}.',
+          'Die Sichtbarkeitsregel von {{type}} verwendet {{keys}} nicht, daher schränkt diese Gruppe {{type}} nicht ein: Ihre Mitglieder sehen alle benutzerdefinierten Instanzen von {{type}}, sofern keine andere ihrer Gruppen {{type}} einschränkt.',
       },
       errors: {
         loadFailed:
