@@ -11,12 +11,6 @@ export type ApiPaginationProps = {
   [key: string]: unknown
 }
 
-/** Bridges dashboard DataTable state to @emporix/api-calls pagination params */
-export const toApiPagination = (
-  pagination: Partial<DashboardPaginationProps>
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- bridge to api-calls PaginationProps
-): any => pagination
-
 export const apiPagination = (
   pagination: Partial<ApiPaginationProps>
 ): Partial<DashboardPaginationProps> =>

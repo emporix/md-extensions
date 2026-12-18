@@ -6,7 +6,7 @@ import {
   PrimaryButton,
   Skeleton,
 } from '@emporix/component-library'
-import type { PossibleStatusesResponse } from '@emporix/api-calls'
+import type { OrderTransition } from '@emporix/api-calls/next'
 import { useOrdersApi } from '../../hooks/api/orders'
 import type { OrderStatus } from '../../models/Order.model'
 import styles from './ChangeStatusDialog.module.scss'
@@ -30,9 +30,9 @@ export const ChangeStatusDialog = ({
   const { getStatusChanges } = useOrdersApi()
   const [isLoading, setIsLoading] = useState(true)
   const [newStatus, setNewStatus] = useState<OrderStatus>()
-  const [possibleStatuses, setPossibleStatuses] = useState<
-    PossibleStatusesResponse[]
-  >([])
+  const [possibleStatuses, setPossibleStatuses] = useState<OrderTransition[]>(
+    []
+  )
 
   useEffect(() => {
     if (!visible) return

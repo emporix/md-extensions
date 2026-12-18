@@ -8,7 +8,6 @@ import {
   QuantityStepper,
   type DataTableColumnProps,
 } from '@emporix/component-library'
-import type { AddEntry } from '@emporix/api-calls'
 import AddEntryDialog from '../entries/AddEntryDialog'
 import EntryTableExpansion from './EntryTableExpansion'
 import TableActions from '../../shared/TableActions'
@@ -20,7 +19,12 @@ import {
   getTotalAuthorizedAmount,
   removeDuplicatedEntries,
 } from '../../../helpers/orders'
-import { Entry, Order, OrderStatus } from '../../../models/Order.model'
+import {
+  AddEntry,
+  Entry,
+  Order,
+  OrderStatus,
+} from '../../../models/Order.model'
 import styles from './Legacy.module.scss'
 
 type EntryTableProps = {
