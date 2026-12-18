@@ -64,7 +64,7 @@ Model: provider `anthropic` | `openai` | `google` | `emporix_openai` | `self_hos
 
 Triggers: at least one of `endpoint`, `commerce_events`, `slack`, `teams` (Teams gated). Commerce needs at least one event and a valid filter when a filter is present. Slack or Teams trigger is valid only with exactly one matching native tool, and that tool must have allowed operations. Commerce can open a helper that writes the filter.
 
-Tools: pick MCP servers and native tools.
+Tools: pick MCP servers and native tools. A warn message appears under the tools heading while the agent can write (a predefined tool outside the read prefixes, an empty predefined entry, or any custom or dynamic server; `modules/agents.md` § Rules). It does not block save.
 
 Collaboration: other agents this agent may call. Incomplete rows block save.
 

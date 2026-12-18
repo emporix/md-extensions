@@ -61,6 +61,7 @@ Applied JSON-schema and commerce-filter generations are recorded only when the o
 - Managed MCP is `custom` or `dynamic` with `mcpServer.id`. A disabled catalog server or native tool cannot be newly checked.
 - Dynamic attachment with `tools` omitted or empty means every enabled catalog tool. Selecting the full enabled set stores the server without `tools`. Unchecking the last dynamic tool leaves the attachment (`toggleDynamicMcpTool` returns the previous list).
 - `normalizeManagedMcpAttachments` upgrades a custom ref whose catalog type is dynamic, and downgrades a dynamic ref whose catalog type is custom, dropping `tools`.
+- Write-access warning (`agentCanWrite` in `agentToolsHelpers.ts`, prefixes `READ_ONLY_TOOL_PREFIXES` in `constants.ts`): the agent can write when a predefined tool name does not start with `get-`, `list-`, `search-`, `check-`, `describe-`, `preview-`, `sample-` or `match-`, when a predefined entry has no tools, or when any `custom` or `dynamic` server is attached. Then the tools tab shows a non-blocking warn message under the `available_tools` heading. It is derived from `mcpServers` on every render and never blocks save or enable. ai-agentic uses the same rule (`utils/tool_output_security_prompt.agent_can_write`) to add its platform security rule to the agent prompt; keep both prefix lists equal.
 - Native file tools and id `file_generator` are replaced in the picker by one built-in file tool id `file_generator`.
 - Slack or Teams trigger is valid only with exactly one native tool of that type. Each selected Slack or Teams tool must have allowed operations (`areSlackAgentToolsValid`, `areTeamsAgentToolsValid`, and the per-tool helpers in `slackRoutingHelpers` / `teamsRoutingHelpers`, not opened). The tools form refuses to uncheck the last allowed operation.
 
@@ -90,7 +91,8 @@ Titles only. Assertion bodies were not opened.
 | `src/utils/agentTriggerValidationHelpers.test.ts` | Slack/Teams trigger requires exactly one matching tool; count ignored without that trigger. |
 | `src/utils/agentCollaborationHelpers.test.ts` | Complete rows only; self/used agents excluded; trailing empty row; prompt required when an agent is selected. |
 | `src/utils/agentFilterDslHelpers.test.ts` | Operator mapping; empty `in` rejected; events, scopes, and filter extracted separately; empty scopes omitted; compound `$and`; message must be a single JSON object. |
-| `src/utils/agentToolsHelpers.test.ts` | Domain and native toggles; dynamic subset vs omit-tools; custom/dynamic normalize; file tool collapsed to one choice. |
+| `src/utils/agentToolsHelpers.test.ts` | Domain and native toggles; dynamic subset vs omit-tools; custom/dynamic normalize; file tool collapsed to one choice; read-only prefixes pinned and the `agentCanWrite` case table (same case names and inputs as ai-agentic `CAN_WRITE_CASES`, plus a TS-only case for a predefined server without a tools list). |
+| `src/components/agent/agent-config/ToolsSection.test.tsx` | Write-access warning shown for a predefined write tool, a dynamic server and a custom server; absent for read-only and empty agents; DE copy exists. |
 | `src/utils/agentVersionHelpers.test.ts` | Live row first; rollback keeps live version number and returns null without model config; author fallback; key order ignored; null vs missing; collapse context. |
 
 ## Not yet scanned
