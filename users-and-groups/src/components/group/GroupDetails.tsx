@@ -10,6 +10,7 @@ import {
   mapGroupToGroupForm,
 } from '../../helpers/groups/groupForm.helpers'
 import AccessControlsTable from './AccessControlsTable'
+import GroupVisibilitySection from './GroupVisibilitySection'
 import styles from './GroupDetails.module.scss'
 
 const GroupDetails = () => {
@@ -64,6 +65,7 @@ const GroupDetails = () => {
       >
         <GroupDetailsGeneralForm groupId={group?.id}></GroupDetailsGeneralForm>
       </SectionBox>
+      <GroupVisibilitySection />
       <AccessControlsTable />
     </>
   )

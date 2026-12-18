@@ -75,6 +75,94 @@ export default {
     },
   },
   groups: {
+    visibility: {
+      empty:
+        'Noch keine Sichtbarkeitseinschränkungen für benutzerdefinierte Instanzen.',
+      add: 'Sichtbarkeitseinschränkung hinzufügen',
+      pickTitle: 'Einschränkung auswählen',
+      cancel: 'Abbrechen',
+      remove: 'Entfernen',
+      restrictionTitle: 'Einschränkung',
+      optionKey: 'Werte, die Sie für die Gruppe festlegen',
+      optionUserId: 'keine Werte, wird mit jedem Mitglied verglichen',
+      optionGroupId: 'keine Werte, wird mit der ID dieser Gruppe verglichen',
+      appliesTo: 'Gilt für {{count}} Feld(er):',
+      userId: {
+        title: 'Eigene Benutzer-ID des Mitglieds',
+        description:
+          'Mitglieder sehen die Instanzen, in denen eines dieser Felder ihre eigene Benutzer-ID enthält.',
+      },
+      groupId: {
+        title: 'ID dieser Gruppe im Filter verwenden',
+        description:
+          'Mitglieder sehen die Instanzen, in denen eines dieser Felder die ID dieser Gruppe ({{id}}) enthält.',
+        newGroup: 'die ID wird beim Anlegen der Gruppe vergeben',
+        invalid:
+          "Die ID dieser Gruppe kann nicht verwendet werden: bis zu 36 Buchstaben, Ziffern, '.', '_' oder '-'.",
+      },
+      title: 'Sichtbarkeit benutzerdefinierter Instanzen',
+      description:
+        'Mitglieder dieser Gruppe sehen nur die benutzerdefinierten Instanzen, die zu den hier hinzugefügten Einschränkungen passen. Eine Einschränkung grenzt den eigenen Lese- oder Verwaltungszugriff der Gruppe auf die benutzerdefinierten Instanzen eines Typs ein; sie gewährt selbst keinen Zugriff. Fügen Sie für jeden Schlüssel, den eine Sichtbarkeitsregel liest, eine Einschränkung hinzu. Ist ein Benutzer in mehreren Gruppen, hat für denselben Typ eine einschränkende Gruppe Vorrang vor einer Gruppe ohne Einschränkung.',
+      loading: 'Sichtbarkeitsregeln werden geladen…',
+      noRules:
+        'Noch keine benutzerdefinierte Entität hat eine Sichtbarkeitsregel. Fügen Sie sie unter Benutzerdefinierte Entitäten hinzu.',
+      access: {
+        none: 'Kein Zugriff',
+        read: 'Lesen',
+        manage: 'Lesen & verwalten',
+      },
+      comparedWith: 'verglichen mit {{field}}',
+      sharedKey:
+        'Von {{count}} benutzerdefinierten Entitäten verwendet, die Werte gelten für alle',
+      alsoOwn:
+        '(die Regel zeigt außerdem Instanzen, bei denen {{fields}} die eigene Benutzer-ID des Mitglieds ist)',
+      noAccessForKey:
+        'Diese Gruppe darf keine Entität lesen, die diesen Schlüssel verwendet',
+      userIdOnly:
+        'Diese Regeln vergleichen nur ein Feld mit der eigenen Benutzer-ID des Mitglieds, pro Gruppe ist nichts festzulegen. Mitglieder mit Zugriff sehen die Instanzen, in deren Feld ihre Benutzer-ID steht: {{types}}.',
+      valuesPlaceholder: 'Wert eingeben und Enter drücken oder unten auswählen',
+      summary: {
+        prefix: 'Mitglieder sehen benutzerdefinierte Instanzen, bei denen',
+        keyIn: '{{key}} gleich {{values}} ist',
+        keyMissing: '{{key}} nicht eingeschränkt ist',
+        own: '{{field}} ihre eigene Benutzer-ID ist',
+        and: ' und ',
+      },
+      suggestions: {
+        synced: 'Aus Site-Codes synchronisiert:',
+        tenant: 'Einschränkungswerte des Mandanten:',
+        copyGroupSites:
+          'Site-Einschränkungen dieser Gruppe übernehmen ({{values}})',
+      },
+      warnings: {
+        noAccessAll:
+          'Diese Einschränkung wirkt noch nicht: Diese Gruppe hat keinen Lese- oder Verwaltungszugriff auf die benutzerdefinierten Instanzen von {{types}}. Weisen Sie unter Zugriffskontrollen eine Zugriffskontrolle zu, die diesen Zugriff gewährt.',
+        noAccessSome:
+          'Diese Gruppe hat keinen Lese- oder Verwaltungszugriff auf die benutzerdefinierten Instanzen von {{types}}, dort gilt die Einschränkung nicht.',
+        unused:
+          'Keine Sichtbarkeitsregel einer benutzerdefinierten Entität verwendet {{key}} mehr, daher hat die Einschränkung keine Wirkung.',
+        bareScope:
+          'Für {{key}} ist kein Wert gesetzt, daher schränkt der Schlüssel nichts ein. Fügen Sie einen Wert hinzu oder entfernen Sie die Einschränkung.',
+        orphan:
+          'Die Sichtbarkeitsregel von {{type}} verwendet {{keys}} nicht, daher schränkt diese Gruppe {{type}} nicht ein: Ihre Mitglieder sehen alle benutzerdefinierten Instanzen von {{type}}, sofern keine andere ihrer Gruppen {{type}} einschränkt.',
+      },
+      errors: {
+        loadFailed:
+          'Die Custom Entities konnten nicht geladen werden, daher werden ihre Sichtbarkeitsregeln nicht angezeigt. Laden Sie die Seite neu, um es erneut zu versuchen.',
+        keyInvalid:
+          "{{key}} ist kein gültiger Einschränkungsschlüssel: mit einem Buchstaben beginnen, dann bis zu 31 Buchstaben, Ziffern oder '_'.",
+        valueInvalid:
+          "'{{value}}' ist nicht erlaubt: bis zu 32 Buchstaben, Ziffern, '.', '_' oder '-'.",
+        groupIdInvalid:
+          "Die ID dieser Gruppe kann nicht im Filter verwendet werden: bis zu 36 Buchstaben, Ziffern, '.', '_' oder '-'.",
+        tooManyValues:
+          'Eine Gruppe kann höchstens 30 Einschränkungswerte haben ({{count}} gesetzt).',
+        tooLong:
+          'Das längste key=value jedes Schlüssels, mit # verbunden, hat {{length}} Zeichen; höchstens 69 sind erlaubt.',
+      },
+      footnote:
+        "Werte werden an der Gruppe als key:value-Einschränkungen gespeichert. Site-Einschränkungen (Einträge ohne ':') ändert dieser Bereich nicht.",
+    },
     plurals: {
       groups: {
         singular: 'Gruppe',

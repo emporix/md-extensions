@@ -27,6 +27,13 @@ type RestrictionOption = {
   deprecated: boolean
 }
 
+/**
+ * Keyed restrictions (`key:value`, COP-7708) are custom instance visibility values,
+ * edited in GroupVisibilitySection. This dropdown shows site restrictions only and
+ * keeps the keyed entries untouched when its selection changes.
+ */
+const isKeyedRestriction = (restriction: string) => restriction.includes(':')
+
 const GroupDetailsGeneralForm = ({ groupId }: GroupDetailsGeneralFormProps) => {
   const { t } = useTranslation()
   const { control, watch } = useFormContext<GroupFormFields>()
@@ -53,7 +60,10 @@ const GroupDetailsGeneralForm = ({ groupId }: GroupDetailsGeneralFormProps) => {
 
     if (selectedRestrictions && Array.isArray(selectedRestrictions)) {
       selectedRestrictions.forEach((selected) => {
-        if (!availableRestrictions.has(selected)) {
+        if (
+          !availableRestrictions.has(selected) &&
+          !isKeyedRestriction(selected)
+        ) {
           options.push({
             value: selected,
             label: `${selected} (removed)`,
@@ -199,8 +209,15 @@ const GroupDetailsGeneralForm = ({ groupId }: GroupDetailsGeneralFormProps) => {
                 options={restrictionOptions}
                 optionLabel="label"
                 optionValue="value"
-                value={field.value ?? []}
-                onChange={(e) => field.onChange(e.value ?? [])}
+                value={(field.value ?? []).filter(
+                  (restriction: string) => !isKeyedRestriction(restriction)
+                )}
+                onChange={(e) =>
+                  field.onChange([
+                    ...(e.value ?? []),
+                    ...(field.value ?? []).filter(isKeyedRestriction),
+                  ])
+                }
               />
             )}
           />
