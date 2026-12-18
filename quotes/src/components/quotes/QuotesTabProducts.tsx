@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
-import { ProductRow } from '@emporix/api-calls'
 import {
   PrimaryButton,
   SecondaryButton,
@@ -32,6 +31,7 @@ import {
   findLinesWithoutTaxClass,
 } from '../../helpers/quoteItems.helpers'
 import { getApiErrorDetails } from '../../helpers/api'
+import type { ProductRow } from '../../models/ProductRow.model'
 import styles from './QuotesTabProducts.module.scss'
 
 export interface QuoteProductsForm {

@@ -1,4 +1,5 @@
 import type { AgentTemplate } from '../types/Agent'
+import { AI_ASSISTANT_AGENT_ID } from './agentChatHelpers'
 
 export const COMPLAINT_TEMPLATE_ID = 'complaint'
 export const COMPLAINT_CATEGORIZATION_TEMPLATE_ID = 'complaint-categorization'
@@ -39,3 +40,15 @@ export const filterVisibleAgentTemplates = (
   templates: AgentTemplate[]
 ): AgentTemplate[] =>
   templates.filter((template) => !isBundleHelperTemplateId(template.id))
+
+/**
+ * Templates whose agent id is reserved by the backend: the clone must use exactly this id, so the form fills it in and
+ * locks it.
+ */
+const FIXED_AGENT_IDS: Readonly<Record<string, string>> = {
+  [AI_ASSISTANT_AGENT_ID]: AI_ASSISTANT_AGENT_ID,
+}
+
+export const fixedAgentIdForTemplate = (
+  templateId: string | undefined
+): string | null => (templateId ? (FIXED_AGENT_IDS[templateId] ?? null) : null)

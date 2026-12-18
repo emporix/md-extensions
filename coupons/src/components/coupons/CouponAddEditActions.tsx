@@ -6,7 +6,7 @@ import {
   SecondaryButton,
   useToast,
 } from '@emporix/component-library'
-import { ValidationError, type Coupon } from '@emporix/api-calls'
+import { EmporixValidationError, type Coupon } from '@emporix/api-calls/next'
 import { useUIBlocker } from '../../context/UIBlcoker'
 import { useDashboardContext } from '../../context/Dashboard.context'
 import { useCurrencyContext } from '../../context/Currency.provider'
@@ -74,7 +74,7 @@ const CouponAddEditActions = ({ onShowTab }: Props) => {
       showSaveError(unmapped.join('\n'))
       return
     }
-    if (fieldErrors.length > 0 || error instanceof ValidationError) {
+    if (fieldErrors.length > 0 || error instanceof EmporixValidationError) {
       return
     }
     const status = (error as { response?: { status?: number } })?.response

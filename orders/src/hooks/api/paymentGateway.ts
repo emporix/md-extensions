@@ -1,12 +1,11 @@
 import { useCallback } from 'react'
 import {
-  fetchTransactionCall,
-  getPaymentMethodsCall,
-  refundCall,
-} from '@emporix/api-calls'
-import {
   capturePaymentCall,
+  getPaymentTransactionCall,
+  listPaymentModesCall,
+  refundPaymentCall,
   type PaymentCaptureResult,
+  type PaymentOperationResult,
 } from '@emporix/api-calls/next'
 import { useDashboardContext } from '../../context/Dashboard.context'
 import type {
@@ -17,26 +16,32 @@ import type {
 export const usePaymentGatewayApi = () => {
   const { tenant } = useDashboardContext()
 
+  /** The payment modes the tenant configured. */
   const getPaymentMethods = useCallback(async (): Promise<PaymentMethod[]> => {
     if (!tenant) return Promise.reject(new Error('No tenant'))
-    return getPaymentMethodsCall(tenant) as unknown as Promise<PaymentMethod[]>
+    return listPaymentModesCall({ tenant }) as unknown as Promise<
+      PaymentMethod[]
+    >
   }, [tenant])
 
   const fetchTransaction = useCallback(
     async (transactionId: string): Promise<PaymentTransaction> => {
       if (!tenant) return Promise.reject(new Error('No tenant'))
-      return fetchTransactionCall(
+      return getPaymentTransactionCall(transactionId, {
         tenant,
-        transactionId
-      ) as unknown as Promise<PaymentTransaction>
+      }) as unknown as Promise<PaymentTransaction>
     },
     [tenant]
   )
 
   const refundTransaction = useCallback(
-    async (transactionId: string, amount: number, currency: string) => {
+    async (
+      transactionId: string,
+      amount: number,
+      currency: string
+    ): Promise<PaymentOperationResult> => {
       if (!tenant) return Promise.reject(new Error('No tenant'))
-      return refundCall(tenant, transactionId, amount, currency)
+      return refundPaymentCall(transactionId, { amount, currency }, { tenant })
     },
     [tenant]
   )

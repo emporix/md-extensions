@@ -1,65 +1,89 @@
 import { useCallback } from 'react'
 import {
-  createNewCoupon,
-  fetchCoupon,
-  fetchCoupons,
-  modifyCoupon,
+  createCouponCall,
+  deleteCouponCall,
+  getCouponCall,
+  listCouponsCall,
   patchCouponCall,
-  removeCoupon,
+  updateCouponCall,
   type Coupon,
-} from '@emporix/api-calls'
+  type CouponCreate,
+  type CouponPatch,
+  type CouponUpdate,
+  type ListCouponsParams,
+  type PaginatedResponse,
+} from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
 import { PaginationProps } from '../usePagination'
 import { useDashboardContext } from '../../context/Dashboard.context'
-import { toApiPagination } from '../../helpers/apiPagination'
+
+/**
+ * List params of the coupon table: the extra `q` first, then the table
+ * filters, as the package root's `fetchCoupons` joined them.
+ */
+export const toCouponListParams = (
+  pagination: Partial<PaginationProps>,
+  q?: string
+): ListCouponsParams => {
+  const params = fromDataTableState(pagination)
+  const query = [q, params.q].filter(Boolean).join(' ')
+  return { ...params, ...(query ? { q: query } : {}) }
+}
 
 /** Port of MD `hooks/api/coupons` — the calls the coupons screens use. */
 export const useCouponsApi = () => {
   const { tenant } = useDashboardContext()
 
   const getCoupon = useCallback(
-    (couponCode: string) => {
+    (couponCode: string): Promise<Coupon> => {
       if (!tenant) return Promise.reject(new Error('No tenant'))
-      return fetchCoupon(tenant, couponCode)
+      return getCouponCall(couponCode, undefined, { tenant })
     },
     [tenant]
   )
 
   const syncCoupons = useCallback(
-    (pagination: Partial<PaginationProps>, q?: string) => {
+    (
+      pagination: Partial<PaginationProps>,
+      q?: string
+    ): Promise<PaginatedResponse<Coupon>> => {
       if (!tenant) return Promise.reject(new Error('No tenant'))
-      return fetchCoupons(tenant, toApiPagination(pagination), q)
+      return listCouponsCall(toCouponListParams(pagination, q), { tenant })
     },
     [tenant]
   )
 
+  /** Creates the coupon and resolves to its code. */
   const createCoupon = useCallback(
-    (coupon: Coupon) => {
+    async (coupon: Partial<Coupon>): Promise<string> => {
       if (!tenant) return Promise.reject(new Error('No tenant'))
-      return createNewCoupon(tenant, coupon)
+      const { id } = await createCouponCall(coupon as CouponCreate, { tenant })
+      return id
     },
     [tenant]
   )
 
+  /** Replaces the coupon stored under `code` (PUT with `partial=false`). */
   const updateCoupon = useCallback(
-    (coupon: Coupon, code: string) => {
+    (coupon: Partial<Coupon>, code: string): Promise<void> => {
       if (!tenant) return Promise.reject(new Error('No tenant'))
-      return modifyCoupon(tenant, coupon, code)
+      return updateCouponCall(code, coupon as CouponUpdate, { tenant })
     },
     [tenant]
   )
 
   const patchCoupon = useCallback(
-    (coupon: Partial<Coupon>, oldCode: string) => {
+    (coupon: Partial<Coupon>, oldCode: string): Promise<void> => {
       if (!tenant) return Promise.reject(new Error('No tenant'))
-      return patchCouponCall(tenant, coupon, oldCode)
+      return patchCouponCall(oldCode, coupon as CouponPatch, { tenant })
     },
     [tenant]
   )
 
   const deleteCoupon = useCallback(
-    (code: string) => {
+    (code: string): Promise<void> => {
       if (!tenant) return Promise.reject(new Error('No tenant'))
-      return removeCoupon(tenant, code)
+      return deleteCouponCall(code, { tenant })
     },
     [tenant]
   )

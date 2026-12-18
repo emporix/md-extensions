@@ -1,4 +1,4 @@
-import type { Coupon } from '@emporix/api-calls'
+import type { Coupon } from '@emporix/api-calls/next'
 
 /**
  * The coupon form displays the selected currency as a fallback when a money

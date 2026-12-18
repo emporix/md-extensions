@@ -264,6 +264,22 @@ export interface Invoice {
   invoiceDocument?: string
 }
 
+/** What the order's `invoiceDocument` URL returns: the link to the invoice PDF. */
+export interface InvoiceLink {
+  id: string
+  link: string
+}
+
+/**
+ * An entry the order editor sends to the order's entries endpoint: a product
+ * and its quantity, 0 to remove it. Until the move to
+ * `@emporix/api-calls/next` this was `AddEntry` of the package root.
+ */
+export interface AddEntry {
+  productId: string
+  quantity: number
+}
+
 export interface OrderAddress {
   contactName?: string
   contactPhone?: string

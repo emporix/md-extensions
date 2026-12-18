@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import type { ProductsBrowserQuery } from '@emporix/component-library'
 import type Localized from '../models/Localized.model'
 import { ProductType } from '../models/Order.model'
 import type { Product } from '../models/Product.model'
-import { toProductRow } from './productsBrowser.helpers'
+import { toProductRow, withCategoryScope } from './productsBrowser.helpers'
 
 const english = (value: Localized | string | undefined) =>
   typeof value === 'string' ? value : (value?.en ?? '')
@@ -52,5 +53,29 @@ describe('toProductRow', () => {
     ]
 
     expect(toProductRow({ ...product, media }, english).imageUrl).toBeNull()
+  })
+})
+
+describe('withCategoryScope', () => {
+  const byName = {
+    name: { value: 'chair', matchMode: 'contains' },
+  } as ProductsBrowserQuery['filters']
+
+  it('adds the categories as an in-list next to the column filters', () => {
+    expect(withCategoryScope(byName, ['c1', 'c2'])).toEqual({
+      name: { value: 'chair', matchMode: 'contains' },
+      categoryIds: { value: ['c1', 'c2'], matchMode: 'in' },
+    })
+  })
+
+  it('narrows a query without filters', () => {
+    expect(withCategoryScope(undefined, ['c1'])).toEqual({
+      categoryIds: { value: ['c1'], matchMode: 'in' },
+    })
+  })
+
+  it('keeps the filters as they are without categories', () => {
+    expect(withCategoryScope(byName, [])).toBe(byName)
+    expect(withCategoryScope(undefined, [])).toBeUndefined()
   })
 })

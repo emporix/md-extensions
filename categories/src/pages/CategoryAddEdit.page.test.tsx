@@ -4,13 +4,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import {
-  createNewCategory,
-  fetchCategory,
-  getCategoryParentsCall,
-  modifyCategory,
+  createCategoryCall,
+  getCategoryCall,
+  listCategoryParentsCall,
   patchCategoryCall,
   rebuildCategoryTreeCall,
-} from '@emporix/api-calls'
+  upsertCategoryCall,
+} from '@emporix/api-calls/next'
 import i18n from '../translations/i18n'
 import { EmployeeDomains } from '../configs/accessControls'
 import { renderAt } from '../test/renderWithRouter'
@@ -33,22 +33,18 @@ const mixinsForm = vi.hoisted(() => ({
   loadMixins: vi.fn(),
 }))
 
-vi.mock('@emporix/api-calls', async () => {
-  const actual =
-    await vi.importActual<typeof import('@emporix/api-calls')>(
-      '@emporix/api-calls'
-    )
-  return {
-    ...actual,
-    fetchCategory: vi.fn(),
-    createNewCategory: vi.fn(),
-    modifyCategory: vi.fn(),
-    patchCategoryCall: vi.fn(),
-    getCategoryParentsCall: vi.fn(),
-    rebuildCategoryTreeCall: vi.fn(),
-    getAssetsForId: vi.fn().mockResolvedValue([]),
-  }
-})
+vi.mock('@emporix/api-calls/next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/next')>()),
+  getCategoryCall: vi.fn(),
+  createCategoryCall: vi.fn(),
+  upsertCategoryCall: vi.fn(),
+  patchCategoryCall: vi.fn(),
+  listCategoryParentsCall: vi.fn(),
+  rebuildCategoryTreeCall: vi.fn(),
+  listMediaAssetsCall: vi
+    .fn()
+    .mockResolvedValue({ values: [], totalRecords: 0 }),
+}))
 
 vi.mock('../context/PermissionsProvider', () => ({
   usePermissions: () => ({
@@ -150,20 +146,18 @@ describe('Category add / edit', () => {
       EmployeeDomains.CATEGORIES_VIEWER,
       EmployeeDomains.CATEGORIES_MANAGER,
     ]
-    vi.mocked(fetchCategory).mockResolvedValue(loaded as never)
-    vi.mocked(createNewCategory).mockResolvedValue('boots')
-    vi.mocked(modifyCategory).mockResolvedValue({} as never)
-    vi.mocked(patchCategoryCall).mockResolvedValue({} as never)
+    vi.mocked(getCategoryCall).mockResolvedValue(loaded as never)
+    vi.mocked(createCategoryCall).mockResolvedValue({ id: 'boots' })
+    vi.mocked(upsertCategoryCall).mockResolvedValue()
+    vi.mocked(patchCategoryCall).mockResolvedValue()
     vi.mocked(rebuildCategoryTreeCall).mockResolvedValue({} as never)
     // `clothes` and `food` are roots (404); everything else hangs below `clothes`.
-    vi.mocked(getCategoryParentsCall).mockImplementation(
-      async (_tenant, id) => {
-        if (id === 'clothes' || id === 'food') {
-          throw { response: { status: 404 } }
-        }
-        return [{ id: 'clothes' }] as never
+    vi.mocked(listCategoryParentsCall).mockImplementation(async (id) => {
+      if (id === 'clothes' || id === 'food') {
+        throw { response: { status: 404 } }
       }
-    )
+      return { values: [{ id: 'clothes' }] as never, totalRecords: 1 }
+    })
   })
 
   afterEach(() => {
@@ -184,21 +178,29 @@ describe('Category add / edit', () => {
     await waitFor(() =>
       expect(screen.getByTestId('location').textContent).toBe('/boots')
     )
-    expect(createNewCategory).toHaveBeenCalledWith('tnt', {
-      navigation: false,
-      index: false,
-      code: 'BOO',
-      localizedName: { en: 'Boots' },
-      localizedSlug: undefined,
-      localizedDescription: undefined,
-      ecn: [],
-      parentId: undefined,
-      validity: {},
-      published: false,
-    })
+    expect(createCategoryCall).toHaveBeenCalledWith(
+      {
+        navigation: false,
+        index: false,
+        code: 'BOO',
+        localizedName: { en: 'Boots' },
+        localizedSlug: undefined,
+        localizedDescription: undefined,
+        ecn: [],
+        parentId: undefined,
+        validity: {},
+        published: false,
+      },
+      { publish: false },
+      { tenant: 'tnt' }
+    )
     // Scenario 12: created without a parent, so it is its own root.
-    expect(rebuildCategoryTreeCall).toHaveBeenCalledWith('tnt', 'boots')
-    expect(getCategoryParentsCall).not.toHaveBeenCalled()
+    expect(rebuildCategoryTreeCall).toHaveBeenCalledWith(
+      'boots',
+      { showUnpublished: true },
+      { tenant: 'tnt' }
+    )
+    expect(listCategoryParentsCall).not.toHaveBeenCalled()
     expect(toast.showSuccess).toHaveBeenCalledWith('Created category!')
   })
 
@@ -210,7 +212,7 @@ describe('Category add / edit', () => {
     fireEvent.click(button('category-save'))
 
     expect(await screen.findByText('Required')).toBeTruthy()
-    expect(createNewCategory).not.toHaveBeenCalled()
+    expect(createCategoryCall).not.toHaveBeenCalled()
   })
 
   it('keeps media and mixins for a saved category', async () => {
@@ -231,20 +233,15 @@ describe('Category add / edit', () => {
   // Scenario 7
   it('updates a moved category and rebuilds the old and the new root', async () => {
     // Once saved, `shoes` hangs below its new parent `food`, a root itself.
-    vi.mocked(getCategoryParentsCall).mockImplementation(
-      async (_tenant, id) => {
-        if (id === 'clothes' || id === 'food') {
-          throw { response: { status: 404 } }
-        }
-        return [
-          {
-            id: vi.mocked(modifyCategory).mock.calls.length
-              ? 'food'
-              : 'clothes',
-          },
-        ] as never
+    vi.mocked(listCategoryParentsCall).mockImplementation(async (id) => {
+      if (id === 'clothes' || id === 'food') {
+        throw { response: { status: 404 } }
       }
-    )
+      const parent = vi.mocked(upsertCategoryCall).mock.calls.length
+        ? 'food'
+        : 'clothes'
+      return { values: [{ id: parent }] as never, totalRecords: 1 }
+    })
     renderDetail('/shoes')
     await screen.findByText('Shoes')
 
@@ -256,38 +253,49 @@ describe('Category add / edit', () => {
     await waitFor(() =>
       expect(toast.showSuccess).toHaveBeenCalledWith('Updated category!')
     )
-    expect(modifyCategory).toHaveBeenCalledWith(
-      'tnt',
+    expect(upsertCategoryCall).toHaveBeenCalledWith(
+      'shoes',
       expect.objectContaining({
         id: 'shoes',
         code: 'SHO-2',
         parentId: 'food',
         position: 3,
-        metadata: loaded.metadata,
-      })
+        // Of the metadata only the version goes, as MD's call sent it.
+        metadata: { version: loaded.metadata.version },
+      }),
+      { publish: true },
+      { tenant: 'tnt' }
     )
     const rebuilt = vi
       .mocked(rebuildCategoryTreeCall)
-      .mock.calls.map(([, root]) => root)
+      .mock.calls.map(([root]) => root)
     // The new root of `shoes` first, then its old parent `clothes` (a root).
     expect(rebuilt).toEqual(['food', 'clothes'])
-    expect(getCategoryParentsCall).toHaveBeenCalledWith('tnt', 'shoes', true)
-    expect(getCategoryParentsCall).toHaveBeenCalledWith('tnt', 'clothes', true)
+    expect(listCategoryParentsCall).toHaveBeenCalledWith(
+      'shoes',
+      { showUnpublished: true },
+      { tenant: 'tnt' }
+    )
+    expect(listCategoryParentsCall).toHaveBeenCalledWith(
+      'clothes',
+      { showUnpublished: true },
+      { tenant: 'tnt' }
+    )
     // The page reloads the saved category.
-    await waitFor(() => expect(fetchCategory).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(getCategoryCall).toHaveBeenCalledTimes(2))
   })
 
   // The service keeps codes unique per tenant, the empty one included: a
   // second category saved with `code: ""` gets 409 (found with COP-7488).
   const savedBody = () =>
-    JSON.parse(JSON.stringify(vi.mocked(modifyCategory).mock.lastCall?.[1]))
+    JSON.parse(JSON.stringify(vi.mocked(upsertCategoryCall).mock.lastCall?.[1]))
 
   // Scenario 5
   it('saves a category without a code without sending a code', async () => {
     // The service leaves an empty code out of the response.
     const withoutCode: Partial<typeof loaded> = { ...loaded }
     delete withoutCode.code
-    vi.mocked(fetchCategory).mockResolvedValue(withoutCode as never)
+    vi.mocked(getCategoryCall).mockResolvedValue(withoutCode as never)
     renderDetail('/shoes')
     await screen.findByText('Shoes')
 
@@ -310,13 +318,13 @@ describe('Category add / edit', () => {
     type(inputIn('category-code'), '   ')
     await waitFor(() => expect(button('category-save').disabled).toBe(false))
     fireEvent.click(button('category-save'))
-    await waitFor(() => expect(modifyCategory).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(upsertCategoryCall).toHaveBeenCalledTimes(1))
     expect(savedBody()).not.toHaveProperty('code')
 
     type(inputIn('category-code'), ' SHO-3')
     await waitFor(() => expect(button('category-save').disabled).toBe(false))
     fireEvent.click(button('category-save'))
-    await waitFor(() => expect(modifyCategory).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(upsertCategoryCall).toHaveBeenCalledTimes(2))
     expect(savedBody().code).toBe(' SHO-3')
   })
 
@@ -333,14 +341,14 @@ describe('Category add / edit', () => {
     await waitFor(() => expect(button('category-save').disabled).toBe(false))
     fireEvent.click(button('category-save'))
 
-    await waitFor(() => expect(modifyCategory).toHaveBeenCalled())
+    await waitFor(() => expect(upsertCategoryCall).toHaveBeenCalled())
     expect(savedBody()).toMatchObject({ id: 'shoes', position: 8 })
   })
 
   // Scenario 12 (COP-7480): a category without a parent is its own root, and
   // the service answers a request for its parents with 404.
   it('rebuilds a top-level category without asking for its parents', async () => {
-    vi.mocked(fetchCategory).mockResolvedValue({
+    vi.mocked(getCategoryCall).mockResolvedValue({
       ...loaded,
       parentId: undefined,
     } as never)
@@ -355,8 +363,12 @@ describe('Category add / edit', () => {
       expect(toast.showSuccess).toHaveBeenCalledWith('Updated category!')
     )
     expect(rebuildCategoryTreeCall).toHaveBeenCalledTimes(1)
-    expect(rebuildCategoryTreeCall).toHaveBeenCalledWith('tnt', 'shoes')
-    expect(getCategoryParentsCall).not.toHaveBeenCalled()
+    expect(rebuildCategoryTreeCall).toHaveBeenCalledWith(
+      'shoes',
+      { showUnpublished: true },
+      { tenant: 'tnt' }
+    )
+    expect(listCategoryParentsCall).not.toHaveBeenCalled()
   })
 
   // Scenario 12
@@ -373,11 +385,15 @@ describe('Category add / edit', () => {
     )
     const rebuilt = vi
       .mocked(rebuildCategoryTreeCall)
-      .mock.calls.map(([, root]) => root)
+      .mock.calls.map(([root]) => root)
     expect(rebuilt).toEqual(['shoes', 'clothes'])
     // Only the parent it left is looked up.
-    expect(getCategoryParentsCall).toHaveBeenCalledTimes(1)
-    expect(getCategoryParentsCall).toHaveBeenCalledWith('tnt', 'clothes', true)
+    expect(listCategoryParentsCall).toHaveBeenCalledTimes(1)
+    expect(listCategoryParentsCall).toHaveBeenCalledWith(
+      'clothes',
+      { showUnpublished: true },
+      { tenant: 'tnt' }
+    )
   })
 
   it('warns when the category is saved but its tree cannot be rebuilt', async () => {
@@ -418,11 +434,16 @@ describe('Category add / edit', () => {
       { key: 'seo', url: 'https://schema/seo-v2.json' }
     )
 
-    expect(patchCategoryCall).toHaveBeenCalledWith('tnt', {
-      id: 'shoes',
-      mixins: { seo: { title: 'New' } },
-      metadata: { version: 7, mixins: { seo: 'https://schema/seo-v2.json' } },
-    })
+    expect(patchCategoryCall).toHaveBeenCalledWith(
+      'shoes',
+      {
+        id: 'shoes',
+        mixins: { seo: { title: 'New' } },
+        metadata: { version: 7, mixins: { seo: 'https://schema/seo-v2.json' } },
+      },
+      { publish: undefined },
+      { tenant: 'tnt' }
+    )
     expect(toast.showSuccess).toHaveBeenCalledWith('Updated category!')
   })
 
@@ -440,7 +461,7 @@ describe('Category add / edit', () => {
   })
 
   it('returns to the list when the category cannot be loaded', async () => {
-    vi.mocked(fetchCategory).mockRejectedValue(new Error('404'))
+    vi.mocked(getCategoryCall).mockRejectedValue(new Error('404'))
     renderDetail('/missing')
 
     await waitFor(() =>

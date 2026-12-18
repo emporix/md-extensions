@@ -33,6 +33,7 @@ import {
 } from '../../constants/logConstants'
 import { handleDataTableSort } from '../../utils/dataTableHelpers'
 import { normalizeDuration } from '../../utils/formatHelpers'
+import { formatRoutedAgent } from '../../utils/logHelpers'
 import {
   JOB_SORT_FIELD_MAP,
   REQUEST_SORT_FIELD_MAP,
@@ -361,6 +362,12 @@ const LogsPage: React.FC = () => {
     [t]
   )
 
+  const requestAgentBodyTemplate = useCallback(
+    (rowData: LogSummary) =>
+      formatRoutedAgent(rowData.agentId, rowData.routedBy),
+    []
+  )
+
   const timestampBodyTemplate = useMemo(
     () => (rowData: LogSummary) => formatTimestamp(rowData.lastActivity),
     []
@@ -445,6 +452,7 @@ const LogsPage: React.FC = () => {
             field="agentId"
             header={t('logs_agent_id')}
             className="col-request-agent"
+            body={requestAgentBodyTemplate}
             sortable
             filter
             filterPlaceholder={t('filter_by_agent_id')}
@@ -521,6 +529,7 @@ const LogsPage: React.FC = () => {
     )
   }, [
     dateFilterElement,
+    requestAgentBodyTemplate,
     timestampBodyTemplate,
     logs,
     logsPageSize,

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { ProductRow } from '@emporix/api-calls'
 import { Item } from '../models/Quotes.model'
 import { deepClone } from './utils'
 import {
@@ -10,6 +9,7 @@ import {
   limitItemDiscount,
   mapProductRowToQuoteItem,
 } from './quoteItems.helpers'
+import type { ProductRow } from '../models/ProductRow.model'
 
 const productRow = (id: string): ProductRow =>
   ({

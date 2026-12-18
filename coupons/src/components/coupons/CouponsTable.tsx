@@ -6,7 +6,7 @@ import {
   type DataTableColumnProps,
   type DataTablePaginationState,
 } from '@emporix/component-library'
-import type { Coupon } from '@emporix/api-calls'
+import type { Coupon } from '@emporix/api-calls/next'
 import TableActions from '../shared/TableActions'
 import BatchDeleteButton from '../shared/BatchDeleteButton'
 import TableExtensions from '../shared/TableExtensions'

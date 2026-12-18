@@ -6,7 +6,7 @@ import {
   type DataTableColumnFilterElementOptions,
   type DataTableColumnProps,
 } from '@emporix/component-library'
-import type { Coupon } from '@emporix/api-calls'
+import type { Coupon } from '@emporix/api-calls/next'
 import DotIndicator from '../components/shared/DotIndicator'
 import DropdownFilterTemplate from '../components/shared/DropdownFilter'
 import NumberFilterTemplate from '../components/shared/NumberFilterTemplate'

@@ -1,16 +1,19 @@
 import { useCallback } from 'react'
 import {
-  type CategoryTreesParams,
-  getCategoryParentsCall,
-  getCategoryTreesCall,
+  listCategoryParentsCall,
+  listCategoryTreesCall,
   rebuildCategoryTreeCall,
-} from '@emporix/api-calls'
-import { CategoryTree } from '../../models/Category.model'
+  type ListCategoryTreesParams,
+} from '@emporix/api-calls/next'
+import { Category, CategoryTree } from '../../models/Category.model'
 import { useDashboardContext } from '../../context/Dashboard.context'
 
 const NO_TENANT = 'No tenant provided'
 
-/** Ported from management-dashboard `hooks/api/categoryTree.ts`. */
+/**
+ * Ported from management-dashboard `hooks/api/categoryTree.ts`. Trees,
+ * rebuilds and parents include unpublished categories, as MD's calls did.
+ */
 export const useCategoryTreeApi = () => {
   const { tenant } = useDashboardContext()
 
@@ -18,9 +21,12 @@ export const useCategoryTreeApi = () => {
   // carry no type, and a backend without it ignores the param and returns
   // trees of both types, so it must reach an environment before this frontend.
   const getCategoryTrees = useCallback(
-    (params?: CategoryTreesParams): Promise<CategoryTree[]> => {
+    (params?: ListCategoryTreesParams): Promise<CategoryTree[]> => {
       if (!tenant) return Promise.reject(NO_TENANT)
-      return getCategoryTreesCall(tenant, params) as Promise<CategoryTree[]>
+      return listCategoryTreesCall(
+        { ...params, showUnpublished: params?.showUnpublished ?? true },
+        { tenant }
+      ) as Promise<CategoryTree[]>
     },
     [tenant]
   )
@@ -29,18 +35,25 @@ export const useCategoryTreeApi = () => {
     (rootCategoryId: string): Promise<CategoryTree> => {
       if (!tenant) return Promise.reject(NO_TENANT)
       return rebuildCategoryTreeCall(
-        tenant,
-        rootCategoryId
+        rootCategoryId,
+        { showUnpublished: true },
+        { tenant }
       ) as Promise<CategoryTree>
     },
     [tenant]
   )
 
   // Unpublished ancestors too, so the root of any category can be resolved.
+  // One page, root first, as MD's call returned them.
   const getCategoryParents = useCallback(
-    (categoryId: string) => {
+    async (categoryId: string): Promise<Category[]> => {
       if (!tenant) return Promise.reject(NO_TENANT)
-      return getCategoryParentsCall(tenant, categoryId, true)
+      const { values } = await listCategoryParentsCall(
+        categoryId,
+        { showUnpublished: true },
+        { tenant }
+      )
+      return values as Category[]
     },
     [tenant]
   )

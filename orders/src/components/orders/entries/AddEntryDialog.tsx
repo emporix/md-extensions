@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { withCategoryScope } from '@emporix/api-calls'
 import {
   Chip,
   Dialog,
@@ -28,6 +27,7 @@ import { getApiErrorDetails, getApiErrorMessage } from '../../../helpers/api'
 import { addNewEntriesFromProducts } from '../../../helpers/orders'
 import {
   toProductRow,
+  withCategoryScope,
   type AddEntryProductRow,
 } from '../../../helpers/productsBrowser.helpers'
 import type { Product } from '../../../models/Product.model'

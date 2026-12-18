@@ -8,6 +8,7 @@ import {
 import { useAppState } from '../contexts/AppStateContext'
 import { useToast } from '../contexts/ToastContext'
 import { formatApiError } from '../utils/errorHelpers'
+import { fixedAgentIdForTemplate } from '../utils/agentTemplateBundles'
 
 type Step = 'form' | 'loading' | 'success' | 'error'
 
@@ -30,7 +31,10 @@ export const useAddAgentDialog = ({
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const [step, setStep] = useState<Step>('form')
-  const [agentId, setAgentId] = useState('')
+  const [typedAgentId, setAgentId] = useState('')
+  const fixedAgentId = fixedAgentIdForTemplate(agentTemplate?.id)
+  const agentId = fixedAgentId ?? typedAgentId
+  const agentIdLocked = fixedAgentId !== null
   const [agentName, setAgentName] = useState<LocalizedString>({})
   const [description, setDescription] = useState<LocalizedString>({})
   const [progress, setProgress] = useState(0)
@@ -146,6 +150,7 @@ export const useAddAgentDialog = ({
   return {
     step,
     agentId,
+    agentIdLocked,
     agentName,
     description,
     userPrompt,

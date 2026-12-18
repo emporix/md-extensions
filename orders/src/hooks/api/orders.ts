@@ -1,46 +1,100 @@
 import { useCallback } from 'react'
 import {
-  addEntriesCall,
-  changeSalesOrderStatus,
+  createOrderTransitionCall,
   deleteOrderCall,
-  getOrder,
-  getOrderInvoiceLink,
-  getOrdersCall,
-  getOrdersToCsv,
-  getPossibleStatusChanges,
-  orderDeliveryNoteCall,
+  fetchAll,
+  generateShippingNoteCall,
+  getApiClient,
+  getOrderCall,
+  listOrderTransitionsCall,
+  listOrdersCall,
   patchOrderCall,
-  putOrderCall,
-  recalculateOrderCall,
-  sendInvoiceCall,
-  sendShippingConfirmationCall,
-  type OrderEntries,
-  type OrderEntry,
-} from '@emporix/api-calls'
+  updateOrderCall,
+  updateOrderEntriesCall,
+  type ListOrdersParams,
+  type OrderEntriesUpdate,
+  type OrderPatch,
+  type OrderTransition,
+  type OrderUpdate,
+} from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
+import {
+  sendInvoice as sendInvoiceOperation,
+  sendShippingConfirmation as sendShippingConfirmationOperation,
+} from '@emporix/api-calls/platform'
 import { PaginationProps, PaginatedResponse } from '../usePagination'
-import { Order, OrderStatus } from '../../models/Order.model'
+import { InvoiceLink, Order, OrderStatus } from '../../models/Order.model'
 import { useDashboardContext } from '../../context/Dashboard.context'
 import { usePermissions } from '../../context/PermissionsProvider'
 import { useSites } from '../../context/SitesProvider'
 import { EmployeeDomains, VendorDomains } from '../../configs/accessControls'
-import { toApiPagination } from '../../helpers/apiPagination'
-import { fetchAllRecords } from '../../helpers/paginationUtils'
 
 export interface OrderSummary {
   id: string
 }
 
-// api-calls types its own (narrower) Order model; the remote keeps the full
-// MD shape, so payloads/results are cast at this boundary only.
-type PutOrderPayload = Parameters<typeof putOrderCall>[1]
-type PatchOrderPayload = Parameters<typeof patchOrderCall>[2]
-type DeliveryNotePayload = Parameters<typeof orderDeliveryNoteCall>[1]
-type ShippingConfirmationPayload = Parameters<
-  typeof sendShippingConfirmationCall
->[1]
-type SendInvoicePayload = Parameters<typeof sendInvoiceCall>[1]
+/**
+ * Extra list params of the order tables: `excludeSuborders` hides the
+ * suborders, every other param becomes a `key:value` clause of `q`
+ * (`{ id: '(a,b)' }` → `id:(a,b)`).
+ */
+export type OrderListExtraParams = Record<string, string>
 
 const noTenant = () => Promise.reject(new Error('No tenant'))
+
+/**
+ * List params as MD's order list sent them: the extra params first in `q`,
+ * then the site, unquoted (`siteCode:main`), then the table filters.
+ * `excludeSuborders` goes as a query param of its own.
+ */
+export const toOrderListParams = (
+  siteCode: string | undefined,
+  pagination: Partial<PaginationProps>,
+  extraParams?: OrderListExtraParams
+): ListOrdersParams => {
+  const { excludeSuborders, ...clauses } = extraParams ?? {}
+  const params = fromDataTableState(pagination)
+  const q = [
+    ...Object.entries(clauses).map(([key, value]) => `${key}:${value}`),
+    siteCode && `siteCode:${siteCode}`,
+    params.q,
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return {
+    ...params,
+    ...(q ? { q } : {}),
+    ...(excludeSuborders ? { excludeSuborders: true } : {}),
+  }
+}
+
+/**
+ * The orders created in the range, as MD's CSV export asked for them: a raw
+ * `q`, the site unquoted after the range.
+ */
+export const toOrderCsvQuery = (
+  siteCode: string | undefined,
+  { fromDate, toDate }: { fromDate: string; toDate: string }
+): string =>
+  [
+    `created:(>="${fromDate}" AND <="${toDate}")`,
+    siteCode && `siteCode:${siteCode}`,
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+/**
+ * Reads the invoice link the order keeps in `mixins.invoice.invoiceDocument`.
+ * That URL is no endpoint of a documented service, so `./next` has no call
+ * for it: the API client requests it as it is, as the package root's
+ * `getOrderInvoiceLink` did.
+ */
+export const getOrderInvoiceLink = async (
+  invoiceDocument: string
+): Promise<InvoiceLink> => {
+  const { data } = await getApiClient().get<InvoiceLink>(invoiceDocument)
+  return data
+}
 
 export const useOrdersApi = () => {
   const { tenant } = useDashboardContext()
@@ -50,28 +104,21 @@ export const useOrdersApi = () => {
     hasPermission(EmployeeDomains.ORDERS_VIEWER) ||
     hasPermission(VendorDomains.VENDOR_ORDERS_VIEWER)
 
+  /** Every order of the current site created in the range, in pages of 100. */
   const syncOrdersToCsv = useCallback(
     async (deliveryDateRange: {
       fromDate: string
       toDate: string
     }): Promise<Order[]> => {
       if (!tenant) return noTenant()
-      const orders: Order[] = []
-      let pageNumber = 1
-      let totalOrderRecords = 0
-      while (pageNumber === 1 || totalOrderRecords > orders.length) {
-        const { values, totalRecords } = await getOrdersToCsv(
-          currentSite?.code,
-          tenant,
-          deliveryDateRange,
-          pageNumber
-        )
-        totalOrderRecords = totalRecords
-        pageNumber++
-        orders.push(...(values as unknown as Order[]))
-        if (values.length === 0) break
-      }
-      return orders
+      return fetchAll(
+        listOrdersCall,
+        {
+          pageSize: 100,
+          q: toOrderCsvQuery(currentSite?.code, deliveryDateRange),
+        },
+        { tenant }
+      ) as unknown as Promise<Order[]>
     },
     [currentSite?.code, tenant]
   )
@@ -80,144 +127,165 @@ export const useOrdersApi = () => {
     async (
       siteCode: string | undefined,
       pagination: Partial<PaginationProps>,
-      params?: Record<string, string>
+      params?: OrderListExtraParams
     ): Promise<PaginatedResponse<Order>> => {
       if (!canViewOrders) {
         return Promise.reject(new Error('No permissions'))
       }
       if (!tenant) return noTenant()
-      return getOrdersCall(
-        siteCode,
+      return listOrdersCall(toOrderListParams(siteCode, pagination, params), {
         tenant,
-        toApiPagination(pagination),
-        params
-      ) as unknown as Promise<PaginatedResponse<Order>>
+      }) as unknown as Promise<PaginatedResponse<Order>>
     },
     [tenant, canViewOrders]
   )
 
-  /** Orders of the current site (MD `syncOrders`). */
+  /** One page of the current site's orders (MD `syncOrders`). */
   const syncOrders = useCallback(
-    (pagination: Partial<PaginationProps>, params?: Record<string, string>) =>
+    (pagination: Partial<PaginationProps>, params?: OrderListExtraParams) =>
       fetchOrders(currentSite?.code, pagination, params),
     [fetchOrders, currentSite?.code]
   )
 
-  /** Orders of every site (MD `syncOrdersNotSiteSpecific`). */
+  /** One page of the orders of every site (MD `syncOrdersNotSiteSpecific`). */
   const syncOrdersNotSiteSpecific = useCallback(
-    (pagination: Partial<PaginationProps>, params?: Record<string, string>) =>
+    (pagination: Partial<PaginationProps>, params?: OrderListExtraParams) =>
       fetchOrders(undefined, pagination, params),
     [fetchOrders]
   )
 
   const syncOrder = useCallback(
-    async (orderId: string): Promise<Order> => {
+    (orderId: string): Promise<Order> => {
       if (!tenant) return noTenant()
-      return getOrder(tenant, orderId) as unknown as Promise<Order>
+      return getOrderCall(orderId, { tenant }) as unknown as Promise<Order>
     },
     [tenant]
   )
 
+  /** Every matching order of the current site, in pages of `pagination.rows` (100). */
   const getAllOrders = useCallback(
-    (pagination?: Partial<PaginationProps>): Promise<OrderSummary[]> =>
-      fetchAllRecords((p) => syncOrders(p), {
-        currentPage: 1,
-        rows: 100,
-        ...pagination,
-      }),
-    [syncOrders]
+    async (pagination?: Partial<PaginationProps>): Promise<OrderSummary[]> => {
+      if (!canViewOrders) {
+        return Promise.reject(new Error('No permissions'))
+      }
+      if (!tenant) return noTenant()
+      return fetchAll(
+        listOrdersCall,
+        toOrderListParams(currentSite?.code, {
+          currentPage: 1,
+          rows: 100,
+          ...pagination,
+        }),
+        { tenant, retries: 2 }
+      ) as unknown as Promise<OrderSummary[]>
+    },
+    [tenant, canViewOrders, currentSite?.code]
   )
 
+  /** The statuses the order can move to. */
   const getStatusChanges = useCallback(
-    async (orderId: string) => {
+    (orderId: string): Promise<OrderTransition[]> => {
       if (!tenant) return noTenant()
-      return getPossibleStatusChanges(tenant, orderId)
+      return listOrderTransitionsCall(orderId, { tenant })
     },
     [tenant]
   )
 
   const changeOrderStatus = useCallback(
-    async (orderId: string, newStatus: OrderStatus) => {
+    (orderId: string, newStatus: OrderStatus): Promise<void> => {
       if (!tenant) return noTenant()
-      return changeSalesOrderStatus(tenant, orderId, newStatus)
+      return createOrderTransitionCall(
+        orderId,
+        { status: newStatus as OrderTransition['status'] },
+        { tenant }
+      )
     },
     [tenant]
   )
 
+  /**
+   * Sends the entries and returns the order the API recalculated with them,
+   * without saving it (no `store`); the order is saved with `putOrder`.
+   */
   const addEntries = useCallback(
-    async (orderId: string, entries: OrderEntries): Promise<Order> => {
+    (orderId: string, entries: OrderEntriesUpdate): Promise<Order> => {
       if (!tenant) return noTenant()
-      return addEntriesCall(
+      return updateOrderEntriesCall(orderId, entries, undefined, {
         tenant,
-        entries,
-        orderId
-      ) as unknown as Promise<Order>
+      }) as unknown as Promise<Order>
     },
     [tenant]
   )
 
+  // The order-v2 models of ./next are narrower than the order the remote
+  // shows, so the payloads are cast at this boundary only.
   const putOrder = useCallback(
-    async (order: Partial<Order>) => {
+    (order: Order): Promise<void> => {
       if (!tenant) return noTenant()
-      return putOrderCall(tenant, order as unknown as PutOrderPayload)
+      return updateOrderCall(
+        order.id,
+        order as unknown as OrderUpdate,
+        undefined,
+        {
+          tenant,
+        }
+      )
     },
     [tenant]
   )
 
   const patchOrder = useCallback(
-    async (orderId: string, order: Partial<Order>) => {
+    (orderId: string, order: Partial<Order>): Promise<void> => {
       if (!tenant) return noTenant()
       return patchOrderCall(
-        tenant,
         orderId,
-        order as unknown as PatchOrderPayload
+        order as unknown as OrderPatch,
+        undefined,
+        {
+          tenant,
+        }
       )
     },
     [tenant]
   )
 
   const deleteOrder = useCallback(
-    async (orderId: string) => {
+    (orderId: string): Promise<void> => {
       if (!tenant) return noTenant()
-      return deleteOrderCall(tenant, orderId)
+      return deleteOrderCall(orderId, { tenant })
     },
     [tenant]
   )
 
+  /** The delivery note of the order, as a PDF. */
   const orderDeliveryNote = useCallback(
-    async (order: Partial<Order>) => {
+    (order: Pick<Order, 'id'>): Promise<Blob> => {
       if (!tenant) return noTenant()
-      return orderDeliveryNoteCall(
-        tenant,
-        order as unknown as DeliveryNotePayload
-      )
+      return generateShippingNoteCall(order.id, { tenant })
     },
     [tenant]
   )
 
+  /**
+   * Emails the shipping confirmation of the saved order and raises its
+   * extended status to 70 when it is lower.
+   */
   const sendShippingConfirmation = useCallback(
-    async (order: Partial<Order>) => {
+    (order: Pick<Order, 'id'>): Promise<void> => {
       if (!tenant) return noTenant()
-      return sendShippingConfirmationCall(
-        tenant,
-        order as unknown as ShippingConfirmationPayload
-      )
+      return sendShippingConfirmationOperation(order.id, { tenant })
     },
     [tenant]
   )
 
+  /**
+   * Generates the invoice of the saved order when it has none, emails it and
+   * raises the order's extended status to 80 when it is lower.
+   */
   const sendInvoice = useCallback(
-    async (order: Partial<Order>) => {
+    (order: Pick<Order, 'id'>): Promise<void> => {
       if (!tenant) return noTenant()
-      return sendInvoiceCall(tenant, order as unknown as SendInvoicePayload)
-    },
-    [tenant]
-  )
-
-  const recalculateOrder = useCallback(
-    async (orderId: string, entries: OrderEntry[]) => {
-      if (!tenant) return noTenant()
-      return recalculateOrderCall(tenant, orderId, entries)
+      return sendInvoiceOperation(order.id, { tenant })
     },
     [tenant]
   )
@@ -232,7 +300,6 @@ export const useOrdersApi = () => {
     orderDeliveryNote,
     patchOrder,
     putOrder,
-    recalculateOrder,
     sendInvoice,
     sendShippingConfirmation,
     syncOrder,

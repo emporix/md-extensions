@@ -4,13 +4,12 @@ import { Button } from 'primereact/button'
 import { AgentCollaboration, CustomAgent } from '../../../types/Agent'
 import { useAppState } from '../../../contexts/AppStateContext'
 import { getLocalizedValue } from '../../../utils/agentHelpers'
-import { iconMap } from '../../../utils/agentHelpers'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   filterCollaborationAgentOptions,
   getUsedCollaborationAgentIdsExcludingRow,
 } from '../../../utils/agentCollaborationHelpers'
 import { CollaborationRow } from './CollaborationRow'
+import { AgentIcon } from '../../shared/AgentIcon'
 
 interface CollaborationSectionProps {
   collaborations: AgentCollaboration[]
@@ -55,10 +54,7 @@ export const CollaborationSection: React.FC<CollaborationSectionProps> = ({
       return agentsForOptions.map((agent) => ({
         label: (
           <div className="agent-option">
-            <FontAwesomeIcon
-              icon={iconMap[agent.icon ?? 'robot'] ?? iconMap.robot}
-              className="agent-option-icon"
-            />
+            <AgentIcon icon={agent.icon} className="agent-option-icon" />
             <span>
               {getLocalizedValue(agent.name, appState.contentLanguage)}
             </span>

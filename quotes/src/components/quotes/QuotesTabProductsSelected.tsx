@@ -1,11 +1,11 @@
 import { useTranslation } from 'react-i18next'
-import { ProductRow } from '@emporix/api-calls'
 import { IconButton } from '@emporix/component-library'
 import { BsXCircleFill } from 'react-icons/bs'
 import { useLocalizedValue } from '../../hooks/useLocalizedValue'
 import { usePermissions } from '../../context/PermissionsProvider'
 import { StylableProps } from '../../helpers/props'
 import { EmployeeDomains } from '../../configs/accessControls'
+import type { ProductRow } from '../../models/ProductRow.model'
 import PriceOnRequestBadge from './PriceOnRequestBadge'
 import styles from './QuotesTabProductsSelected.module.scss'
 

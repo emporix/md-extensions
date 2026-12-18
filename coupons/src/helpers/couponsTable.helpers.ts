@@ -1,7 +1,10 @@
-import type { DiscountType } from '@emporix/api-calls'
+import type { CouponDiscountType } from '@emporix/api-calls/next'
 import { getCouponErrorMessage } from './couponErrors.helpers'
 
-export const COUPON_DISCOUNT_TYPE_LABEL_KEYS: Record<DiscountType, string> = {
+export const COUPON_DISCOUNT_TYPE_LABEL_KEYS: Record<
+  CouponDiscountType,
+  string
+> = {
   PERCENT: 'coupons.type.percent',
   ABSOLUTE: 'coupons.type.absolute',
   FREE_SHIPPING: 'coupons.type.freeShipping',
@@ -11,7 +14,7 @@ export const getCouponDiscountTypeLabelKey = (
   discountType: string | undefined
 ): string | undefined =>
   discountType
-    ? COUPON_DISCOUNT_TYPE_LABEL_KEYS[discountType as DiscountType]
+    ? COUPON_DISCOUNT_TYPE_LABEL_KEYS[discountType as CouponDiscountType]
     : undefined
 
 /**

@@ -1,7 +1,7 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { iconMap } from '../../utils/agentHelpers'
+import { AgentIcon } from './AgentIcon'
+import { agentIconKeys } from '../../utils/agentIcons'
 
 interface IconPickerProps {
   visible: boolean
@@ -34,7 +34,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
           </button>
         </div>
         <div className="icon-picker-grid">
-          {Object.entries(iconMap).map(([key, icon]) => (
+          {agentIconKeys().map((key) => (
             <button
               key={key}
               className={`icon-picker-item ${selectedIcon === key ? 'selected' : ''}`}
@@ -44,7 +44,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
               }}
               aria-label={key}
             >
-              <FontAwesomeIcon icon={icon} />
+              <AgentIcon icon={key} />
             </button>
           ))}
         </div>

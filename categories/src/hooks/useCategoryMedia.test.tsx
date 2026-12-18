@@ -5,11 +5,11 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import {
-  delAsset,
-  downloadAsset,
-  getAssetsForId,
-  postFileAsset,
-} from '@emporix/api-calls'
+  createMediaAssetCall,
+  deleteMediaAssetCall,
+  downloadMediaAssetCall,
+  listMediaAssetsCall,
+} from '@emporix/api-calls/next'
 import i18n from '../translations/i18n'
 import { DashboardProvider } from '../context/Dashboard.context'
 import { RefreshValuesProvider } from '../context/RefreshValuesProvider'
@@ -21,19 +21,13 @@ const toast = vi.hoisted(() => ({
   showToast: vi.fn(),
 }))
 
-vi.mock('@emporix/api-calls', async () => {
-  const actual =
-    await vi.importActual<typeof import('@emporix/api-calls')>(
-      '@emporix/api-calls'
-    )
-  return {
-    ...actual,
-    getAssetsForId: vi.fn(),
-    postFileAsset: vi.fn(),
-    delAsset: vi.fn(),
-    downloadAsset: vi.fn(),
-  }
-})
+vi.mock('@emporix/api-calls/next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/next')>()),
+  listMediaAssetsCall: vi.fn(),
+  createMediaAssetCall: vi.fn(),
+  deleteMediaAssetCall: vi.fn(),
+  downloadMediaAssetCall: vi.fn(),
+}))
 
 vi.mock('@emporix/component-library', async () => {
   const actual = await vi.importActual<
@@ -65,13 +59,13 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 describe('useCategoryMedia', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en')
-    vi.mocked(getAssetsForId).mockResolvedValue([
-      asset('a1'),
-      asset('a2'),
-    ] as never)
-    vi.mocked(postFileAsset).mockResolvedValue({} as never)
-    vi.mocked(delAsset).mockResolvedValue({} as never)
-    vi.mocked(downloadAsset).mockRejectedValue(new Error('gone'))
+    vi.mocked(listMediaAssetsCall).mockResolvedValue({
+      values: [asset('a1'), asset('a2')] as never,
+      totalRecords: 2,
+    })
+    vi.mocked(createMediaAssetCall).mockResolvedValue({ id: 'new' })
+    vi.mocked(deleteMediaAssetCall).mockResolvedValue()
+    vi.mocked(downloadMediaAssetCall).mockRejectedValue(new Error('gone'))
   })
 
   afterEach(() => {
@@ -84,14 +78,17 @@ describe('useCategoryMedia', () => {
     const { result } = renderHook(() => useCategoryMedia('shoes'), { wrapper })
 
     await waitFor(() => expect(result.current.assets).toHaveLength(2))
-    expect(getAssetsForId).toHaveBeenCalledWith('tnt', 'shoes')
+    expect(listMediaAssetsCall).toHaveBeenCalledWith(
+      { q: 'refIds.id:shoes' },
+      { tenant: 'tnt' }
+    )
   })
 
   it('uploads one file and reports its progress in percent', async () => {
-    vi.mocked(postFileAsset).mockImplementation(
-      async (_tenant, _file, onUploadProgress) => {
-        onUploadProgress({ loaded: 1, total: 4 } as never)
-        return {} as never
+    vi.mocked(createMediaAssetCall).mockImplementation(
+      async (_file, _asset, options) => {
+        options?.onUploadProgress?.({ loaded: 1, total: 4 } as never)
+        return { id: 'new' }
       }
     )
     const { result } = renderHook(() => useCategoryMedia('shoes'), { wrapper })
@@ -100,12 +97,15 @@ describe('useCategoryMedia', () => {
 
     await act(() => result.current.uploadAsset(file, onProgress))
 
-    expect(postFileAsset).toHaveBeenCalledWith(
-      'tnt',
+    expect(createMediaAssetCall).toHaveBeenCalledWith(
       file,
-      expect.any(Function),
-      [{ id: 'shoes', type: 'CATEGORY' }],
-      'PUBLIC'
+      {
+        type: 'BLOB',
+        details: { filename: 'shoe.png', mimeType: '' },
+        access: 'PUBLIC',
+        refIds: [{ id: 'shoes', type: 'CATEGORY' }],
+      },
+      { tenant: 'tnt', onUploadProgress: expect.any(Function) }
     )
     expect(onProgress).toHaveBeenCalledWith(25)
   })
@@ -116,8 +116,8 @@ describe('useCategoryMedia', () => {
 
     await act(() => result.current.deleteAssets(result.current.assets))
 
-    expect(delAsset).toHaveBeenCalledWith('tnt', 'a1')
-    expect(delAsset).toHaveBeenCalledWith('tnt', 'a2')
+    expect(deleteMediaAssetCall).toHaveBeenCalledWith('a1', { tenant: 'tnt' })
+    expect(deleteMediaAssetCall).toHaveBeenCalledWith('a2', { tenant: 'tnt' })
     expect(toast.showSuccess).toHaveBeenCalledWith('2 images were deleted')
   })
 
@@ -127,7 +127,9 @@ describe('useCategoryMedia', () => {
 
     await act(() => result.current.downloadAssets([asset('a2')]))
 
-    expect(downloadAsset).toHaveBeenCalledWith('tnt', 'a2')
+    expect(downloadMediaAssetCall).toHaveBeenCalledWith('a2', {
+      tenant: 'tnt',
+    })
     expect(toast.showError).toHaveBeenCalledWith('Failed to download a2.png')
   })
 

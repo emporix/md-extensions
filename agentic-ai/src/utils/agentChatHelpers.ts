@@ -5,19 +5,20 @@ export const CHAT_EMPLOYEE_SCOPE = 'employee'
 export const CHAT_API_TRIGGER_TYPE = 'endpoint'
 export const AGENT_MANAGE_SCOPE = 'ai.agent_manage'
 export const CHAT_AGENT_TAG = 'chat'
+/** The AI Assistant routes each question to the best-fitting agent; preselected when the tenant has it enabled. */
+export const AI_ASSISTANT_AGENT_ID = 'ai-assistant'
 
 export const hasAgentManageScope = (scopeIds: readonly string[]): boolean =>
   scopeIds.includes(AGENT_MANAGE_SCOPE)
 
+/** Matches the chat tag as ai does: trimmed, in any case. */
+export const hasChatTag = (tags: readonly string[] | undefined): boolean =>
+  (tags ?? []).some((tag) => tag.trim().toLowerCase() === CHAT_AGENT_TAG)
+
 export const canSeeAgentInChat = (
   tags: readonly string[] | undefined,
   canManageAgents: boolean
-): boolean => {
-  if (canManageAgents) {
-    return true
-  }
-  return (tags ?? []).some((tag) => tag.trim().toLowerCase() === CHAT_AGENT_TAG)
-}
+): boolean => canManageAgents || hasChatTag(tags)
 
 export const canEditAgentInChat = (
   agentId: string | null,
@@ -112,8 +113,13 @@ export const nextAgentId = (
   if (hasUserMessage) {
     return current
   }
-  return enabledIds[0] ?? null
+  return defaultAgentId(enabledIds)
 }
+
+export const defaultAgentId = (enabledIds: readonly string[]): string | null =>
+  enabledIds.includes(AI_ASSISTANT_AGENT_ID)
+    ? AI_ASSISTANT_AGENT_ID
+    : (enabledIds[0] ?? null)
 
 export const CHAT_AGENT_QUERY_PARAM = 'agent'
 
@@ -159,6 +165,53 @@ export const isMissingApiTrigger = (
     (trigger) => normalizeToken(trigger.type) === CHAT_API_TRIGGER_TYPE
   )
 }
+
+/** The AI Assistant can route to the agent once it has the chat tag: offered only for an agent with the API trigger. */
+export const canAddChatTag = (agent: {
+  readonly agentId: string
+  readonly tags: readonly string[]
+  readonly triggerTypes: readonly string[]
+}): boolean =>
+  agent.agentId.trim() !== AI_ASSISTANT_AGENT_ID &&
+  !hasChatTag(agent.tags) &&
+  agent.triggerTypes.some(
+    (triggerType) => normalizeToken(triggerType) === CHAT_API_TRIGGER_TYPE
+  )
+
+export const withChatTag = (tags: readonly string[]): string[] =>
+  hasChatTag(tags) ? [...tags] : [...tags, CHAT_AGENT_TAG]
+
+/** How many candidates the AI Assistant considers per request; beyond it, agents are dropped in id order. */
+export const ROUTING_MAX_CANDIDATES = 30
+
+/**
+ * The agents the AI Assistant can route to, as ai selects them before the per-user scope check: enabled, with the
+ * API trigger and the chat tag, never the AI Assistant itself. Sorted by id, the order ai uses.
+ */
+export const routableAgents = <
+  T extends {
+    readonly id: string
+    readonly enabled?: boolean
+    readonly tags?: readonly string[]
+    readonly triggers?: readonly Pick<Trigger, 'type'>[]
+  },
+>(
+  agents: readonly T[]
+): T[] =>
+  agents
+    .filter(
+      (agent) =>
+        agent.id !== AI_ASSISTANT_AGENT_ID &&
+        agent.enabled === true &&
+        hasChatTag(agent.tags) &&
+        !isMissingApiTrigger(agent.triggers)
+    )
+    .sort((a, b) => {
+      if (a.id === b.id) {
+        return 0
+      }
+      return a.id < b.id ? -1 : 1
+    })
 
 export const getChatInvokeGates = (agent: {
   readonly requiredScopes?: readonly string[]

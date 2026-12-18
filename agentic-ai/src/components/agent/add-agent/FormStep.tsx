@@ -17,6 +17,8 @@ import { sanitizeIdInput } from '../../../utils/validation'
 
 interface FormStepProps {
   agentId: string
+  /** The template reserves this id: shown filled in and not editable. */
+  agentIdLocked?: boolean
   setAgentId: (value: string) => void
   agentName: LocalizedString
   setAgentName: (value: LocalizedString) => void
@@ -32,6 +34,7 @@ interface FormStepProps {
 
 export const FormStep: React.FC<FormStepProps> = ({
   agentId,
+  agentIdLocked = false,
   setAgentId,
   agentName,
   setAgentName,
@@ -92,7 +95,8 @@ export const FormStep: React.FC<FormStepProps> = ({
             onChange={(e) => handleAgentIdChange(e.target.value)}
             className={`w-full ${!agentId.trim() ? 'p-invalid' : ''}`}
             placeholder={t('enter_agent_id')}
-            autoFocus
+            disabled={agentIdLocked}
+            autoFocus={!agentIdLocked}
           />
         </div>
         <div className="form-field">

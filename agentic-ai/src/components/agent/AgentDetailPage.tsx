@@ -40,7 +40,13 @@ import {
 } from '../../utils/agentHelpers'
 import { getCustomAgent, getCustomAgents } from '../../services/agentService'
 import { AppliedGenerationProvider } from '../../contexts/AppliedGenerationContext'
-import { CHAT_AGENT_QUERY_PARAM } from '../../utils/agentChatHelpers'
+import {
+  AI_ASSISTANT_AGENT_ID,
+  CHAT_AGENT_QUERY_PARAM,
+  canAddChatTag,
+  withChatTag,
+} from '../../utils/agentChatHelpers'
+import { RoutableAgentsSection } from './agent-config/RoutableAgentsSection'
 import { getEntityLoadErrorMessage } from '../../utils/errorHelpers'
 import { hasConversations } from '../../services/conversationsService'
 import type { AgentCommerceFilterDsl } from '../../utils/agentFilterDslHelpers'
@@ -345,8 +351,22 @@ const AgentDetailContent: React.FC = () => {
               templatePrompt={state.templatePrompt}
               isEditing={!isCreating && !!agent?.id}
               onFieldChange={handleFieldChange}
+              onAddChatTag={
+                canAddChatTag({
+                  agentId: state.agentId,
+                  tags: state.tags,
+                  triggerTypes: state.triggerTypes,
+                })
+                  ? () => updateField('tags', withChatTag(state.tags))
+                  : undefined
+              }
             />
           </section>
+          {!isCreating && agent?.id === AI_ASSISTANT_AGENT_ID && (
+            <section className="agent-detail-section">
+              <RoutableAgentsSection agents={availableAgents} />
+            </section>
+          )}
         </div>
       )
     }
