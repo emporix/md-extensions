@@ -24,6 +24,8 @@ interface UnifiedDetailsViewProps {
   error?: string | null
 
   agentId?: string
+  /** The assistant that routed the request to agentId; shown before the agent link */
+  routedBy?: string | null
   sessionId?: string
   requestId?: string
   createdAt?: string | null
@@ -52,6 +54,7 @@ const UnifiedDetailsView: React.FC<UnifiedDetailsViewProps> = ({
   loading = false,
   error = null,
   agentId,
+  routedBy,
   sessionId,
   requestId,
   createdAt,
@@ -186,9 +189,12 @@ const UnifiedDetailsView: React.FC<UnifiedDetailsViewProps> = ({
         key="agent"
         label={t('logs_agent_id')}
         value={
-          <Link to={agentDetailsPath} className="info-value-link">
-            {agentId}
-          </Link>
+          <>
+            {routedBy && routedBy !== agentId && `${routedBy} → `}
+            <Link to={agentDetailsPath} className="info-value-link">
+              {agentId}
+            </Link>
+          </>
         }
       />
     )

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="64" height="64" fill="currentColor">
+  <mask id="human-robot-idea-cut">
+    <rect width="512" height="512" fill="#fff"/>
+    <!-- ear -->
+    <path d="M118 300a24 24 0 1 1 0 48" fill="none" stroke="#000" stroke-width="16" stroke-linecap="round"/>
+    <!-- robot visor -->
+    <rect x="318" y="262" width="144" height="92" rx="46" fill="#000"/>
+    <!-- bulb base groove -->
+    <rect x="226" y="140" width="60" height="8" fill="#000"/>
+  </mask>
+  <g mask="url(#human-robot-idea-cut)">
+    <!-- light bulb -->
+    <circle cx="256" cy="86" r="48"/>
+    <path d="M226 116h60v42a14 14 0 0 1-14 14h-32a14 14 0 0 1-14-14z"/>
+    <!-- rays -->
+    <g stroke="currentColor" stroke-width="18" stroke-linecap="round" fill="none">
+      <path d="M256 6v6"/><path d="M182 86h-12"/><path d="M330 86h12"/>
+      <path d="M200 30l9 9"/><path d="M312 30l-9 9"/>
+    </g>
+    <!-- human profile -->
+    <path d="M72 480v-78C44 374 30 336 36 294 46 236 100 196 160 198c58 2 94 44 96 92l12 34c3 8-2 16-10 16h-14v34c0 18-14 30-32 30h-34v76z"/>
+    <!-- robot head -->
+    <rect x="292" y="228" width="196" height="160" rx="64"/>
+    <rect x="282" y="282" width="18" height="52" rx="8"/>
+    <rect x="480" y="282" width="24" height="52" rx="10"/>
+    <path d="M382 228v-44h16v44z"/>
+    <circle cx="390" cy="172" r="18"/>
+    <!-- robot shoulders -->
+    <path d="M370 388h40v20h-40z"/>
+    <path d="M318 480c0-42 30-68 72-68s72 26 72 68z"/>
+  </g>
+  <!-- robot eyes inside the visor -->
+  <circle cx="358" cy="308" r="16"/>
+  <circle cx="422" cy="308" r="16"/>
+</svg>

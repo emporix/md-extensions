@@ -8,6 +8,7 @@ import {
   COMPLAINT_CATEGORIZATION_TEMPLATE_ID,
   COMPLAINT_TEMPLATE_ID,
   filterVisibleAgentTemplates,
+  fixedAgentIdForTemplate,
   getBundleHelperTemplateIds,
   isBundleHelperTemplateId,
   isBundlePrimaryTemplateId,
@@ -62,5 +63,17 @@ describe('agentTemplateBundles', () => {
     expect(
       filterVisibleAgentTemplates(templates).map((item) => item.id)
     ).toEqual([COMPLAINT_TEMPLATE_ID, ANTI_FRAUD_TEMPLATE_ID, 'support'])
+  })
+})
+
+describe('fixedAgentIdForTemplate', () => {
+  it('reserves ai-assistant for the AI Assistant template', () => {
+    expect(fixedAgentIdForTemplate('ai-assistant')).toBe('ai-assistant')
+  })
+
+  it('leaves the id free for any other template', () => {
+    expect(fixedAgentIdForTemplate('complaint')).toBeNull()
+    expect(fixedAgentIdForTemplate('')).toBeNull()
+    expect(fixedAgentIdForTemplate(undefined)).toBeNull()
   })
 })

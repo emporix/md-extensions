@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import BaseCard from '../shared/BaseCard'
 import { LogSummary } from '../../types/Log'
 import { formatTimestamp, normalizeDuration } from '../../utils/formatHelpers'
+import { formatRoutedAgent } from '../../utils/logHelpers'
 
 interface LogCardProps {
   log: LogSummary
@@ -45,7 +46,7 @@ const LogCard: React.FC<LogCardProps> = ({ log, onClick }) => {
         className="log-card"
         icon={getSeverityIcon()}
         badge={getSeverityBadgeText()}
-        title={`${t('agent')}: ${log.agentId}`}
+        title={`${t('agent')}: ${formatRoutedAgent(log.agentId, log.routedBy)}`}
         description={getDescription()}
         onClick={() => onClick(log)}
       >

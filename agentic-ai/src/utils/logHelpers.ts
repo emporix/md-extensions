@@ -145,6 +145,17 @@ export const isSameLogMessage = (
   left.message === right.message &&
   left.agentId === right.agentId
 
+/** "ai-assistant → search-product" for a request the AI Assistant routed, else the agent id alone. */
+export const formatRoutedAgent = (
+  agentId?: string | null,
+  routedBy?: string | null
+): string => {
+  if (!agentId) {
+    return ''
+  }
+  return routedBy && routedBy !== agentId ? `${routedBy} → ${agentId}` : agentId
+}
+
 export const formatAgentIdWithVersion = (
   agentId: string,
   agentVersion?: number | null

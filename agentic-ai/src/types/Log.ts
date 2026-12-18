@@ -17,6 +17,7 @@ export interface Metadata {
 export interface LogSummary {
   id: string
   agentId: string
+  routedBy?: string | null
   requestId: string
   sessionId: string
   messageCount: number
@@ -30,6 +31,8 @@ export interface RequestLogs {
   sessionId: string
   requestId: string
   triggerAgentId: string
+  /** The assistant that routed the request (or session) to triggerAgentId, e.g. ai-assistant */
+  routedBy?: string | null
   severity: 'INFO' | 'ERROR' | 'WARNING'
   collaborationAgents: string[]
   messages: LogMessage[]
@@ -41,6 +44,8 @@ export interface RequestLogs {
 export interface SessionLogs {
   sessionId: string
   triggerAgentId: string
+  /** The assistant that routed the request (or session) to triggerAgentId, e.g. ai-assistant */
+  routedBy?: string | null
   severity: string
   agents: string[]
   messages?: LogMessage[]

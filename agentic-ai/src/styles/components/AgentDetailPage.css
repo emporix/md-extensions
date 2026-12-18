@@ -1590,3 +1590,83 @@
     align-self: flex-end;
   }
 }
+
+.agent-detail-tags-input {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.agent-detail-tags-input .p-chips {
+  flex: 1;
+  min-width: 0;
+}
+
+.agent-detail-add-chat-tag-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.routable-agents {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.agent-detail-section-subtitle {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-normal);
+  color: var(--text-section-title);
+}
+
+.routable-agents-hint,
+.routable-agents-empty {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: #6b7280;
+}
+
+.routable-agents-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #dee1e5;
+  border-radius: var(--radius-sm);
+}
+
+.routable-agents-item {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  font-size: var(--font-size-sm);
+}
+
+.routable-agents-item + .routable-agents-item {
+  border-top: 1px solid #dee1e5;
+}
+
+.routable-agents-link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary-color);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.routable-agents-link:hover {
+  text-decoration: underline;
+}
+
+.routable-agents-id,
+.routable-agents-scopes {
+  color: #6b7280;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -56,6 +56,7 @@ const LogDetailsPage: React.FC = () => {
       loading={detailsLoading}
       error={detailsError}
       agentId={selectedLog?.triggerAgentId}
+      routedBy={selectedLog?.routedBy}
       sessionId={selectedLog?.sessionId}
       requestId={selectedLog?.requestId}
       message={extractedMessage}

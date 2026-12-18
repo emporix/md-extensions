@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { InputText } from 'primereact/inputtext'
 import { Dropdown } from 'primereact/dropdown'
 import { MultiSelect } from 'primereact/multiselect'
@@ -8,10 +7,11 @@ import { Tooltip } from 'primereact/tooltip'
 import { useAppState } from '../../contexts/AppStateContext'
 import { CustomAgent } from '../../types/Agent'
 import { ToolConfig } from '../../types/Tool'
-import { getLocalizedValue, iconMap } from '../../utils/agentHelpers'
+import { getLocalizedValue } from '../../utils/agentHelpers'
 import { DEFAULT_TEAMS_ALLOWED_OPERATIONS } from '../../utils/teamsRoutingHelpers'
 import { ToolRequiredMark } from './ToolRequiredMark'
 import { TeamsTeamIdGuide } from './TeamsTeamIdGuide'
+import { AgentIcon } from '../shared/AgentIcon'
 
 interface TeamsToolSectionProps {
   config: ToolConfig
@@ -49,10 +49,7 @@ export const TeamsToolSection: React.FC<TeamsToolSectionProps> = ({
       .map((agent) => ({
         label: (
           <div className="agent-option">
-            <FontAwesomeIcon
-              icon={iconMap[agent.icon ?? 'robot'] ?? iconMap.robot}
-              className="agent-option-icon"
-            />
+            <AgentIcon icon={agent.icon} className="agent-option-icon" />
             <span>
               {getLocalizedValue(agent.name, appState.contentLanguage)}
             </span>

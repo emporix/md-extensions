@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faRobot } from '@fortawesome/free-solid-svg-icons'
 import { Button } from 'primereact/button'
 import { InputText } from 'primereact/inputtext'
 import { InputTextarea } from 'primereact/inputtextarea'
@@ -12,12 +10,13 @@ import { IconPicker } from '../../shared/IconPicker'
 import { GenerateJsonSchemaDialog } from './GenerateJsonSchemaDialog'
 import { useToast } from '../../../contexts/ToastContext'
 import starsIcon from '../../../assets/stars_icon.svg'
-import { hasAnyLocalizedValue, iconMap } from '../../../utils/agentHelpers'
+import { hasAnyLocalizedValue } from '../../../utils/agentHelpers'
 import { sanitizeIdInput } from '../../../utils/validation'
 import {
   getAgentOutputValidationMessage,
   validateAgentOutputJsonSchema,
 } from '../../../utils/validateJsonSchema'
+import { AgentIcon } from '../../shared/AgentIcon'
 
 const OUTPUT_VALIDATION_DEBOUNCE_MS = 400
 
@@ -35,6 +34,8 @@ interface AgentBasicInfoProps {
     value: string | string[] | LocalizedString
   ) => void
   templatePrompt: string
+  /** Set only when the agent can be added to the AI Assistant: adds the chat tag to the form. */
+  onAddChatTag?: () => void
 }
 
 export const AgentBasicInfo: React.FC<AgentBasicInfoProps> = ({
@@ -48,6 +49,7 @@ export const AgentBasicInfo: React.FC<AgentBasicInfoProps> = ({
   templatePrompt,
   isEditing,
   onFieldChange,
+  onAddChatTag,
 }) => {
   const { t } = useTranslation()
   const { showError } = useToast()
@@ -208,15 +210,28 @@ export const AgentBasicInfo: React.FC<AgentBasicInfoProps> = ({
   const tagsField = (
     <div className="form-field agent-detail-tags-field">
       <label className="field-label">{t('tags')}</label>
-      <Chips
-        value={tags}
-        onChange={(event) =>
-          onFieldChange('tags', (event.value as string[]) ?? [])
-        }
-        className="w-full"
-        separator=","
-        addOnBlur
-      />
+      <div className="agent-detail-tags-input">
+        <Chips
+          value={tags}
+          onChange={(event) =>
+            onFieldChange('tags', (event.value as string[]) ?? [])
+          }
+          className="w-full"
+          separator=","
+          addOnBlur
+        />
+        {onAddChatTag && (
+          <Button
+            type="button"
+            icon="pi pi-plus"
+            label={t('add_to_ai_assistant')}
+            className="p-button-outlined agent-detail-add-chat-tag-btn"
+            tooltip={t('add_to_ai_assistant_tooltip')}
+            tooltipOptions={{ position: 'top' }}
+            onClick={onAddChatTag}
+          />
+        )}
+      </div>
     </div>
   )
 
@@ -229,11 +244,7 @@ export const AgentBasicInfo: React.FC<AgentBasicInfoProps> = ({
         onClick={() => setShowIconPicker(true)}
         aria-label={t('select_icon')}
       >
-        {selectedIcon && iconMap[selectedIcon] ? (
-          <FontAwesomeIcon icon={iconMap[selectedIcon]} />
-        ) : (
-          <FontAwesomeIcon icon={faRobot} />
-        )}
+        <AgentIcon icon={selectedIcon} />
       </button>
     </div>
   )

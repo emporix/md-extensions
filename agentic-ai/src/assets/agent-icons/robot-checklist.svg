@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="64" height="64" fill="currentColor">
+  <mask id="robot-checklist-cut">
+    <rect width="512" height="512" fill="#fff"/>
+    <!-- visor -->
+    <rect x="92" y="146" width="176" height="104" rx="52" fill="#000"/>
+    <!-- chest panel -->
+    <rect x="148" y="334" width="64" height="26" rx="10" fill="#000"/>
+    <!-- gap around the clipboard -->
+    <rect x="256" y="236" width="204" height="260" rx="34" fill="#000"/>
+  </mask>
+  <g mask="url(#robot-checklist-cut)">
+    <!-- antenna -->
+    <path d="M172 112V70h16v42z"/>
+    <circle cx="180" cy="56" r="20"/>
+    <!-- head and ears -->
+    <rect x="60" y="108" width="240" height="176" rx="72"/>
+    <rect x="38" y="166" width="30" height="64" rx="12"/>
+    <rect x="292" y="166" width="30" height="64" rx="12"/>
+    <!-- body and arm -->
+    <rect x="100" y="296" width="168" height="176" rx="64"/>
+    <ellipse cx="62" cy="380" rx="24" ry="46"/>
+  </g>
+  <!-- face inside the visor -->
+  <circle cx="146" cy="192" r="15"/>
+  <circle cx="214" cy="192" r="15"/>
+  <path d="M156 220q24 18 48 0" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round"/>
+  <!-- clipboard with check -->
+  <mask id="clipboard-cut">
+    <rect width="512" height="512" fill="#fff"/>
+    <rect x="300" y="234" width="104" height="44" rx="14" fill="#000" stroke="#000" stroke-width="24"/>
+    <path d="M318 374l34 34 62-76" fill="none" stroke="#000" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  </mask>
+  <rect x="268" y="248" width="180" height="236" rx="24" mask="url(#clipboard-cut)"/>
+  <rect x="306" y="240" width="92" height="32" rx="10"/>
+  <!-- sparkles -->
+  <path d="M410 54q6 34 40 40-34 6-40 40-6-34-40-40 34-6 40-40z"/>
+  <path d="M470 150q4 22 26 26-22 4-26 26-4-22-26-26 22-4 26-26z"/>
+</svg>
