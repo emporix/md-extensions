@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { hasSameIds, toQuoteProductRow } from './productsBrowser.helpers'
+import type { ProductsBrowserQuery } from '@emporix/component-library'
+import {
+  hasSameIds,
+  toQuoteProductRow,
+  withCategoryScope,
+} from './productsBrowser.helpers'
 import type { Product } from '../models/Product.model'
 import type Localized from '../models/Localized.model'
 
@@ -62,5 +67,29 @@ describe('hasSameIds', () => {
     const first = [{ id: 'b' }, { id: 'a' }]
     hasSameIds(first, [{ id: 'a' }])
     expect(first).toEqual([{ id: 'b' }, { id: 'a' }])
+  })
+})
+
+describe('withCategoryScope', () => {
+  const byName = {
+    name: { value: 'chair', matchMode: 'contains' },
+  } as ProductsBrowserQuery['filters']
+
+  it('adds the categories as an in-list next to the column filters', () => {
+    expect(withCategoryScope(byName, ['c1', 'c2'])).toEqual({
+      name: { value: 'chair', matchMode: 'contains' },
+      categoryIds: { value: ['c1', 'c2'], matchMode: 'in' },
+    })
+  })
+
+  it('narrows a query without filters', () => {
+    expect(withCategoryScope(undefined, ['c1'])).toEqual({
+      categoryIds: { value: ['c1'], matchMode: 'in' },
+    })
+  })
+
+  it('keeps the filters as they are without categories', () => {
+    expect(withCategoryScope(byName, [])).toBe(byName)
+    expect(withCategoryScope(undefined, [])).toBeUndefined()
   })
 })

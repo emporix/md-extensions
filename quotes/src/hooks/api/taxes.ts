@@ -1,102 +1,29 @@
 import { useCallback } from 'react'
-import {
-  calculateTaxCall,
-  createTax,
-  fetchAllTaxes,
-  fetchAllTaxesUnpaginated,
-  fetchTax,
-  fetchTaxByTaxClassCode,
-  removeTax,
-  updateTax,
-} from '@emporix/api-calls'
-import { PaginatedResponse, PaginationProps } from '../usePagination'
-import { toApiPagination } from '../../helpers/apiPagination'
+import { calculateTaxCall, getTaxCall } from '@emporix/api-calls/next'
 import { Tax } from '../../models/Taxes.model'
 import { useDashboardContext } from '../../context/Dashboard.context'
 
+/**
+ * The two tax calls the quote preview makes: the tax of a country, for its
+ * tax classes, and the gross price of a net price.
+ */
 export const useTaxesApi = () => {
   const { tenant } = useDashboardContext()
 
-  const getAllTaxesPaginated = useCallback(
-    async (
-      pagination: Partial<PaginationProps>
-    ): Promise<PaginatedResponse<Tax>> => {
-      if (tenant) {
-        const { values, totalRecords } = await fetchAllTaxes(
-          tenant,
-          toApiPagination(pagination)
-        )
-        return { values: values as Tax[], totalRecords }
-      } else {
-        return Promise.reject('No tenant provided')
-      }
-    },
-    [tenant]
-  )
-
-  const getAllTaxesUnpaginated = useCallback(async (): Promise<Tax[]> => {
-    if (tenant) {
-      return fetchAllTaxesUnpaginated(tenant) as Promise<Tax[]>
-    } else {
-      return Promise.reject('No tenant provided')
-    }
-  }, [tenant])
-
   const getTax = useCallback(
     async (taxLocationCode: string): Promise<Tax> => {
-      if (tenant) {
-        return fetchTax(tenant, taxLocationCode) as Promise<Tax>
-      } else {
+      if (!tenant) {
         return Promise.reject('No tenant provided')
       }
+      return getTaxCall(taxLocationCode, { tenant }) as unknown as Promise<Tax>
     },
     [tenant]
   )
 
-  const getTaxByClassCode = useCallback(
-    async (taxClassCode: string): Promise<Tax> => {
-      if (tenant) {
-        return fetchTaxByTaxClassCode(tenant, taxClassCode) as Promise<Tax>
-      } else {
-        return Promise.reject('No tenant provided')
-      }
-    },
-    [tenant]
-  )
-
-  const addTax = useCallback(
-    async (tax: Tax): Promise<{ locationCode: string }> => {
-      if (tenant) {
-        return createTax(tenant, tax as Parameters<typeof createTax>[1])
-      } else {
-        return Promise.reject('No tenant provided')
-      }
-    },
-    [tenant]
-  )
-
-  const editTax = useCallback(
-    async (tax: Tax): Promise<boolean> => {
-      if (tenant) {
-        return updateTax(tenant, tax as Parameters<typeof updateTax>[1])
-      } else {
-        return Promise.reject('No tenant provided')
-      }
-    },
-    [tenant]
-  )
-
-  const deleteTax = useCallback(
-    async (taxLocationCode: string): Promise<boolean> => {
-      if (tenant) {
-        return removeTax(tenant, taxLocationCode)
-      } else {
-        return Promise.reject('No tenant provided')
-      }
-    },
-    [tenant]
-  )
-
+  /**
+   * The gross price of a net `price` in `country` for `taxClass`. Without
+   * either, or when the service returns no gross price, the price itself.
+   */
   const calculateTax = useCallback(
     async (
       price: number,
@@ -106,19 +33,21 @@ export const useTaxesApi = () => {
       if (!tenant || !country || !taxClass) {
         return price
       }
-      return calculateTaxCall(tenant, price, country, taxClass)
+      const response = await calculateTaxCall(
+        {
+          input: {
+            targetLocation: { countryCode: country },
+            targetTaxClass: taxClass,
+            includesTax: false,
+            price,
+          },
+        },
+        { tenant }
+      )
+      return response?.output?.grossPrice ?? price
     },
     [tenant]
   )
 
-  return {
-    getAllTaxesPaginated,
-    getAllTaxesUnpaginated,
-    editTax,
-    getTax,
-    addTax,
-    deleteTax,
-    getTaxByClassCode,
-    calculateTax,
-  }
+  return { getTax, calculateTax }
 }
