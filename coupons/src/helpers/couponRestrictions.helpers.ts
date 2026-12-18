@@ -1,4 +1,4 @@
-import type { Coupon, DiscountType } from '@emporix/api-calls'
+import type { Coupon, CouponDiscountType } from '@emporix/api-calls/next'
 import type { CouponListFieldName } from './couponForm.helpers'
 
 export type CouponAppliesTo =
@@ -89,5 +89,5 @@ export const getCouponAppliesToListKeys = (
 ): CouponListFieldName[] => [...APPLIES_TO_LISTS[appliesTo]]
 
 export const isCategoriesAllowedForDiscountType = (
-  discountType: DiscountType
+  discountType: CouponDiscountType
 ): boolean => discountType !== 'FREE_SHIPPING'

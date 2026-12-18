@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Coupon } from '@emporix/api-calls'
+import type { Coupon } from '@emporix/api-calls/next'
 import {
   CouponFormFields,
   createCouponForm,

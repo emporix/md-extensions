@@ -1,4 +1,8 @@
-import type { Coupon, DiscountType, MoneyAmount } from '@emporix/api-calls'
+import type {
+  Coupon,
+  CouponDiscountType,
+  CouponMoneyAmount,
+} from '@emporix/api-calls/next'
 import { fillMissingCouponCurrencies } from './couponCurrency.helpers'
 import {
   CouponAppliesTo,
@@ -19,7 +23,7 @@ export interface CouponFormFields {
   code: string
   name: string
   description: string
-  discountType: DiscountType
+  discountType: CouponDiscountType
   discountPercentage: number | null
   discountAbsolute: CouponMoneyFields
   discountCalculationType: string
@@ -45,7 +49,7 @@ export type CouponListFieldName =
   | 'includedCategories'
   | 'excludedCategories'
 
-type CouponRestrictions = Coupon['restrictions']
+type CouponRestrictions = NonNullable<Coupon['restrictions']>
 
 export const DEFAULT_DISCOUNT_CALCULATION_TYPE = 'SUBTOTAL'
 
@@ -120,8 +124,11 @@ export const getEffectiveMaxRedemptionsPerCustomer = (
 const isSameMoney = (a: CouponMoneyFields, b: CouponMoneyFields): boolean =>
   a.amount === b.amount && a.currency === b.currency
 
-const toMoneyAmount = (amount: number, currency: string | null): MoneyAmount =>
-  (currency ? { amount, currency } : { amount }) as MoneyAmount
+const toMoneyAmount = (
+  amount: number,
+  currency: string | null
+): CouponMoneyAmount =>
+  (currency ? { amount, currency } : { amount }) as CouponMoneyAmount
 
 export const mapCouponToForm = (coupon: Coupon): CouponFormFields => {
   const restrictions: Partial<CouponRestrictions> = coupon.restrictions ?? {}
@@ -189,7 +196,8 @@ const applyDiscount = (
     (!!coupon?.discountCalculationType ||
       form.discountCalculationType !== DEFAULT_DISCOUNT_CALCULATION_TYPE)
   if (sendsCalculationType) {
-    payload.discountCalculationType = form.discountCalculationType
+    payload.discountCalculationType =
+      form.discountCalculationType as Coupon['discountCalculationType']
   }
 }
 

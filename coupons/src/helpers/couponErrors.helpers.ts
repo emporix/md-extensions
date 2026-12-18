@@ -1,4 +1,3 @@
-import { ValidationError } from '@emporix/api-calls'
 import type { FieldError, FieldPath } from 'react-hook-form'
 import type { CouponFormFields } from './couponForm.helpers'
 
@@ -67,10 +66,12 @@ const TAB_ORDER: CouponTab[] = ['general', 'types', 'rules']
 const normalizeApiField = (field: string): string =>
   field.replace(/\[\d+\]/g, '').trim()
 
+/**
+ * The details of a 400 answer. An `EmporixValidationError` (from a client
+ * created with `mapErrors: true`) keeps the axios response, so it takes the
+ * same path.
+ */
 const getApiFieldErrors = (error: unknown): ApiFieldError[] => {
-  if (error instanceof ValidationError) {
-    return Array.isArray(error.errors) ? error.errors : []
-  }
   const response = (
     error as {
       response?: { status?: number; data?: { details?: unknown } }
