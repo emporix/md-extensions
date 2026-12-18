@@ -10,7 +10,11 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { delAsset, getAssetsForId, postFileAsset } from '@emporix/api-calls'
+import {
+  createMediaAssetCall,
+  deleteMediaAssetCall,
+  listMediaAssetsCall,
+} from '@emporix/api-calls/next'
 import i18n from '../../translations/i18n'
 import { EmployeeDomains } from '../../configs/accessControls'
 import { DashboardProvider } from '../../context/Dashboard.context'
@@ -24,19 +28,13 @@ const toast = vi.hoisted(() => ({
 }))
 const permissions = vi.hoisted(() => ({ granted: [] as string[] }))
 
-vi.mock('@emporix/api-calls', async () => {
-  const actual =
-    await vi.importActual<typeof import('@emporix/api-calls')>(
-      '@emporix/api-calls'
-    )
-  return {
-    ...actual,
-    getAssetsForId: vi.fn(),
-    postFileAsset: vi.fn(),
-    delAsset: vi.fn(),
-    downloadAsset: vi.fn(),
-  }
-})
+vi.mock('@emporix/api-calls/next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/next')>()),
+  listMediaAssetsCall: vi.fn(),
+  createMediaAssetCall: vi.fn(),
+  deleteMediaAssetCall: vi.fn(),
+  downloadMediaAssetCall: vi.fn(),
+}))
 
 vi.mock('../../context/PermissionsProvider', () => ({
   usePermissions: () => ({
@@ -82,12 +80,12 @@ describe('Category media tab', () => {
       EmployeeDomains.CATEGORIES_VIEWER,
       EmployeeDomains.CATEGORIES_MANAGER,
     ]
-    vi.mocked(getAssetsForId).mockResolvedValue([
-      asset('a1'),
-      asset('a2'),
-    ] as never)
-    vi.mocked(postFileAsset).mockResolvedValue({} as never)
-    vi.mocked(delAsset).mockResolvedValue({} as never)
+    vi.mocked(listMediaAssetsCall).mockResolvedValue({
+      values: [asset('a1'), asset('a2')] as never,
+      totalRecords: 2,
+    })
+    vi.mocked(createMediaAssetCall).mockResolvedValue({ id: 'new' })
+    vi.mocked(deleteMediaAssetCall).mockResolvedValue()
   })
 
   afterEach(() => {
@@ -101,7 +99,10 @@ describe('Category media tab', () => {
 
     expect(await screen.findByTestId('category-assets-tile-a1')).toBeTruthy()
     expect(screen.getByTestId('category-assets-tile-a2')).toBeTruthy()
-    expect(getAssetsForId).toHaveBeenCalledWith('tnt', 'shoes')
+    expect(listMediaAssetsCall).toHaveBeenCalledWith(
+      { q: 'refIds.id:shoes' },
+      { tenant: 'tnt' }
+    )
   })
 
   it('uploads a file as a category asset and reloads the list', async () => {
@@ -117,19 +118,22 @@ describe('Category media tab', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Upload' }))
 
     await waitFor(() =>
-      expect(postFileAsset).toHaveBeenCalledWith(
-        'tnt',
+      expect(createMediaAssetCall).toHaveBeenCalledWith(
         file,
-        expect.any(Function),
-        [{ id: 'shoes', type: 'CATEGORY' }],
-        'PUBLIC'
+        {
+          type: 'BLOB',
+          details: { filename: 'boot.png', mimeType: 'image/png' },
+          access: 'PUBLIC',
+          refIds: [{ id: 'shoes', type: 'CATEGORY' }],
+        },
+        { tenant: 'tnt', onUploadProgress: expect.any(Function) }
       )
     )
-    await waitFor(() => expect(getAssetsForId).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(listMediaAssetsCall).toHaveBeenCalledTimes(2))
   })
 
   it('shows the MD error toast when an upload fails', async () => {
-    vi.mocked(postFileAsset).mockRejectedValue(new Error('too big'))
+    vi.mocked(createMediaAssetCall).mockRejectedValue(new Error('too big'))
     renderMedia()
     await screen.findByTestId('category-assets-tile-a1')
     const input = screen
@@ -159,12 +163,14 @@ describe('Category media tab', () => {
     const confirm = await screen.findByRole('dialog')
     fireEvent.click(within(confirm).getByRole('button', { name: 'Yes' }))
 
-    await waitFor(() => expect(delAsset).toHaveBeenCalledWith('tnt', 'a1'))
-    expect(delAsset).toHaveBeenCalledTimes(1)
+    await waitFor(() =>
+      expect(deleteMediaAssetCall).toHaveBeenCalledWith('a1', { tenant: 'tnt' })
+    )
+    expect(deleteMediaAssetCall).toHaveBeenCalledTimes(1)
     await waitFor(() =>
       expect(toast.showSuccess).toHaveBeenCalledWith('1 images were deleted')
     )
-    await waitFor(() => expect(getAssetsForId).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(listMediaAssetsCall).toHaveBeenCalledTimes(2))
   })
 
   it('opens the dashboard media asset page from a preview', async () => {

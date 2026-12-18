@@ -1,61 +1,79 @@
 import { useCallback } from 'react'
 import {
-  createNewCategory,
-  deleteSingleCategory,
-  fetchCategory,
-  getCategories,
-  getCategoryParentsCall,
-  getSubcategoriesCall,
-  modifyCategory,
+  createCategoryCall,
+  deleteCategoryCall,
+  fetchAll,
+  getCategoryCall,
+  listCategoriesCall,
   patchCategoryCall,
-} from '@emporix/api-calls'
+  upsertCategoryCall,
+  type CategoryCreate,
+  type CategoryPatch,
+  type CategoryUpsert,
+  type ListCategoriesParams,
+} from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
 import { PaginationProps } from '../usePagination'
-import { apiPagination, toApiPagination } from '../../helpers/apiPagination'
-import { fetchAllRecords } from '../../helpers/paginationUtils'
 import { Category, CategoryType } from '../../models/Category.model'
 import { useDashboardContext } from '../../context/Dashboard.context'
 
 const NO_TENANT = 'No tenant provided'
 
 /**
+ * List params as MD's category list sent them: the table state (column
+ * filters in `q`), the type as one more `q` clause, and showRoots and
+ * showUnpublished only when true.
+ */
+export const toCategoryListParams = (
+  pagination: Partial<PaginationProps>,
+  type?: CategoryType,
+  showRoots?: boolean,
+  showUnpublished?: boolean
+): ListCategoriesParams => {
+  const params = fromDataTableState(pagination)
+  const q = [params.q, type && `type:${type}`].filter(Boolean).join(' ')
+  return {
+    ...params,
+    ...(q ? { q } : {}),
+    ...(showRoots ? { showRoots } : {}),
+    ...(showUnpublished ? { showUnpublished } : {}),
+  }
+}
+
+/**
  * Ported from management-dashboard `hooks/api/categories.ts` (product
  * assignment calls dropped: nothing in this remote assigns products). The
  * tenant comes from the host `appState` instead of MD's `useTenant()`.
+ * Every call sends what MD's did: reads include unpublished categories, and
+ * writes send `publish` from the body's `published`.
  */
 export const useCategoriesApi = () => {
   const { tenant } = useDashboardContext()
 
+  /** Every matching category, in pages of `initialPagination.rows` (100). */
   const getAllCategories = useCallback(
     async (
-      initialPagination: Partial<PaginationProps> = apiPagination({
+      initialPagination: Partial<PaginationProps> = {
         currentPage: 1,
         rows: 100,
-      }),
+      },
       type?: CategoryType,
       showRoots?: boolean,
       showUnpublished?: boolean
     ): Promise<Category[]> => {
-      const fetchPage = async (pagination: Partial<PaginationProps>) => {
-        if (!tenant) {
-          throw new Error(NO_TENANT)
-        }
-        return getCategories(
-          tenant,
-          toApiPagination(pagination),
+      if (!tenant) {
+        throw new Error(NO_TENANT)
+      }
+      return fetchAll(
+        listCategoriesCall,
+        toCategoryListParams(
+          initialPagination,
           type,
           showRoots,
           showUnpublished
-        )
-      }
-      return fetchAllRecords(fetchPage, initialPagination)
-    },
-    [tenant]
-  )
-
-  const getSubCategories = useCallback(
-    async (id: string, depth = 1) => {
-      if (!tenant) return Promise.reject(NO_TENANT)
-      return getSubcategoriesCall(tenant, id, depth)
+        ),
+        { tenant, retries: 2 }
+      ) as Promise<Category[]>
     },
     [tenant]
   )
@@ -63,23 +81,42 @@ export const useCategoriesApi = () => {
   const getCategory = useCallback(
     (id: string): Promise<Category> => {
       if (!tenant) return Promise.reject(NO_TENANT)
-      return fetchCategory(tenant, id) as Promise<Category>
+      return getCategoryCall(
+        id,
+        { showUnpublished: true },
+        { tenant }
+      ) as Promise<Category>
     },
     [tenant]
   )
 
+  /** Replaces the category; of its metadata only the version is sent. */
   const updateCategory = useCallback(
     (category: Partial<Category>): Promise<unknown> => {
       if (!tenant) return Promise.reject(NO_TENANT)
-      return modifyCategory(tenant, category)
+      return upsertCategoryCall(
+        category.id as string,
+        {
+          ...category,
+          metadata: { version: category.metadata?.version },
+        } as CategoryUpsert,
+        { publish: category.published },
+        { tenant }
+      )
     },
     [tenant]
   )
 
+  /** `publish` is sent only when the patch sets `published`. */
   const patchCategory = useCallback(
     (category: Partial<Category>): Promise<unknown> => {
       if (!tenant) return Promise.reject(NO_TENANT)
-      return patchCategoryCall(tenant, category)
+      return patchCategoryCall(
+        category.id as string,
+        category as CategoryPatch,
+        { publish: category.published },
+        { tenant }
+      )
     },
     [tenant]
   )
@@ -92,21 +129,29 @@ export const useCategoriesApi = () => {
       showUnpublished?: boolean
     ) => {
       if (!tenant) return Promise.reject(NO_TENANT)
-      return getCategories(
-        tenant,
-        toApiPagination(paginationParams),
-        type,
-        showRoots,
-        showUnpublished
+      return listCategoriesCall(
+        toCategoryListParams(
+          paginationParams,
+          type,
+          showRoots,
+          showUnpublished
+        ),
+        { tenant }
       ) as Promise<{ values: Category[]; totalRecords: number }>
     },
     [tenant]
   )
 
+  /** Creates the category and resolves to its id. */
   const createCategory = useCallback(
-    (categoryData: Partial<Category>): Promise<string> => {
+    async (categoryData: Partial<Category>): Promise<string> => {
       if (!tenant) return Promise.reject(NO_TENANT)
-      return createNewCategory(tenant, categoryData)
+      const { id } = await createCategoryCall(
+        categoryData as CategoryCreate,
+        { publish: categoryData.published },
+        { tenant }
+      )
+      return id
     },
     [tenant]
   )
@@ -114,15 +159,7 @@ export const useCategoriesApi = () => {
   const deleteCategory = useCallback(
     (categoryId: string, withSubcategories = true) => {
       if (!tenant) return Promise.reject(NO_TENANT)
-      return deleteSingleCategory(tenant, categoryId, withSubcategories)
-    },
-    [tenant]
-  )
-
-  const getCategoryParents = useCallback(
-    (categoryId: string) => {
-      if (!tenant) return Promise.reject(NO_TENANT)
-      return getCategoryParentsCall(tenant, categoryId)
+      return deleteCategoryCall(categoryId, { withSubcategories }, { tenant })
     },
     [tenant]
   )
@@ -131,11 +168,9 @@ export const useCategoriesApi = () => {
     getCategory,
     getCategoriesPaginated,
     getAllCategories,
-    getSubCategories,
     updateCategory,
     patchCategory,
     createCategory,
     deleteCategory,
-    getCategoryParents,
   }
 }

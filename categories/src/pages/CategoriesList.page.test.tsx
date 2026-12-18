@@ -11,12 +11,13 @@ import {
 } from '@testing-library/react'
 import {
   CategoryType,
-  deleteSingleCategory,
-  getCategories,
-  getCategoryParentsCall,
-  getCategoryTreesCall,
+  deleteCategoryCall,
+  listCategoriesCall,
+  listCategoryParentsCall,
+  listCategoryTreesCall,
   rebuildCategoryTreeCall,
-} from '@emporix/api-calls'
+} from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
 import i18n from '../translations/i18n'
 import { EmployeeDomains } from '../configs/accessControls'
 import { renderAt } from '../test/renderWithRouter'
@@ -38,19 +39,20 @@ const tableConfig = vi.hoisted(() => ({
   updateTableConfiguration: vi.fn(),
 }))
 
-vi.mock('@emporix/api-calls', async () => {
+vi.mock('@emporix/api-calls/next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@emporix/api-calls/next')>()),
+  listCategoriesCall: vi.fn(),
+  deleteCategoryCall: vi.fn(),
+  listCategoryParentsCall: vi.fn(),
+  rebuildCategoryTreeCall: vi.fn(),
+  listCategoryTreesCall: vi.fn(),
+}))
+
+// The real conversion runs; the spy keeps the table state the list sent.
+vi.mock('@emporix/api-calls/primereact', async (importOriginal) => {
   const actual =
-    await vi.importActual<typeof import('@emporix/api-calls')>(
-      '@emporix/api-calls'
-    )
-  return {
-    ...actual,
-    getCategories: vi.fn(),
-    deleteSingleCategory: vi.fn(),
-    getCategoryParentsCall: vi.fn(),
-    rebuildCategoryTreeCall: vi.fn(),
-    getCategoryTreesCall: vi.fn(),
-  }
+    await importOriginal<typeof import('@emporix/api-calls/primereact')>()
+  return { ...actual, fromDataTableState: vi.fn(actual.fromDataTableState) }
 })
 
 vi.mock('../context/PermissionsProvider', () => ({
@@ -160,25 +162,26 @@ describe('Categories list', () => {
         tableConfig.configurations = [{ key: 'ext_categories' }]
       }
     )
-    vi.mocked(getCategories).mockResolvedValue({
+    vi.mocked(listCategoriesCall).mockResolvedValue({
       values: categories as never,
       totalRecords: 12,
     })
-    vi.mocked(deleteSingleCategory).mockResolvedValue({})
+    vi.mocked(deleteCategoryCall).mockResolvedValue()
     // Both categories hang below the `clothes` root.
-    vi.mocked(getCategoryParentsCall).mockResolvedValue([
-      { id: 'clothes' },
-    ] as never)
+    vi.mocked(listCategoryParentsCall).mockResolvedValue({
+      values: [{ id: 'clothes' }] as never,
+      totalRecords: 1,
+    })
     vi.mocked(rebuildCategoryTreeCall).mockResolvedValue({} as never)
-    vi.mocked(getCategoryTreesCall).mockResolvedValue([])
+    vi.mocked(listCategoryTreesCall).mockResolvedValue([])
   })
 
   afterEach(() => {
     cleanup()
     window.location.hash = ''
     vi.clearAllMocks()
-    vi.mocked(getCategories).mockReset()
-    vi.mocked(deleteSingleCategory).mockReset()
+    vi.mocked(listCategoriesCall).mockReset()
+    vi.mocked(deleteCategoryCall).mockReset()
   })
 
   // Scenario 1
@@ -199,13 +202,18 @@ describe('Categories list', () => {
     ]) {
       expect(within(table()).getAllByText(header).length).toBeGreaterThan(0)
     }
-    const [tenant, pagination, type, showRoots, showUnpublished] =
-      vi.mocked(getCategories).mock.calls[0]
-    expect(tenant).toBe('tnt')
+    const pagination = vi.mocked(fromDataTableState).mock.calls[0][0]
+    const [params, options] = vi.mocked(listCategoriesCall).mock.calls[0]
+    expect(options).toEqual({ tenant: 'tnt' })
     expect(pagination).toMatchObject({ currentPage: 1, rows: 10 })
-    expect(type).toBe(CategoryType.STANDARD)
-    expect(showRoots).toBe(false)
-    expect(showUnpublished).toBe(true)
+    // Standard categories only, unpublished ones too, not only roots.
+    expect(params).toMatchObject({
+      pageNumber: 1,
+      pageSize: 10,
+      q: `type:${CategoryType.STANDARD}`,
+      showUnpublished: true,
+    })
+    expect(params).not.toHaveProperty('showRoots')
     // The paginator reports the service total, not the rows on the page.
     expect(within(table()).getByText(/12/)).toBeTruthy()
   })
@@ -221,7 +229,7 @@ describe('Categories list', () => {
     fireEvent.change(nameFilter, { target: { value: 'sho' } })
 
     await waitFor(() =>
-      expect(vi.mocked(getCategories).mock.lastCall?.[1]).toMatchObject({
+      expect(vi.mocked(fromDataTableState).mock.lastCall?.[0]).toMatchObject({
         filters: {
           'localizedName.en': { value: 'sho', matchMode: 'contains' },
         },
@@ -345,7 +353,7 @@ describe('Categories list', () => {
       localizedName: { en: id.charAt(0).toUpperCase() + id.slice(1) },
       subcategories,
     })
-    vi.mocked(getCategoryTreesCall).mockResolvedValue([
+    vi.mocked(listCategoryTreesCall).mockResolvedValue([
       node('clothes', 0, [node('shoes', 0, [node('boots', 0, [])])]),
       node('food', 1, []),
       // `shoes` was a root before it got the parent `clothes`.
@@ -401,10 +409,8 @@ describe('Categories list', () => {
     }
 
     const lastFilters = () =>
-      (vi.mocked(getCategories).mock.lastCall?.[1].filters ?? {}) as Record<
-        string,
-        { value: unknown; matchMode?: string }
-      >
+      (vi.mocked(fromDataTableState).mock.lastCall?.[0]?.filters ??
+        {}) as Record<string, { value: unknown; matchMode?: string }>
 
     it('filters the validity dates on the fields the service knows', async () => {
       renderList()
@@ -475,10 +481,10 @@ describe('Categories list', () => {
       return rows[rowIndex].querySelectorAll('td')[column]
     }
 
-    const lastQuery = () => vi.mocked(getCategories).mock.lastCall?.[1]
+    const lastQuery = () => vi.mocked(fromDataTableState).mock.lastCall?.[0]
 
     beforeEach(() => {
-      vi.mocked(getCategories).mockResolvedValue({
+      vi.mocked(listCategoriesCall).mockResolvedValue({
         values: regional as never,
         totalRecords: regional.length,
       })
@@ -493,7 +499,7 @@ describe('Categories list', () => {
 
     // Scenario 1
     it('labels tree nodes with the name saved under de-AT', async () => {
-      vi.mocked(getCategoryTreesCall).mockResolvedValue([
+      vi.mocked(listCategoryTreesCall).mockResolvedValue([
         {
           id: 'clothes',
           position: 0,
@@ -531,7 +537,7 @@ describe('Categories list', () => {
 
     // Scenario 2
     it('labels a tree node without a name in the content language --', async () => {
-      vi.mocked(getCategoryTreesCall).mockResolvedValue([
+      vi.mocked(listCategoryTreesCall).mockResolvedValue([
         {
           id: 'clothes',
           position: 0,
@@ -607,7 +613,7 @@ describe('Categories list', () => {
 
   // The list opens newest first, and the click after Z–A returns to that order
   describe('sort order', () => {
-    const lastQuery = () => vi.mocked(getCategories).mock.lastCall?.[1]
+    const lastQuery = () => vi.mocked(fromDataTableState).mock.lastCall?.[0]
 
     const nameHeader = () => {
       const cell = within(table())
@@ -621,7 +627,7 @@ describe('Categories list', () => {
       renderList()
       await screen.findByText('Shoes')
 
-      expect(vi.mocked(getCategories).mock.calls[0]?.[1]).toMatchObject({
+      expect(vi.mocked(fromDataTableState).mock.calls[0]?.[0]).toMatchObject({
         sortField: 'metadata.createdAt',
         sortOrder: -1,
       })
@@ -668,10 +674,22 @@ describe('Categories list', () => {
     await waitFor(() =>
       expect(toast.showSuccess).toHaveBeenCalledWith('1 categories(s) deleted')
     )
-    expect(deleteSingleCategory).toHaveBeenCalledWith('tnt', 'shoes', true)
-    expect(getCategoryParentsCall).toHaveBeenCalledWith('tnt', 'shoes', true)
-    expect(rebuildCategoryTreeCall).toHaveBeenCalledWith('tnt', 'clothes')
-    await waitFor(() => expect(getCategories).toHaveBeenCalledTimes(2))
+    expect(deleteCategoryCall).toHaveBeenCalledWith(
+      'shoes',
+      { withSubcategories: true },
+      { tenant: 'tnt' }
+    )
+    expect(listCategoryParentsCall).toHaveBeenCalledWith(
+      'shoes',
+      { showUnpublished: true },
+      { tenant: 'tnt' }
+    )
+    expect(rebuildCategoryTreeCall).toHaveBeenCalledWith(
+      'clothes',
+      { showUnpublished: true },
+      { tenant: 'tnt' }
+    )
+    await waitFor(() => expect(listCategoriesCall).toHaveBeenCalledTimes(2))
   })
 
   it('bulk deletes the selected categories', async () => {
@@ -687,17 +705,24 @@ describe('Categories list', () => {
     await waitFor(() =>
       expect(toast.showSuccess).toHaveBeenCalledWith('2 categories(s) deleted')
     )
-    expect(deleteSingleCategory).toHaveBeenCalledWith('tnt', 'shoes', true)
-    expect(deleteSingleCategory).toHaveBeenCalledWith('tnt', 'shirts', true)
+    expect(deleteCategoryCall).toHaveBeenCalledWith(
+      'shoes',
+      { withSubcategories: true },
+      { tenant: 'tnt' }
+    )
+    expect(deleteCategoryCall).toHaveBeenCalledWith(
+      'shirts',
+      { withSubcategories: true },
+      { tenant: 'tnt' }
+    )
     // One rebuild for the shared root.
     expect(rebuildCategoryTreeCall).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(batchDeleteButton().textContent).toBe('Delete'))
   })
 
   it('names the category that could not be deleted in one error toast', async () => {
-    vi.mocked(deleteSingleCategory).mockImplementation(async (_t, id) => {
+    vi.mocked(deleteCategoryCall).mockImplementation(async (id) => {
       if (id === 'shirts') throw new Error('in use')
-      return {}
     })
     renderList()
     await screen.findByText('Shoes')
