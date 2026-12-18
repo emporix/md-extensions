@@ -346,7 +346,7 @@ const TRANSLATIONS_EN = {
   tools_domain_subtitle_customer: 'Customers, entities, and locations',
   available_tools_list_heading: 'Available tools',
   tools_write_access_warning:
-    'This agent can change or send data. Text inside the data it reads, such as a customer record, can try to steer it into actions nobody asked for. Select only the tools the agent needs.',
+    'This agent can change or send data. Content returned by its tools can try to make it take actions nobody requested. Select only the tools the agent needs.',
   no_tools_selected: 'No Tools Selected',
   selected_tools_count: 'Selected tools ({{count}})',
   selected_mcp_servers_count: 'Selected MCP servers ({{count}})',

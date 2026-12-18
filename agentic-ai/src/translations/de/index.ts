@@ -347,7 +347,7 @@ const TRANSLATIONS_DE = {
   tools_domain_subtitle_customer: 'Kunden, Gesellschaften und Standorte',
   available_tools_list_heading: 'Verfügbare Tools',
   tools_write_access_warning:
-    'Dieser Agent kann Daten ändern oder versenden. Text in den Daten, die er liest, zum Beispiel in einem Kundendatensatz, kann versuchen, ihn zu Aktionen zu verleiten, die niemand angefordert hat. Wählen Sie nur die Tools aus, die der Agent benötigt.',
+    'Dieser Agent kann Daten ändern oder versenden. Inhalte, die seine Tools zurückgeben, können versuchen, ihn zu Aktionen zu verleiten, die niemand angefordert hat. Wählen Sie nur die Tools aus, die der Agent benötigt.',
   no_tools_selected: 'Keine Tools ausgewählt',
   selected_tools_count: 'Ausgewählte Tools ({{count}})',
   selected_mcp_servers_count: 'Ausgewählte MCP-Server ({{count}})',
