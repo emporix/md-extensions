@@ -587,6 +587,15 @@
   gap: var(--space-lg);
 }
 
+.agent-detail-tools-write-warning.p-inline-message {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  justify-content: flex-start;
+  align-items: flex-start;
+  text-align: left;
+}
+
 .agent-detail-tools-accordion {
   --agent-detail-tools-left-width: 240px;
   --agent-detail-tools-right-column-start: calc(
