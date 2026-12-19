@@ -3,10 +3,19 @@ import {
   applyTeamsGraphConsentToTool,
   createEmptyTeamsTool,
   createEmptyTool,
+  getToolTypeLabel,
   shouldApplyTeamsGraphConsent,
 } from './toolHelpers'
 
 describe('toolHelpers', () => {
+  it('labels the Emporix documentation tool type', () => {
+    const t = ((key: string) => `t:${key}`) as unknown as Parameters<
+      typeof getToolTypeLabel
+    >[0]
+    expect(getToolTypeLabel(t, 'documentation')).toBe('t:documentation_tool')
+    expect(getToolTypeLabel(t, 'file')).toBe('t:file_tool')
+  })
+
   it('creates empty tool without a default type', () => {
     expect(createEmptyTool()).toEqual({
       id: '',

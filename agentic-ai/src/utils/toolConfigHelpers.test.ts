@@ -19,6 +19,18 @@ describe('isToolFormValid file', () => {
     ).toBe(true)
   })
 
+  it('accepts the Emporix documentation tool with an empty config', () => {
+    expect(
+      isToolFormValid({
+        toolName: 'Emporix documentation',
+        toolId: 'emporix_documentation',
+        toolType: 'documentation',
+        config: {},
+        isCreating: false,
+      })
+    ).toBe(true)
+  })
+
   it('saves file tools with an empty config', () => {
     expect(toFileToolConfig()).toEqual({})
   })

@@ -2,11 +2,12 @@ import { describe, it, expect } from 'vitest'
 import {
   formatDomainSectionTitle,
   getDomainSectionTags,
+  EMPORIX_DOCUMENTATION_TOOL_ID,
   FILE_GENERATOR_TOOL_ID,
   getNativeToolSearchValues,
   getNativeToolSectionTags,
   getNativeToolTags,
-  withBuiltinFileTool,
+  withBuiltinTools,
   getPredefinedMcpForDomain,
   getSelectedDomainTools,
   getSelectedDynamicMcpTools,
@@ -332,6 +333,24 @@ describe('agentToolsHelpers', () => {
     expect(getNativeToolTags({ id: 'file_generator', type: 'file' })).toEqual([
       'file_generator',
     ])
+    expect(getNativeToolTags({ type: 'documentation' })).toEqual([
+      'emporix_documentation',
+    ])
+  })
+
+  it('getNativeToolSearchValues finds the Emporix documentation tool', () => {
+    expect(
+      getNativeToolSearchValues({
+        id: 'emporix_documentation',
+        name: 'Emporix documentation',
+        type: 'documentation',
+      })
+    ).toEqual([
+      'emporix_documentation',
+      'Emporix documentation',
+      'documentation',
+      'GitBook',
+    ])
   })
 
   it('getNativeToolSearchValues includes the file generator id and runtime names', () => {
@@ -349,23 +368,37 @@ describe('agentToolsHelpers', () => {
     ])
   })
 
-  it('withBuiltinFileTool adds one file choice and hides created file tools', () => {
-    const tools = withBuiltinFileTool(
+  it('withBuiltinTools adds the file generator and Emporix documentation and hides catalog copies', () => {
+    const tools = withBuiltinTools(
       [
         { id: 'slack-1', name: 'Slack', type: 'slack', config: {} },
         { id: 'files', name: 'Files', type: 'file', config: {} },
+        { id: 'docs', name: 'Docs', type: 'documentation', config: {} },
       ],
-      'File'
+      { file: 'File', documentation: 'Emporix documentation' }
     )
 
     expect(tools.map((tool) => tool.id)).toEqual([
       'slack-1',
       FILE_GENERATOR_TOOL_ID,
+      EMPORIX_DOCUMENTATION_TOOL_ID,
     ])
     expect(tools[1]).toMatchObject({
       type: 'file',
       name: 'File',
       enabled: true,
     })
+    expect(tools[2]).toMatchObject({
+      type: 'documentation',
+      name: 'Emporix documentation',
+      config: {},
+      enabled: true,
+    })
+  })
+
+  it('toggleNativeTool sends the Emporix documentation id', () => {
+    expect(toggleNativeTool([], EMPORIX_DOCUMENTATION_TOOL_ID, true)).toEqual([
+      { id: 'emporix_documentation' },
+    ])
   })
 })
