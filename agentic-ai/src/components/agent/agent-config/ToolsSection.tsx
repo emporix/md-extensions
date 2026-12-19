@@ -13,7 +13,7 @@ import {
   getNativeToolSearchValues,
   getNativeToolSectionTags,
   getNativeToolTags,
-  withBuiltinFileTool,
+  withBuiltinTools,
   getSelectedDomainTools,
   getSelectedDynamicMcpTools,
   formatManagedMcpServerLabel,
@@ -314,7 +314,11 @@ export const ToolsSection: React.FC<ToolsSectionProps> = ({
   )
 
   const nativeCatalog = useMemo(
-    () => withBuiltinFileTool(availableTools, t('file_tool')),
+    () =>
+      withBuiltinTools(availableTools, {
+        file: t('file_tool'),
+        documentation: t('documentation_tool'),
+      }),
     [availableTools, t]
   )
 
