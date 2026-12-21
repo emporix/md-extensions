@@ -203,6 +203,7 @@ export const isToolFormValid = ({
     }
 
     case 'file':
+    case 'documentation':
       return true
 
     case 'search': {

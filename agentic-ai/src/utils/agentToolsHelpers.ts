@@ -8,20 +8,40 @@ import {
 } from './constants'
 
 export const FILE_GENERATOR_TOOL_ID = 'file_generator'
+export const EMPORIX_DOCUMENTATION_TOOL_ID = 'emporix_documentation'
 
-export const withBuiltinFileTool = (
+export interface BuiltinToolLabels {
+  readonly file: string
+  readonly documentation: string
+}
+
+const isFileTool = (tool: Pick<Tool, 'type'> & { readonly id?: string }) =>
+  tool.type === 'file' || tool.id === FILE_GENERATOR_TOOL_ID
+
+const isDocumentationTool = (
+  tool: Pick<Tool, 'type'> & { readonly id?: string }
+) => tool.type === 'documentation' || tool.id === EMPORIX_DOCUMENTATION_TOOL_ID
+
+export const withBuiltinTools = (
   tools: Tool[],
-  fileLabel: string
+  labels: BuiltinToolLabels
 ): Tool[] => {
-  const withoutFileTools = tools.filter(
-    (tool) => tool.type !== 'file' && tool.id !== FILE_GENERATOR_TOOL_ID
+  const catalogTools = tools.filter(
+    (tool) => !isFileTool(tool) && !isDocumentationTool(tool)
   )
   return [
-    ...withoutFileTools,
+    ...catalogTools,
     {
       id: FILE_GENERATOR_TOOL_ID,
-      name: fileLabel,
+      name: labels.file,
       type: 'file',
+      config: {},
+      enabled: true,
+    },
+    {
+      id: EMPORIX_DOCUMENTATION_TOOL_ID,
+      name: labels.documentation,
+      type: 'documentation',
       config: {},
       enabled: true,
     },
@@ -60,8 +80,11 @@ export const getNativeToolTags = (
   if (tool.type === 'rag_emporix' || tool.type === 'rag_custom') {
     return ['RAG Tools']
   }
-  if (tool.type === 'file' || tool.id === FILE_GENERATOR_TOOL_ID) {
+  if (isFileTool(tool)) {
     return [FILE_GENERATOR_TOOL_ID]
+  }
+  if (isDocumentationTool(tool)) {
+    return [EMPORIX_DOCUMENTATION_TOOL_ID]
   }
   if (tool.type) {
     return [formatTagLabel(tool.type.replace(/_/g, '-'))]
@@ -73,8 +96,11 @@ export const getNativeToolSearchValues = (
   tool: Pick<Tool, 'id' | 'name' | 'type'>
 ): string[] => {
   const values = [tool.id, tool.name, ...getNativeToolTags(tool)]
-  if (tool.type === 'file' || tool.id === FILE_GENERATOR_TOOL_ID) {
+  if (isFileTool(tool)) {
     values.push(FILE_GENERATOR_TOOL_ID, ...FILE_GENERATOR_RUNTIME_NAMES)
+  }
+  if (isDocumentationTool(tool)) {
+    values.push(EMPORIX_DOCUMENTATION_TOOL_ID, 'documentation', 'GitBook')
   }
   return [...new Set(values.filter((value) => value.trim().length > 0))]
 }

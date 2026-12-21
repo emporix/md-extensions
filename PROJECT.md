@@ -13,7 +13,7 @@ knowledge is below; open only what the task needs.
 | `ai-project-knowledge/domain.md` | Per-remote vocabulary, the host `AppState` fields, mixins engine, product and return rules | `05d8d1d` 2026-11-06 |
 | `ai-project-knowledge/ui.md` | Federation expose, provider order, standalone boot, dev ports, routes | `05d8d1d` 2026-11-06 |
 | `ai-project-knowledge/integrations.md` | Emporix (`@emporix/api-calls` and direct HTTP), Algolia, Slack, Teams, Cloudinary calls | `05d8d1d` 2026-11-06 |
-| `ai-project-knowledge/modules/agentic-ai.md` | Agents, triggers, LLM config, tools (incl. file generator), MCP, tokens/OAuth, import/export, chat attachments and artifacts, logs | `05d8d1d` 2026-11-06 |
+| `ai-project-knowledge/modules/agentic-ai.md` | Agents, triggers, LLM config, tools (incl. built-in file generator and Emporix documentation), MCP, tokens/OAuth, import/export, chat attachments and artifacts, logs | `05d8d1d` 2026-11-06 |
 | `ai-project-knowledge/modules/algolia-synonyms.md` | Synonym types and the Algolia index screen | `da99643` 2026-11-02 |
 | `ai-project-knowledge/modules/brands.md` | Brand list with mixin columns, edit with media and mixin tabs | `da99643` 2026-11-02 |
 | `ai-project-knowledge/modules/customer-groups.md` | IAM groups with `userType: CUSTOMER` | `05d8d1d` 2026-11-06 |

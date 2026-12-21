@@ -67,6 +67,8 @@ export const getToolTypeLabel = (t: TFunction, toolType: string): string => {
       return t('search_tool')
     case 'file':
       return t('file_tool')
+    case 'documentation':
+      return t('documentation_tool')
     default:
       return toolType
   }
