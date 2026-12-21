@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Checkbox } from 'primereact/checkbox'
 import { InputText } from 'primereact/inputtext'
+import { Message } from 'primereact/message'
 import { ProgressSpinner } from 'primereact/progressspinner'
 import { McpServer, NativeTool } from '../../../types/Agent'
 import { McpServer as ManagedMcpServer } from '../../../types/Mcp'
@@ -14,6 +15,7 @@ import {
   getNativeToolSectionTags,
   getNativeToolTags,
   withBuiltinFileTool,
+  agentCanWrite,
   getSelectedDomainTools,
   getSelectedDynamicMcpTools,
   formatManagedMcpServerLabel,
@@ -763,6 +765,13 @@ export const ToolsSection: React.FC<ToolsSectionProps> = ({
       />
 
       <h2 className="agent-detail-section-title">{t('available_tools')}</h2>
+      {agentCanWrite(mcpServers) ? (
+        <Message
+          severity="warn"
+          text={t('tools_write_access_warning')}
+          className="agent-detail-tools-write-warning"
+        />
+      ) : null}
 
       <div className="agent-detail-tools-sections">
         {domainSections}

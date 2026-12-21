@@ -246,3 +246,14 @@ export const AVAILABLE_TAGS = [
 ] as const
 
 export const CACHE_TTL = 5 * 60 * 1000
+
+export const READ_ONLY_TOOL_PREFIXES = [
+  'get-',
+  'list-',
+  'search-',
+  'check-',
+  'describe-',
+  'preview-',
+  'sample-',
+  'match-',
+] as const
