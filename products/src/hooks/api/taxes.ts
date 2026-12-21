@@ -1,124 +1,41 @@
 import { useCallback } from 'react'
-import {
-  calculateTaxCall,
-  createTax,
-  fetchAllTaxes,
-  fetchAllTaxesUnpaginated,
-  fetchTax,
-  fetchTaxByTaxClassCode,
-  removeTax,
-  updateTax,
-} from '@emporix/api-calls'
+import { listTaxesCall } from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
 import { PaginatedResponse, PaginationProps } from '../usePagination'
-import { toApiPagination } from '../../helpers/apiPagination'
 import { Tax } from '../../models/Taxes.model'
 import { useDashboardContext } from '../../context/Dashboard.context'
 
+/** Lean port of MD `hooks/api/taxes`: the reads the tax tab and `useCountries` make. */
 export const useTaxesApi = () => {
   const { tenant } = useDashboardContext()
 
+  /** One page of taxes; column filters go as query params, as MD's call sent them. */
   const getAllTaxesPaginated = useCallback(
     async (
       pagination: Partial<PaginationProps>
     ): Promise<PaginatedResponse<Tax>> => {
-      if (tenant) {
-        const { values, totalRecords } = await fetchAllTaxes(
-          tenant,
-          toApiPagination(pagination)
-        )
-        return { values: values as Tax[], totalRecords }
-      } else {
+      if (!tenant) {
         return Promise.reject('No tenant provided')
       }
+      const { pageNumber, pageSize, sort, filters } =
+        fromDataTableState(pagination)
+      const { values, totalRecords } = await listTaxesCall(
+        { pageNumber, pageSize, sort, filters },
+        { tenant }
+      )
+      return { values: values as unknown as Tax[], totalRecords }
     },
     [tenant]
   )
 
+  /** Every tax in one page of 9999, as MD's call read them. */
   const getAllTaxesUnpaginated = useCallback(async (): Promise<Tax[]> => {
-    if (tenant) {
-      return fetchAllTaxesUnpaginated(tenant) as Promise<Tax[]>
-    } else {
+    if (!tenant) {
       return Promise.reject('No tenant provided')
     }
+    const { values } = await listTaxesCall({ pageSize: 9999 }, { tenant })
+    return values as unknown as Tax[]
   }, [tenant])
 
-  const getTax = useCallback(
-    async (taxLocationCode: string): Promise<Tax> => {
-      if (tenant) {
-        return fetchTax(tenant, taxLocationCode) as Promise<Tax>
-      } else {
-        return Promise.reject('No tenant provided')
-      }
-    },
-    [tenant]
-  )
-
-  const getTaxByClassCode = useCallback(
-    async (taxClassCode: string): Promise<Tax> => {
-      if (tenant) {
-        return fetchTaxByTaxClassCode(tenant, taxClassCode) as Promise<Tax>
-      } else {
-        return Promise.reject('No tenant provided')
-      }
-    },
-    [tenant]
-  )
-
-  const addTax = useCallback(
-    async (tax: Tax): Promise<{ locationCode: string }> => {
-      if (tenant) {
-        return createTax(tenant, tax as Parameters<typeof createTax>[1])
-      } else {
-        return Promise.reject('No tenant provided')
-      }
-    },
-    [tenant]
-  )
-
-  const editTax = useCallback(
-    async (tax: Tax): Promise<boolean> => {
-      if (tenant) {
-        return updateTax(tenant, tax as Parameters<typeof updateTax>[1])
-      } else {
-        return Promise.reject('No tenant provided')
-      }
-    },
-    [tenant]
-  )
-
-  const deleteTax = useCallback(
-    async (taxLocationCode: string): Promise<boolean> => {
-      if (tenant) {
-        return removeTax(tenant, taxLocationCode)
-      } else {
-        return Promise.reject('No tenant provided')
-      }
-    },
-    [tenant]
-  )
-
-  const calculateTax = useCallback(
-    async (
-      price: number,
-      country?: string,
-      taxClass?: string
-    ): Promise<number> => {
-      if (!tenant || !country || !taxClass) {
-        return price
-      }
-      return calculateTaxCall(tenant, price, country, taxClass)
-    },
-    [tenant]
-  )
-
-  return {
-    getAllTaxesPaginated,
-    getAllTaxesUnpaginated,
-    editTax,
-    getTax,
-    addTax,
-    deleteTax,
-    getTaxByClassCode,
-    calculateTax,
-  }
+  return { getAllTaxesPaginated, getAllTaxesUnpaginated }
 }

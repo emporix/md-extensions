@@ -1,16 +1,36 @@
-import type { ProductRow } from '@emporix/api-calls'
 import {
   ALL_PRODUCTS_BROWSER_COLUMNS,
   type DataTablePaginationState,
   type ProductsBrowserColumnKey,
+  type ProductsBrowserQuery,
   type ProductsBrowserRow,
 } from '@emporix/component-library'
 import type { ColumnVisibility } from '../models/Configuration.model'
 import type Localized from '../models/Localized.model'
 import { trimCloudinaryImage } from './images'
+import type { ProductRow } from './productRow'
 
-/** A row of the products list: the api-calls row, named in the content language. */
+/** A row of the products list: the table row, named in the content language. */
 export type ProductsListRow = ProductRow & ProductsBrowserRow
+
+type Filters = ProductsBrowserQuery['filters']
+
+/**
+ * The query's filters narrowed to `categoryIds`, the category picked in the
+ * tree and every category below it, as the package root's old
+ * `withCategoryScope` did. `fromDataTableState` turns the list into the
+ * `categoryIds:(a,b)` filter of the product list.
+ */
+export const withCategoryScope = (
+  filters: Filters,
+  categoryIds: readonly string[]
+): Filters =>
+  categoryIds.length === 0
+    ? filters
+    : {
+        ...(filters ?? {}),
+        categoryIds: { value: [...categoryIds], matchMode: 'in' },
+      }
 
 type GetLocalizedValue = (value: Localized | string | undefined) => string
 

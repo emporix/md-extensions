@@ -2,7 +2,6 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { BsDownload } from 'react-icons/bs'
-import { CategoryType, ProductRow, withCategoryScope } from '@emporix/api-calls'
 import {
   ALL_PRODUCTS_BROWSER_COLUMNS,
   ConfirmBox,
@@ -24,7 +23,7 @@ import { useCategoryTreeApi } from '../hooks/api/categoryTree'
 import { useLocalizedValue } from '../hooks/useLocalizedValue'
 import { useUIBlocker } from '../context/UIBlocker'
 import HeaderSection from '../components/shared/HeaderSection'
-import { ProductType } from '../models/Category.model'
+import { CategoryType, ProductType } from '../models/Category.model'
 import useCustomNavigate from '../hooks/useCustomNavigate'
 import useUpdateEffect from '../hooks/useUpdateEffect'
 import { useFeatureToggles } from '../context/FeatureTogglesProvider'
@@ -40,12 +39,14 @@ import { EmployeeDomains, VendorDomains } from '../configs/accessControls'
 import CreateProductDialog from '../components/products/CreateProductDialog'
 import { productCreatePath, productDetailPath } from '../constants/paths'
 import { apiPagination } from '../helpers/apiPagination'
+import type { ProductRow } from '../helpers/productRow'
 import { formatDateWithTime } from '../helpers/date'
 import { mapToCsv, saveToCsvFile } from '../helpers/download'
 import {
   pageFromSearchParams,
   toProductsListRow,
   visibleProductColumns,
+  withCategoryScope,
   type ProductsListRow,
 } from '../helpers/productsList.helpers'
 import styles from './ProductsList.module.scss'

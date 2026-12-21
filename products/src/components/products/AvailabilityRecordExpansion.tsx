@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Availability, DistributionChannel } from '@emporix/api-calls'
+import {
+  Availability,
+  DistributionChannel,
+} from '../../models/Availability.model'
 import { Mixins } from '../../models/Mixins.model'
 import { useAvailabilityApi } from '../../hooks/api/availability'
 import { SchemaType } from '../../models/Schema.model'
