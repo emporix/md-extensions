@@ -1,68 +1,92 @@
 import { useCallback } from 'react'
-import { getOrder, getOrdersCall } from '@emporix/api-calls'
-import { PaginatedResponse, PaginationProps } from '../usePagination'
-import { useSites } from '../../context/SitesProvider'
-import { usePermissions } from '../../context/PermissionsProvider'
+import {
+  fetchAll,
+  getOrderCall,
+  listOrdersCall,
+  type ListOrdersParams,
+} from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
+import { PaginationProps, PaginatedResponse } from '../usePagination'
 import { useDashboardContext } from '../../context/Dashboard.context'
+import { usePermissions } from '../../context/PermissionsProvider'
+import { useSites } from '../../context/SitesProvider'
 import { EmployeeDomains, VendorDomains } from '../../configs/accessControls'
-import { fetchAllRecords } from '../../helpers/paginationUtils'
-import { toApiPagination } from '../../helpers/apiPagination'
 
-/** Lean order shape — only what the mixin reference selector reads. */
 export interface OrderSummary {
   id: string
 }
 
-/** Lean port of MD `hooks/api/orders` — only the calls the mixins reference selector uses. */
+const noTenant = () => Promise.reject(new Error('No tenant'))
+
+/**
+ * List params as MD's order list sent them: the site first in `q`, unquoted
+ * (`siteCode:main`), then the table filters.
+ */
+export const toOrderListParams = (
+  siteCode: string | undefined,
+  pagination: Partial<PaginationProps>
+): ListOrdersParams => {
+  const params = fromDataTableState(pagination)
+  const q = [siteCode && `siteCode:${siteCode}`, params.q]
+    .filter(Boolean)
+    .join(' ')
+  return { ...params, ...(q ? { q } : {}) }
+}
+
+/** Lean port of MD `hooks/api/orders`: only the calls the mixins reference selector uses. */
 export const useOrdersApi = () => {
-  const { currentSite } = useSites()
   const { tenant } = useDashboardContext()
+  const { currentSite } = useSites()
   const { hasPermission } = usePermissions()
   const canViewOrders =
     hasPermission(EmployeeDomains.ORDERS_VIEWER) ||
     hasPermission(VendorDomains.VENDOR_ORDERS_VIEWER)
 
+  /** One page of the current site's orders. */
   const syncOrders = useCallback(
-    async (
-      pagination: Partial<PaginationProps>,
-      params?: Record<string, string>
+    (
+      pagination: Partial<PaginationProps>
     ): Promise<PaginatedResponse<OrderSummary>> => {
-      if (tenant && canViewOrders) {
-        return getOrdersCall(
-          currentSite?.code,
-          tenant,
-          toApiPagination(pagination),
-          params
-        )
-      } else if (!canViewOrders) {
-        return Promise.reject('No permissions')
-      } else {
-        return Promise.reject('No tenant')
+      if (!canViewOrders) {
+        return Promise.reject(new Error('No permissions'))
       }
+      if (!tenant) return noTenant()
+      return listOrdersCall(toOrderListParams(currentSite?.code, pagination), {
+        tenant,
+      }) as unknown as Promise<PaginatedResponse<OrderSummary>>
     },
-    [currentSite, tenant, canViewOrders]
-  )
-
-  const getAllOrders = useCallback(
-    (pagination?: Partial<PaginationProps>): Promise<OrderSummary[]> =>
-      fetchAllRecords((p) => syncOrders(p), {
-        currentPage: 1,
-        rows: 100,
-        ...pagination,
-      }),
-    [syncOrders]
+    [tenant, canViewOrders, currentSite?.code]
   )
 
   const syncOrder = useCallback(
-    async (orderId: string): Promise<OrderSummary> => {
-      if (tenant) {
-        return getOrder(tenant, orderId)
-      } else {
-        return Promise.reject('No tenant')
-      }
+    (orderId: string): Promise<OrderSummary> => {
+      if (!tenant) return noTenant()
+      return getOrderCall(orderId, {
+        tenant,
+      }) as unknown as Promise<OrderSummary>
     },
     [tenant]
   )
 
-  return { syncOrder, syncOrders, getAllOrders }
+  /** Every matching order of the current site, in pages of `pagination.rows` (100). */
+  const getAllOrders = useCallback(
+    async (pagination?: Partial<PaginationProps>): Promise<OrderSummary[]> => {
+      if (!canViewOrders) {
+        return Promise.reject(new Error('No permissions'))
+      }
+      if (!tenant) return noTenant()
+      return fetchAll(
+        listOrdersCall,
+        toOrderListParams(currentSite?.code, {
+          currentPage: 1,
+          rows: 100,
+          ...pagination,
+        }),
+        { tenant, retries: 2 }
+      ) as unknown as Promise<OrderSummary[]>
+    },
+    [tenant, canViewOrders, currentSite?.code]
+  )
+
+  return { syncOrders, syncOrder, getAllOrders }
 }

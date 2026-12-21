@@ -1,186 +1,93 @@
 import { useCallback } from 'react'
 import {
-  assignProductToCategoryCall,
-  createNewCategory,
-  deleteAssignmentToCategoryCall,
-  deleteSingleCategory,
-  fetchCategoriesForProduct,
-  fetchCategory,
-  fetchCategoryAssignments,
-  getCategories,
-  getCategoryParentsCall,
-  getSubcategoriesCall,
-  mapMissingProductToProductRow,
-  mapProductToProductRow,
-  modifyCategory,
-  patchCategoryCall,
-  type ProductRow,
-} from '@emporix/api-calls'
-import { PaginationProps } from '../usePagination'
-import { apiPagination, toApiPagination } from '../../helpers/apiPagination'
-import {
-  Category,
-  CategoryProduct,
-  CategoryType,
-  Product,
-} from '../../models/Category.model'
-import { usePriceApi } from './prices'
-import { useProductsApi } from './products'
+  CategoryType as ApiCategoryType,
+  createCategoryAssignmentCall,
+  deleteCategoryAssignmentByReferenceCall,
+  fetchAll,
+  getCategoryCall,
+  listCategoriesByReferenceCall,
+  listCategoriesCall,
+  listCategoryTreesCall,
+  type ListCategoriesParams,
+} from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
+import { PaginationProps, type PaginatedResponse } from '../usePagination'
+import { Category, CategoryType } from '../../models/Category.model'
 import { useDashboardContext } from '../../context/Dashboard.context'
-import { fetchAllRecords } from '../../helpers/paginationUtils'
 
+/**
+ * List params as MD's category list sent them: the table state (column
+ * filters in `q`), the type as one more `q` clause, and showRoots and
+ * showUnpublished only when true.
+ */
+export const toCategoryListParams = (
+  pagination: Partial<PaginationProps>,
+  type?: CategoryType,
+  showRoots?: boolean,
+  showUnpublished?: boolean
+): ListCategoriesParams => {
+  const params = fromDataTableState(pagination)
+  const q = [params.q, type && `type:${type}`].filter(Boolean).join(' ')
+  return {
+    ...params,
+    ...(q ? { q } : {}),
+    ...(showRoots ? { showRoots } : {}),
+    ...(showUnpublished ? { showUnpublished } : {}),
+  }
+}
+
+/**
+ * Category calls bound to the host tenant. Single categories and trees
+ * include unpublished ones, as MD's calls did.
+ */
 export const useCategoriesApi = () => {
   const { tenant } = useDashboardContext()
-  const { fetchPricesToMap } = usePriceApi()
-  const { syncCategoryProducts } = useProductsApi()
 
-  const syncCategoryAssignments = useCallback(
+  /** The standard category trees. */
+  const getCategoryTrees = useCallback(async () => {
+    if (!tenant) return Promise.reject(new Error('No tenant'))
+    return listCategoryTreesCall(
+      { showUnpublished: true, type: ApiCategoryType.STANDARD },
+      { tenant }
+    )
+  }, [tenant])
+
+  /** Every matching category, in pages of `initialPagination.rows` (100). */
+  const getAllCategories = useCallback(
     async (
-      id: string,
-      paginationParams: Partial<PaginationProps>
-    ): Promise<{ total: number; productRows: ProductRow[] }> => {
-      if (tenant) {
-        const productsCategories = await fetchCategoryAssignments(
-          tenant,
-          id,
-          toApiPagination(paginationParams)
-        )
-
-        const ids = productsCategories.categoryProducts.map(
-          (catProd: CategoryProduct) => catProd.ref.id
-        )
-        const data = await syncCategoryProducts(ids, paginationParams)
-
-        const productMap = new Map<string, Product>()
-        data.forEach((product) => {
-          if (product.id) {
-            productMap.set(product.id, product)
-          }
-        })
-
-        const id2price =
-          data.length > 0 ? await fetchPricesToMap(data) : new Map()
-
-        const productRows = productsCategories.categoryProducts.map(
-          (categoryProduct: CategoryProduct) => {
-            const product = productMap.get(categoryProduct.ref.id)
-            if (product) {
-              const price = id2price.get(product.id || '')
-              return mapProductToProductRow(
-                product as Parameters<typeof mapProductToProductRow>[0],
-                Number(price?.tierValues[0].priceValue || '0'),
-                price?.currency || 'EUR'
-              )
-            }
-            return mapMissingProductToProductRow(categoryProduct)
-          }
-        )
-
-        return { total: productsCategories.total, productRows }
-      } else {
-        return Promise.reject('no client')
-      }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tenant]
-  )
-
-  const getAllCategoryProducts = async (
-    id: string,
-    initialPagination: Partial<PaginationProps> = apiPagination({
-      currentPage: 1,
-      rows: 100,
-    })
-  ): Promise<ProductRow[]> => {
-    const fetchPage = async (pagination: Partial<PaginationProps>) => {
-      const { total, productRows } = await syncCategoryAssignments(
-        id,
-        pagination
-      )
-      return {
-        values: productRows,
-        totalRecords: total,
-      }
-    }
-
-    return fetchAllRecords(fetchPage, initialPagination)
-  }
-
-  const getAllCategories = async (
-    initialPagination: Partial<PaginationProps> = apiPagination({
-      currentPage: 1,
-      rows: 100,
-    }),
-    type?: CategoryType,
-    showRoots?: boolean,
-    showUnpublished?: boolean
-  ): Promise<Category[]> => {
-    const fetchPage = async (pagination: Partial<PaginationProps>) => {
+      initialPagination: Partial<PaginationProps> = {
+        currentPage: 1,
+        rows: 100,
+      },
+      type?: CategoryType,
+      showRoots?: boolean,
+      showUnpublished?: boolean
+    ): Promise<Category[]> => {
       if (!tenant) {
         throw new Error('No tenant provided')
       }
-      return getCategories(
-        tenant,
-        toApiPagination(pagination),
-        type,
-        showRoots,
-        showUnpublished
-      )
-    }
-    return fetchAllRecords(fetchPage, initialPagination)
-  }
-
-  const getSubCategories = useCallback(
-    async (id: string, depth = 1) => {
-      if (tenant) {
-        return await getSubcategoriesCall(tenant, id, depth)
-      } else {
-        return Promise.reject('no client')
-      }
+      return fetchAll(
+        listCategoriesCall,
+        toCategoryListParams(
+          initialPagination,
+          type,
+          showRoots,
+          showUnpublished
+        ),
+        { tenant, retries: 2 }
+      ) as Promise<Category[]>
     },
     [tenant]
   )
 
   const getCategory = useCallback(
     (id: string): Promise<Category> => {
-      if (tenant) {
-        return fetchCategory(tenant, id)
-      } else {
-        return Promise.reject('No tenant provided')
-      }
-    },
-    [tenant]
-  )
-
-  const fetchCategoriesForAssignment = useCallback(
-    (productId: string): Promise<Category[]> => {
-      if (tenant) {
-        return fetchCategoriesForProduct(tenant, productId)
-      } else {
-        return Promise.reject('No tenant provided')
-      }
-    },
-    [tenant]
-  )
-
-  const updateCategory = useCallback(
-    (category: Partial<Category>): Promise<unknown> => {
-      if (tenant) {
-        return modifyCategory(tenant, category)
-      } else {
-        return Promise.reject('No tenant provided')
-      }
-    },
-    [tenant]
-  )
-
-  const patchCategory = useCallback(
-    (category: Partial<Category>): Promise<unknown> => {
-      if (tenant) {
-        return patchCategoryCall(tenant, category)
-      } else {
-        return Promise.reject('No tenant provided')
-      }
+      if (!tenant) return Promise.reject('No tenant provided')
+      return getCategoryCall(
+        id,
+        { showUnpublished: true },
+        { tenant }
+      ) as Promise<Category>
     },
     [tenant]
   )
@@ -191,91 +98,66 @@ export const useCategoriesApi = () => {
       type?: CategoryType,
       showRoots?: boolean,
       showUnpublished?: boolean
-    ) => {
-      if (tenant) {
-        return getCategories(
-          tenant,
-          toApiPagination(paginationParams),
+    ): Promise<PaginatedResponse<Category>> => {
+      if (!tenant) return Promise.reject('No tenant provided')
+      return listCategoriesCall(
+        toCategoryListParams(
+          paginationParams,
           type,
           showRoots,
           showUnpublished
-        )
-      } else {
-        return Promise.reject('No tenant provided')
-      }
+        ),
+        { tenant }
+      ) as Promise<PaginatedResponse<Category>>
     },
     [tenant]
   )
 
-  const createCategory = useCallback(
-    (categoryData: Partial<Category>) => {
-      if (tenant) {
-        return createNewCategory(tenant, categoryData)
-      } else {
-        return Promise.reject('No tenant provided')
-      }
+  /** The categories the product is assigned to: one page, as MD's call read it. */
+  const fetchCategoriesForAssignment = useCallback(
+    async (productId: string): Promise<Category[]> => {
+      if (!tenant) return Promise.reject('No tenant provided')
+      const { values } = await listCategoriesByReferenceCall(
+        productId,
+        undefined,
+        { tenant }
+      )
+      return values as Category[]
     },
     [tenant]
   )
 
+  /** Assigns the product to the category and resolves to the assignment id. */
   const assignProductToCategory = useCallback(
-    (categoryId: string, productId: string) => {
-      if (tenant) {
-        return assignProductToCategoryCall(tenant, categoryId, productId)
-      } else {
-        return Promise.reject('No tenant provided')
-      }
+    async (categoryId: string, productId: string): Promise<string> => {
+      if (!tenant) return Promise.reject('No tenant provided')
+      const { id } = await createCategoryAssignmentCall(
+        categoryId,
+        { ref: { id: productId, type: 'PRODUCT' } },
+        { tenant }
+      )
+      return id
     },
     [tenant]
   )
 
   const deleteAssignmentToCategory = useCallback(
-    (categoryId: string, productId: string) => {
-      if (tenant) {
-        return deleteAssignmentToCategoryCall(tenant, categoryId, productId)
-      } else {
-        return Promise.reject('No tenant provided')
-      }
-    },
-    [tenant]
-  )
-
-  const deleteCategory = useCallback(
-    (categoryId: string, withSubcategories = true) => {
-      if (tenant) {
-        return deleteSingleCategory(tenant, categoryId, withSubcategories)
-      } else {
-        return Promise.reject('No tenant provided')
-      }
-    },
-    [tenant]
-  )
-
-  const getCategoryParents = useCallback(
-    (categoryId: string) => {
-      if (tenant) {
-        return getCategoryParentsCall(tenant, categoryId)
-      } else {
-        return Promise.reject('No tenant provided')
-      }
+    (categoryId: string, productId: string): Promise<void> => {
+      if (!tenant) return Promise.reject('No tenant provided')
+      return deleteCategoryAssignmentByReferenceCall(categoryId, productId, {
+        tenant,
+      })
     },
     [tenant]
   )
 
   return {
+    getCategoryTrees,
+    getAllCategories,
     getCategory,
     getCategoriesPaginated,
-    getAllCategoryProducts,
-    getAllCategories,
-    getSubCategories,
-    updateCategory,
-    patchCategory,
-    createCategory,
-    syncCategoryAssignments,
-    deleteCategory,
     fetchCategoriesForAssignment,
     assignProductToCategory,
     deleteAssignmentToCategory,
-    getCategoryParents,
   }
 }

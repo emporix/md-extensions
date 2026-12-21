@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ProductRow } from '@emporix/api-calls'
+import type { ProductRow } from '../helpers/productRow'
 import { EmployeeDomains } from '../configs/accessControls'
 import type { CategoryTree } from '../models/Category.model'
 import type Localized from '../models/Localized.model'

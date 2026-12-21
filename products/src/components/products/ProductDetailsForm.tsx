@@ -12,7 +12,8 @@ import {
 import InputField from '../shared/InputField'
 import LocalizedInput from '../shared/LocalizedInput'
 import { useTranslation } from 'react-i18next'
-import { fetchBrands, fetchLabels } from '@emporix/api-calls'
+import { useBrandsApi } from '../../hooks/api/brands'
+import { useLabelsApi } from '../../hooks/api/labels'
 import { deepClone, removeEmptyValues } from '../../helpers/utils'
 import {
   pendingProvenanceAfterDiscard,
@@ -152,6 +153,8 @@ export const ProductDetailsForm = () => {
   const { getSingleConfiguration } = useConfigurationApi()
   const toggles = useFeatureToggles()
   const { getVendors } = useVendorsApi()
+  const { getBrands } = useBrandsApi()
+  const { getLabels } = useLabelsApi()
   const { hasPermission } = usePermissions()
 
   const [isAssistantBoxOpened, setIsAssistantBoxOpened] = useState(false)
@@ -330,9 +333,9 @@ export const ProductDetailsForm = () => {
   useEffect(() => {
     ;(async () => {
       loadVendors()
-      const { values: brands } = await fetchBrands()
+      const { values: brands } = await getBrands()
       setBrands(brands.map((brand) => mapBrandToDropdown(brand)))
-      const { values: labels } = await fetchLabels()
+      const { values: labels } = await getLabels()
       setLabels(labels.map((label) => mapLabelToDropdown(label)))
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- MD parity: load vendors, brands and labels once on mount

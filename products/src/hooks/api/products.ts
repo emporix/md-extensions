@@ -1,81 +1,134 @@
 import { useCallback } from 'react'
 import {
-  addImageCall,
   createProductCall,
-  createProductTemplateCall,
-  deleteProductWithForceCall,
-  deleteProductTemplateCall,
-  editProductTemplateCall,
-  fetchCategoryProducts,
-  fetchPaginatedProduct,
-  fetchProductCall,
-  fetchProducts,
-  fetchProductTemplateCall,
-  fetchProductTemplatesCall,
-  mapProductToProductRow,
+  deleteProductCall,
+  fetchAll,
+  getProductCall,
+  getProductTemplateCall,
+  listProductTemplatesCall,
+  listProductsCall,
   patchProductCall,
-  triggerDynamicVariantRecalculationCall,
-  updateProductCall,
-  type ProductRow,
-} from '@emporix/api-calls'
+  recalculateDynamicVariantsCall,
+  upsertProductCall,
+  type ListParams,
+  type ListProductsParams,
+  type PaginatedResponse,
+  type ProductCreate,
+  type ProductPatch,
+  type ProductUpsert,
+} from '@emporix/api-calls/next'
+import { fromDataTableState } from '@emporix/api-calls/primereact'
 import {
   Product,
+  ProductMetadata,
   ProductTemplate,
   ProductType,
 } from '../../models/Category.model'
 import { PaginationProps } from '../usePagination'
-import { apiPagination, toApiPagination } from '../../helpers/apiPagination'
+import { apiPagination } from '../../helpers/apiPagination'
 import { usePriceApi } from './prices'
 import { useLocalizedValue } from '../useLocalizedValue'
 import { Price } from '../../models/Price.model'
 import { useDashboardContext } from '../../context/Dashboard.context'
 import { fetchAllRecords } from '../../helpers/paginationUtils'
+import {
+  mapProductToProductRow,
+  type ProductRow,
+} from '../../helpers/productRow'
+
+/** List params of the product tables; `false` asks for no total count. */
+export const toProductListParams = (
+  pagination: Partial<PaginationProps>,
+  withTotalCount = true
+): ListProductsParams => ({
+  ...fromDataTableState(pagination),
+  ...(withTotalCount ? {} : { withTotalCount: false }),
+})
+
+/** List params of the template list, with an optional `_id` filter. */
+export const toProductTemplateListParams = (
+  pagination: Partial<PaginationProps>,
+  id?: string
+): ListParams =>
+  fromDataTableState(
+    id
+      ? {
+          ...pagination,
+          filters: {
+            ...pagination.filters,
+            _id: { value: id, matchMode: 'equals' },
+          },
+        }
+      : pagination
+  )
+
+/** The template with its names joined, as the package root returned it. */
+const withFilterName = (template: ProductTemplate): ProductTemplate => ({
+  ...template,
+  filterName: Object.values(template.name ?? {}).join(','),
+})
+
+/**
+ * The body of a product update or patch as the package root's writes sent
+ * it: a variant without its template, and the metadata without the created
+ * and modified dates. The root removed them from the caller's object; this
+ * copy leaves the caller's product as it is.
+ */
+export const toProductWrite = <T extends Partial<Product>>(product: T): T => {
+  const body: Partial<Product> = { ...product }
+  if (body.productType === ProductType.variant) {
+    delete body.template
+  }
+  if (body.metadata) {
+    const metadata: Partial<ProductMetadata> = { ...body.metadata }
+    delete metadata.createdAt
+    delete metadata.modifiedAt
+    body.metadata = metadata as ProductMetadata
+  }
+  return body as T
+}
+
 export const useProductsApi = () => {
   const { tenant } = useDashboardContext()
 
   const { createEmptyLocalized } = useLocalizedValue()
   const { fetchPricesToMap } = usePriceApi()
 
-  const syncProducts = useCallback(
-    (q: string, fields = 'id,name,media') => {
-      if (tenant) {
-        return fetchProducts(tenant, q, fields)
-      } else {
-        return Promise.reject('no tenant')
-      }
-    },
-    [tenant]
-  )
-
   const syncPaginatedProducts = useCallback(
     async (
       paginationParams: Partial<PaginationProps>,
       withTotalCount = true
     ) => {
-      if (tenant) {
-        const { values, totalRecords } = await fetchPaginatedProduct(
-          tenant,
-          toApiPagination(paginationParams),
-          withTotalCount
-        )
-        return { data: values, totalCount: totalRecords }
-      } else {
+      if (!tenant) {
         return Promise.reject('no tenant')
+      }
+      const { values, totalRecords } = await listProductsCall(
+        toProductListParams(paginationParams, withTotalCount),
+        { tenant }
+      )
+      return {
+        data: values as unknown as Product[],
+        totalCount: withTotalCount ? totalRecords : 0,
       }
     },
     [tenant]
   )
 
   const fetchProductTemplates = useCallback(
-    async (paginationParams: Partial<PaginationProps>, id?: string) => {
-      if (tenant) {
-        return await fetchProductTemplatesCall(
-          tenant,
-          toApiPagination(paginationParams),
-          id
-        )
-      } else {
+    async (
+      paginationParams: Partial<PaginationProps>,
+      id?: string
+    ): Promise<PaginatedResponse<ProductTemplate>> => {
+      if (!tenant) {
         return Promise.reject('no client')
+      }
+      const { values, totalRecords } = await listProductTemplatesCall(
+        toProductTemplateListParams(paginationParams, id),
+        { tenant }
+      )
+      return {
+        values: (values as unknown as ProductTemplate[]).map(withFilterName),
+        totalRecords,
       }
     },
     [tenant]
@@ -115,10 +168,10 @@ export const useProductsApi = () => {
       })
       return { data: productRows, totalCount }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [syncPaginatedProducts]
+    [syncPaginatedProducts, fetchPricesToMap]
   )
 
+  /** Every matching product as a table row with its price, for the CSV export. */
   const fetchAllProducts = async (
     initialPagination: Partial<PaginationProps> = apiPagination({
       currentPage: 1,
@@ -136,105 +189,53 @@ export const useProductsApi = () => {
     return fetchAllRecords(fetchPage, initialPagination)
   }
 
+  /** Every matching product, in pages of `pagination.rows` (100). */
   const getAllProducts = useCallback(
-    (pagination?: Partial<PaginationProps>): Promise<Product[]> => {
-      const fetchPage = async (p: Partial<PaginationProps>) => {
-        const { data, totalCount } = await syncPaginatedProducts(p)
-        return { values: data, totalRecords: totalCount }
+    async (pagination?: Partial<PaginationProps>): Promise<Product[]> => {
+      if (!tenant) {
+        return Promise.reject('no tenant')
       }
-      return fetchAllRecords(fetchPage, {
-        currentPage: 1,
-        rows: 100,
-        ...pagination,
-      })
-    },
-    [syncPaginatedProducts]
-  )
-
-  const syncCategoryProducts = useCallback(
-    (ids: string[], pagination: Partial<PaginationProps>) => {
-      if (tenant) {
-        return fetchCategoryProducts(tenant, ids, toApiPagination(pagination))
-      } else {
-        return Promise.reject('no client')
-      }
+      return fetchAll(
+        listProductsCall,
+        toProductListParams({ currentPage: 1, rows: 100, ...pagination }),
+        { tenant, retries: 2 }
+      ) as unknown as Promise<Product[]>
     },
     [tenant]
   )
 
   const deleteProduct = useCallback(
-    (productId: string, force = false) => {
-      if (tenant) {
-        return deleteProductWithForceCall(tenant, productId, force)
-      } else {
+    (productId: string, force = false): Promise<void> => {
+      if (!tenant) {
         return Promise.reject('no client')
       }
+      return deleteProductCall(productId, { force }, { tenant })
     },
     [tenant]
   )
-
-  const deleteProductTemplate = useCallback(
-    (productTemplateId: string) => {
-      if (tenant) {
-        return deleteProductTemplateCall(tenant, productTemplateId)
-      } else {
-        return Promise.reject('no client')
-      }
-    },
-    [tenant]
-  )
-
-  const createProductTemplate = useCallback(
-    (productTemplate: Partial<ProductTemplate>) => {
-      if (tenant) {
-        return createProductTemplateCall(tenant, productTemplate)
-      } else {
-        return Promise.reject('no client')
-      }
-    },
-    [tenant]
-  )
-
-  const editProductTemplate = useCallback(
-    (productTemplate: Partial<ProductTemplate>) => {
-      if (tenant) {
-        return editProductTemplateCall(tenant, productTemplate)
-      } else {
-        return Promise.reject('no client')
-      }
-    },
-    [tenant]
-  )
-
-  const deleteProducts = (productIds: string[]) => {
-    return Promise.all(
-      productIds.map((productId: string) => {
-        return deleteProduct(productId)
-      })
-    )
-  }
 
   const getProduct = useCallback(
     async (productId: string) => {
-      if (tenant) {
-        const product = await fetchProductCall(tenant, productId)
-        const normalized = {
-          ...product,
-          name: product.name ? product.name : createEmptyLocalized(),
-          description: product.description
-            ? product.description
-            : createEmptyLocalized(),
-        } as Product
-        if (
-          normalized.productType === ProductType.dynamicVariant &&
-          normalized.ownVariantAttributes === undefined
-        ) {
-          normalized.ownVariantAttributes = {}
-        }
-        return normalized
-      } else {
+      if (!tenant) {
         return Promise.reject('no client')
       }
+      const product = (await getProductCall(productId, undefined, {
+        tenant,
+      })) as unknown as Product
+      const normalized = {
+        ...product,
+        name: product.name ? product.name : createEmptyLocalized(),
+        description: product.description
+          ? product.description
+          : createEmptyLocalized(),
+      } as Product
+      if (
+        normalized.productType === ProductType.dynamicVariant &&
+        normalized.ownVariantAttributes === undefined
+      ) {
+        normalized.ownVariantAttributes = {}
+      }
+      return normalized
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tenant]
@@ -250,84 +251,76 @@ export const useProductsApi = () => {
       if (!tenant) {
         return Promise.reject('no client')
       }
-      const product = await fetchProductCall(tenant, productId, {
-        rawValue: true,
-      })
+      const product = (await getProductCall(
+        productId,
+        { rawValue: true },
+        { tenant }
+      )) as unknown as Product
       return product.metadata?.overridden ?? []
     },
     [tenant]
   )
 
   const patchProduct = useCallback(
-    (product: Partial<Product>) => {
-      if (tenant) {
-        return patchProductCall(
-          tenant,
-          product as Parameters<typeof patchProductCall>[1]
-        )
-      } else {
+    (product: Partial<Product>): Promise<void> => {
+      if (!tenant) {
         return Promise.reject('no client')
       }
+      return patchProductCall(
+        product.id as string,
+        toProductWrite(product) as unknown as ProductPatch,
+        undefined,
+        { tenant }
+      )
     },
     [tenant]
   )
 
   const updateProduct = useCallback(
-    (product: Partial<Product>) => {
-      if (tenant) {
-        return updateProductCall(
-          tenant,
-          product as Parameters<typeof updateProductCall>[1]
-        )
-      } else {
+    async (product: Partial<Product>): Promise<void> => {
+      if (!tenant) {
         return Promise.reject('no client')
       }
+      await upsertProductCall(
+        product.id as string,
+        toProductWrite(product) as unknown as ProductUpsert,
+        undefined,
+        { tenant }
+      )
     },
     [tenant]
   )
 
+  /** Creates the product and resolves to its id. */
   const createProduct = useCallback(
-    (product: Partial<Product>) => {
-      if (tenant) {
-        return createProductCall(
-          tenant,
-          product as Parameters<typeof createProductCall>[1]
-        )
-      } else {
+    (product: Partial<Product>): Promise<{ id: string }> => {
+      if (!tenant) {
         return Promise.reject('no client')
       }
+      return createProductCall(product as unknown as ProductCreate, undefined, {
+        tenant,
+      })
     },
     [tenant]
   )
 
   const triggerDynamicVariantRecalculation = useCallback(
     (productIds: string[]) => {
-      if (tenant) {
-        return triggerDynamicVariantRecalculationCall(tenant, productIds)
-      }
-      return Promise.reject('no client')
-    },
-    [tenant]
-  )
-
-  const addImage = useCallback(
-    (url: string, id: string, productId: string) => {
-      if (tenant) {
-        return addImageCall(tenant, url, id, productId)
-      } else {
+      if (!tenant) {
         return Promise.reject('no client')
       }
+      return recalculateDynamicVariantsCall({ productIds }, { tenant })
     },
     [tenant]
   )
 
   const fetchProductTemplate = useCallback(
-    async (id: string, version?: number) => {
-      if (tenant) {
-        return await fetchProductTemplateCall(tenant, id, version)
-      } else {
+    async (id: string, version?: number): Promise<ProductTemplate> => {
+      if (!tenant) {
         return Promise.reject('No Tenant')
       }
+      const template = await getProductTemplateCall(id, { version }, { tenant })
+      return withFilterName(template as unknown as ProductTemplate)
     },
     [tenant]
   )
@@ -337,21 +330,14 @@ export const useProductsApi = () => {
     getAllProducts,
     getProduct,
     getOwnOverriddenPaths,
-    syncProducts,
     patchProduct,
     syncPaginatedProducts,
-    syncCategoryProducts,
     deleteProduct,
-    deleteProducts,
     updateProduct,
     createProduct,
-    addImage,
     syncPaginatedProductsRows,
     fetchProductTemplates,
     fetchProductTemplate,
-    deleteProductTemplate,
-    createProductTemplate,
-    editProductTemplate,
     triggerDynamicVariantRecalculation,
   }
 }

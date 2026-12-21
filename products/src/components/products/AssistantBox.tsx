@@ -15,7 +15,7 @@ import {
 import { useConfiguration } from '../../context/ConfigurationProvider'
 import InputField from '../shared/InputField'
 import { useAiApi } from '../../hooks/api/ai'
-import type { AiTextResponse } from '@emporix/api-calls'
+import type { AiTextResponse } from '../../models/Ai.model'
 import {
   provenanceForSelectedRows,
   readProvenanceEnvelope,
