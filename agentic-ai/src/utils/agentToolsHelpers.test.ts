@@ -7,6 +7,8 @@ import {
   getNativeToolSearchValues,
   getNativeToolSectionTags,
   getNativeToolTags,
+  agentCanWrite,
+  isReadOnlyToolName,
   withBuiltinTools,
   getPredefinedMcpForDomain,
   getSelectedDomainTools,
@@ -21,6 +23,7 @@ import {
   toggleNativeTool,
 } from './agentToolsHelpers'
 import { McpServer, NativeTool } from '../types/Agent'
+import { READ_ONLY_TOOL_PREFIXES } from './constants'
 
 const orderMcp: McpServer = {
   type: 'predefined',
@@ -400,5 +403,127 @@ describe('agentToolsHelpers', () => {
     expect(toggleNativeTool([], EMPORIX_DOCUMENTATION_TOOL_ID, true)).toEqual([
       { id: 'emporix_documentation' },
     ])
+  })
+})
+
+describe('COP-7802 write-access rule', () => {
+  it('pins READ_ONLY_TOOL_PREFIXES to the shared prefix list', () => {
+    expect([...READ_ONLY_TOOL_PREFIXES]).toEqual([
+      'get-',
+      'list-',
+      'search-',
+      'check-',
+      'describe-',
+      'preview-',
+      'sample-',
+      'match-',
+    ])
+  })
+
+  it.each([
+    'get-customer',
+    'list-orders',
+    'search-products',
+    'check-stock',
+    'describe-type',
+    'preview-price',
+    'sample-data',
+    'match-customer',
+  ])('isReadOnlyToolName treats %s as read-only', (name) => {
+    expect(isReadOnlyToolName(name)).toBe(true)
+  })
+
+  it.each([
+    'partial-update-customer',
+    'checkout',
+    'generate-stream-mappings',
+    'getcustomer',
+  ])('isReadOnlyToolName treats %s as a write tool', (name) => {
+    expect(isReadOnlyToolName(name)).toBe(false)
+  })
+
+  const cases: Array<[string, McpServer[], boolean]> = [
+    [
+      'predefined write tool',
+      [
+        {
+          type: 'predefined',
+          domain: 'customer',
+          tools: ['get-customer', 'partial-update-customer'],
+        },
+      ],
+      true,
+    ],
+    [
+      'predefined read-only',
+      [
+        {
+          type: 'predefined',
+          domain: 'customer',
+          tools: ['get-customer', 'list-customers', 'search-customers'],
+        },
+      ],
+      false,
+    ],
+    [
+      'predefined empty tools',
+      [{ type: 'predefined', domain: 'customer', tools: [] }],
+      true,
+    ],
+    ['custom server', [{ ...customMcp, tools: ['get-thing'] }], true],
+    [
+      'dynamic server',
+      [{ type: 'dynamic', mcpServer: { id: 'dyn-1' }, tools: ['get-thing'] }],
+      true,
+    ],
+    [
+      'mixed read-only predefined + dynamic',
+      [
+        { type: 'predefined', domain: 'customer', tools: ['get-customer'] },
+        { type: 'dynamic', mcpServer: { id: 'dyn-1' }, tools: ['get-thing'] },
+      ],
+      true,
+    ],
+    ['no servers', [], false],
+  ]
+
+  it.each(cases)('agentCanWrite: %s', (_name, servers, expected) => {
+    expect(agentCanWrite(servers)).toBe(expected)
+  })
+
+  // TS-only: McpServer.tools is optional here; the Python model always has a list.
+  it('agentCanWrite treats a predefined server without a tools list as write', () => {
+    expect(agentCanWrite([{ type: 'predefined', domain: 'customer' }])).toBe(
+      true
+    )
+  })
+
+  it.each([
+    ['missing type', { domain: 'customer' }],
+    ['empty type', { type: '', domain: 'customer' }],
+    ['unknown type', { type: 'future-kind' }],
+  ])('agentCanWrite treats a server with %s as write', (_name, server) => {
+    expect(agentCanWrite([server as unknown as McpServer])).toBe(true)
+  })
+
+  it('agentCanWrite follows toggleDomainTool add and remove', () => {
+    const readOnly = toggleDomainTool([], 'customer', 'get-customer', true)
+    expect(agentCanWrite(readOnly)).toBe(false)
+
+    const withWrite = toggleDomainTool(
+      readOnly,
+      'customer',
+      'partial-update-customer',
+      true
+    )
+    expect(agentCanWrite(withWrite)).toBe(true)
+
+    const removed = toggleDomainTool(
+      withWrite,
+      'customer',
+      'partial-update-customer',
+      false
+    )
+    expect(agentCanWrite(removed)).toBe(false)
   })
 })

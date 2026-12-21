@@ -1,72 +1,73 @@
 import { useCallback } from 'react'
 import {
-  createProductAvailabilityCall,
-  fetchAvailabilityForProduct,
+  createAvailabilityCall,
   searchAvailabilitiesCall,
-  updateProductAvailabilityCall,
-  type Availability,
-} from '@emporix/api-calls'
+  upsertAvailabilityCall,
+  type AvailabilityCreate,
+  type AvailabilityUpsert,
+} from '@emporix/api-calls/next'
+import { Availability } from '../../models/Availability.model'
 import { useDashboardContext } from '../../context/Dashboard.context'
 
+/** The availability calls of the product's availability tab. */
 export const useAvailabilityApi = () => {
   const { tenant } = useDashboardContext()
 
-  const fetchAvailabilityForProductPerSite = useCallback(
-    (productId: string, site: string) => {
-      if (tenant) {
-        return fetchAvailabilityForProduct(tenant, productId, site)
-      } else {
-        return Promise.reject('no tenant')
-      }
-    },
-    [tenant]
-  )
-
+  /** The product's availabilities on every site: one search, as MD's call read it. */
   const getAllAvailabilities = useCallback(
-    (productId: string): Promise<Availability[]> => {
-      if (tenant) {
-        return searchAvailabilitiesCall(tenant, [productId])
-      } else {
+    async (productId: string): Promise<Availability[]> => {
+      if (!tenant) {
         return Promise.reject('no tenant')
       }
+      const { values } = await searchAvailabilitiesCall(
+        [productId],
+        undefined,
+        { tenant }
+      )
+      return values as unknown as Availability[]
     },
     [tenant]
   )
 
   const updateProductAvailability = useCallback(
-    (productId: string, site: string, availability: Availability) => {
-      if (tenant) {
-        return updateProductAvailabilityCall(
-          tenant,
-          productId,
-          site,
-          availability
-        )
-      } else {
+    async (
+      productId: string,
+      site: string,
+      availability: Availability
+    ): Promise<void> => {
+      if (!tenant) {
         return Promise.reject('no tenant')
       }
+      await upsertAvailabilityCall(
+        productId,
+        site,
+        availability as unknown as AvailabilityUpsert,
+        { tenant }
+      )
     },
     [tenant]
   )
 
   const createProductAvailability = useCallback(
-    (productId: string, site: string, availability: Availability) => {
-      if (tenant) {
-        return createProductAvailabilityCall(
-          tenant,
-          productId,
-          site,
-          availability
-        )
-      } else {
+    async (
+      productId: string,
+      site: string,
+      availability: Availability
+    ): Promise<void> => {
+      if (!tenant) {
         return Promise.reject('no tenant')
       }
+      await createAvailabilityCall(
+        productId,
+        site,
+        availability as unknown as AvailabilityCreate,
+        { tenant }
+      )
     },
     [tenant]
   )
 
   return {
-    fetchAvailabilityForProductPerSite,
     getAllAvailabilities,
     updateProductAvailability,
     createProductAvailability,

@@ -1,6 +1,11 @@
 import { McpServer, NativeTool } from '../types/Agent'
 import { Tool } from '../types/Tool'
-import { MCP_SERVERS, MCP_DOMAIN_TAGS, McpKey } from './constants'
+import {
+  MCP_SERVERS,
+  MCP_DOMAIN_TAGS,
+  McpKey,
+  READ_ONLY_TOOL_PREFIXES,
+} from './constants'
 
 export const FILE_GENERATOR_TOOL_ID = 'file_generator'
 export const EMPORIX_DOCUMENTATION_TOOL_ID = 'emporix_documentation'
@@ -363,3 +368,28 @@ export const normalizeManagedMcpAttachments = (
     }
     return server
   })
+
+// COP-7802: advisory "agent can write" rule, mirrors ai-agentic agent_can_write.
+export const isReadOnlyToolName = (toolName: string): boolean =>
+  READ_ONLY_TOOL_PREFIXES.some((prefix) => toolName.startsWith(prefix))
+
+const serverCanWrite = (server: McpServer): boolean => {
+  switch (server.type) {
+    case 'predefined': {
+      const tools = server.tools ?? []
+      return tools.length === 0 || tools.some((t) => !isReadOnlyToolName(t))
+    }
+    case 'custom':
+    case 'dynamic':
+      return true
+    default: {
+      // Compile-time exhaustiveness; at runtime an unknown or missing type (unvalidated API data) counts as write.
+      const unhandled: never = server.type
+      void unhandled
+      return true
+    }
+  }
+}
+
+export const agentCanWrite = (mcpServers: readonly McpServer[]): boolean =>
+  mcpServers.some(serverCanWrite)

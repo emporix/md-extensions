@@ -124,17 +124,12 @@ vi.mock('../../context/FeatureTogglesProvider', () => ({
 vi.mock('../../context/PermissionsProvider', () => ({
   usePermissions: () => permissions,
 }))
-vi.mock('@emporix/api-calls', async () => {
-  const actual =
-    await vi.importActual<typeof import('@emporix/api-calls')>(
-      '@emporix/api-calls'
-    )
-  return {
-    ...actual,
-    fetchBrands: async () => ({ values: [] }),
-    fetchLabels: async () => ({ values: [] }),
-  }
-})
+vi.mock('../../hooks/api/brands', () => ({
+  useBrandsApi: () => ({ getBrands: async () => ({ values: [] }) }),
+}))
+vi.mock('../../hooks/api/labels', () => ({
+  useLabelsApi: () => ({ getLabels: async () => ({ values: [] }) }),
+}))
 vi.mock('@emporix/component-library', async () => {
   const actual = await vi.importActual<
     typeof import('@emporix/component-library')

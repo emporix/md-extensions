@@ -8,10 +8,11 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react'
+import { listBasicConfigurationsCall } from '@emporix/api-calls/next'
 import {
-  fetchBasicConfiguration,
-  updateSingleConfiguration,
-} from '@emporix/api-calls'
+  parseBasicConfiguration,
+  upsertConfiguration,
+} from '@emporix/api-calls/platform'
 import {
   ColumnVisibility,
   Configuration,
@@ -73,6 +74,10 @@ export const ConfigurationProvider = ({ children }: PropsWithChildren) => {
     configuration?: Configuration
   }>()
   const requestIdRef = useRef(0)
+  // The tenant the host shows now. A table-config save that ends after a
+  // switch must not reload: its closure would load the old tenant as the
+  // latest request and drop the new tenant's answer.
+  const currentTenant = useRef(tenant)
   const isConfigurationLoaded = Boolean(tenant) && loaded?.tenant === tenant
   const configuration = isConfigurationLoaded
     ? loaded?.configuration
@@ -84,7 +89,9 @@ export const ConfigurationProvider = ({ children }: PropsWithChildren) => {
     // An answer for an earlier tenant or language must not win.
     const isLatest = () => requestId === requestIdRef.current
     try {
-      const c = await fetchBasicConfiguration(tenant)
+      const c = parseBasicConfiguration(
+        await listBasicConfigurationsCall({ tenant })
+      )
       if (isLatest()) setLoaded({ tenant, configuration: c })
     } catch (error) {
       // A failed refresh keeps the tenant's last configuration, but a new
@@ -97,6 +104,10 @@ export const ConfigurationProvider = ({ children }: PropsWithChildren) => {
       throw error
     }
   }
+
+  useEffect(() => {
+    currentTenant.current = tenant
+  }, [tenant])
 
   useEffect(() => {
     refreshConfiguration().catch((error: unknown) => console.error(error))
@@ -154,10 +165,12 @@ export const ConfigurationProvider = ({ children }: PropsWithChildren) => {
   const updateTableConfiguration = useCallback(
     async (configurationKey: string, tableConfig: TableConfig) => {
       if (!tenant) return
-      await updateSingleConfiguration(tenant, configurationKey, {
-        key: configurationKey,
-        value: tableConfig,
-      })
+      await upsertConfiguration(
+        configurationKey,
+        { value: tableConfig },
+        { tenant }
+      )
+      if (currentTenant.current !== tenant) return
       await refreshConfiguration()
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps

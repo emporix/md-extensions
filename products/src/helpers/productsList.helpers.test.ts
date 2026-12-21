@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ProductRow } from '@emporix/api-calls'
+import type { ProductRow } from './productRow'
 import type Localized from '../models/Localized.model'
 import {
   pageFromSearchParams,

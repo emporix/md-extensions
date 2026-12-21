@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSites } from '../../context/SitesProvider'
-import { Availability } from '@emporix/api-calls'
+import { Availability } from '../../models/Availability.model'
 import { useAvailabilityApi } from '../../hooks/api/availability'
 import { useRefresh } from '../../context/RefreshValuesProvider'
 import { useTranslation } from 'react-i18next'
