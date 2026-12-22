@@ -233,16 +233,19 @@ describe('predefined agents table', () => {
     })
   })
 
-  it('has the agent columns under its own URL keys', () => {
-    expect(TEMPLATES_LIST_CONFIG).toMatchObject({
-      filters: AGENTS_LIST_CONFIG.filters,
-      sortFields: AGENTS_LIST_CONFIG.sortFields,
+  it('has the agent columns without status under its own URL keys', () => {
+    expect(TEMPLATES_LIST_CONFIG).toEqual({
+      filters: AGENTS_LIST_CONFIG.filters.filter(
+        (filter) => filter.field !== 'status'
+      ),
+      sortFields: ['name', 'id', 'tags'],
       keyPrefix: 'tpl.',
     })
-    const search = '?view=table&f.status=active&tpl.f.status=inactive'
-    expect(parseListQuery(search, TEMPLATES_LIST_CONFIG).filters).toEqual({
-      status: 'inactive',
-    })
+    const search =
+      '?view=table&f.status=active&tpl.f.status=inactive&tpl.f.tags=risk&tpl.sort=status:DESC'
+    const templates = parseListQuery(search, TEMPLATES_LIST_CONFIG)
+    expect(templates.filters).toEqual({ tags: 'risk' })
+    expect(templates.sortField).toBeNull()
     expect(parseListQuery(search, AGENTS_LIST_CONFIG).filters).toEqual({
       status: 'active',
     })

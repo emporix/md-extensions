@@ -209,6 +209,54 @@ describe('ListSection', () => {
     ).toContain('width:8.25rem')
   })
 
+  it('uses a fixed actions width and shows action labels when the page asks for them', () => {
+    const renderTable = (table: {
+      actionsWidth?: string
+      labelledActions?: boolean
+    }) =>
+      renderToStaticMarkup(
+        <ListSection<Tool, ToolListRow>
+          id="tools"
+          items={tools}
+          searchValues={toolSearchValues}
+          query={queryOf('?view=table')}
+          onQueryChange={() => undefined}
+          canManage
+          emptyState={null}
+          renderCards={() => null}
+          table={{
+            config: TOOLS_LIST_CONFIG,
+            columns: [{ field: 'id', header: 'ID' }],
+            toRow: toToolListRow,
+            onRowClick: () => undefined,
+            rowActions: twoActions,
+            ...table,
+          }}
+        />
+      )
+    const header = (markup: string) =>
+      markup.match(/<th[^>]*ai-list-col-actions[^>]*>/)?.[0] ?? ''
+    const configure = (markup: string) =>
+      markup.match(
+        /<button[^>]*data-testid="tools-table-row-configure-button-rag-1"[^>]*>(.*?)<\/button>/
+      )?.[1]
+
+    const labelled = renderTable({
+      actionsWidth: 'calc(14rem + 8.25rem)',
+      labelledActions: true,
+    })
+    expect(header(labelled)).toContain('width:calc(14rem + 8.25rem)')
+    expect(configure(labelled)).toBe(
+      '<i class="pi pi-cog" aria-hidden="true"></i>Configure'
+    )
+
+    const iconsOnly = renderTable({})
+    expect(header(iconsOnly)).toContain('width:6.5rem')
+    expect(configure(iconsOnly)).toBe(
+      '<i class="pi pi-cog" aria-hidden="true"></i>'
+    )
+  })
+
   it('gives a column with a width that width and leaves the others to share the rest', () => {
     const markup = renderSection('?view=table', tools, true, twoActions, [
       { field: 'id', header: 'ID' },

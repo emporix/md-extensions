@@ -39,9 +39,17 @@ export const AGENTS_LIST_CONFIG: ListQueryConfig = {
   sortFields: ['name', 'id', 'tags', 'status'],
 }
 
-/** The predefined agents table below My Agents: the same columns, its own `tpl.` URL keys. */
+/**
+ * The predefined agents table below My Agents: ID, name and tags (no status column), under its own
+ * `tpl.` URL keys.
+ */
 export const TEMPLATES_LIST_CONFIG: ListQueryConfig = {
-  ...AGENTS_LIST_CONFIG,
+  filters: [
+    { field: 'name', kind: 'text' },
+    { field: 'id', kind: 'text' },
+    { field: 'tags', kind: 'text' },
+  ],
+  sortFields: ['name', 'id', 'tags'],
   keyPrefix: 'tpl.',
 }
 

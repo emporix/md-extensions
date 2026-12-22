@@ -16,8 +16,7 @@ import { filterVisibleAgentTemplates } from '../../utils/agentTemplateBundles'
 import ListSection, { type ListSectionPanel } from '../shared/ListSection'
 import ListToolbar from '../shared/ListToolbar'
 import StatusSwitch from '../shared/StatusSwitch'
-import StatusDot from '../shared/StatusDot'
-import { buildListColumns } from '../shared/listColumns'
+import { buildListColumns, STATUS_COLUMN_WIDTH } from '../shared/listColumns'
 import type { ListTableColumn } from '../shared/ListTable'
 import { addAgentFromTemplateAction } from './templateActions'
 import type { CardAction } from '../shared/BaseCard'
@@ -34,7 +33,10 @@ import {
   type AgentListRow,
   type TemplateListRow,
 } from '../../utils/aiListConfigs'
-import { filterByQuickSearch } from '../../utils/listViewHelpers'
+import {
+  actionsColumnWidth,
+  filterByQuickSearch,
+} from '../../utils/listViewHelpers'
 import {
   collectAgentTags,
   matchesAgentListFilters,
@@ -208,18 +210,14 @@ const AgentsView = memo(() => {
   const templateColumns = buildListColumns<TemplateListRow>(t, {
     name: true,
     middle: [tagsColumn],
-    status: (row) => (
-      <StatusDot
-        active={row.status === 'active'}
-        testId={`agentTemplates-status-${row.id}`}
-      />
-    ),
   })
 
   const templateRowActions = ({ entity }: TemplateListRow): CardAction[] => [
     addAgentFromTemplateAction(t, entity, handleAddAgent),
   ]
-  // Both tables reserve room for the most actions any agent row has, so their columns line up.
+  // My Agents reserves room for the most actions any agent row has. The predefined agents table has
+  // no status column, so its actions column takes the status and actions width of My Agents: the ID,
+  // name and tags columns of both tables line up, and Add Agent sits under the agent actions.
   const agentActionSlots = Math.max(
     0,
     ...customAgents.map(
@@ -227,6 +225,7 @@ const AgentsView = memo(() => {
         rowActions(toAgentListRow(agent, appState.contentLanguage)).length
     )
   )
+  const templateActionsWidth = `calc(${STATUS_COLUMN_WIDTH} + ${actionsColumnWidth(agentActionSlots)})`
 
   return (
     <BasePage
@@ -373,7 +372,8 @@ const AgentsView = memo(() => {
                       }
                     },
                     rowActions: templateRowActions,
-                    actionSlots: agentActionSlots,
+                    actionsWidth: templateActionsWidth,
+                    labelledActions: true,
                   }}
                 />
               )}

@@ -48,6 +48,10 @@ type ListTableProps<R extends ListTableRow> = {
   readonly canManage: boolean
   /** Room for at least this many actions, so tables stacked on one page line up. */
   readonly actionSlots?: number
+  /** A fixed actions column width instead of the one sized for the icons (`actionSlots`). */
+  readonly actionsWidth?: string
+  /** Show each row action's label next to its icon, as on the cards. */
+  readonly labelledActions?: boolean
 }
 
 const findFilter = (
@@ -67,6 +71,8 @@ const ListTable = <R extends ListTableRow>({
   rowActions,
   canManage,
   actionSlots = 0,
+  actionsWidth,
+  labelledActions = false,
 }: ListTableProps<R>) => {
   const { t } = useTranslation()
   const result = applyListTableQuery(rows, query, config)
@@ -116,6 +122,7 @@ const ListTable = <R extends ListTableRow>({
             aria-label={action.label}
           >
             {action.icon && <i className={action.icon} aria-hidden />}
+            {labelledActions && action.label}
           </button>
         )
       })}
@@ -203,7 +210,9 @@ const ListTable = <R extends ListTableRow>({
             header={t('list_column_actions')}
             body={renderActions}
             className="ai-list-col-actions"
-            headerStyle={{ width: actionsColumnWidth(actionCount) }}
+            headerStyle={{
+              width: actionsWidth ?? actionsColumnWidth(actionCount),
+            }}
           />
         )}
       </DataTable>

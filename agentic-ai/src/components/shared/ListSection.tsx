@@ -19,6 +19,10 @@ export type ListSectionTable<T, R extends ListTableRow> = {
   readonly rowActions?: (row: R) => CardAction[]
   /** Room for at least this many row actions (see `ListTable`). */
   readonly actionSlots?: number
+  /** A fixed actions column width (see `ListTable`). */
+  readonly actionsWidth?: string
+  /** Row action labels next to their icons (see `ListTable`). */
+  readonly labelledActions?: boolean
 }
 
 /** A page's filter panel, applied on top of the quick search. */
@@ -93,6 +97,8 @@ const ListSection = <T, R extends ListTableRow>({
           onRowClick={table.onRowClick}
           rowActions={table.rowActions}
           actionSlots={table.actionSlots}
+          actionsWidth={table.actionsWidth}
+          labelledActions={table.labelledActions}
           canManage={canManage}
         />
       )

@@ -194,9 +194,7 @@ describe('AgentsView in table view', () => {
   })
 
   it('filters the predefined agents table by its own tpl. keys only', () => {
-    const { mine, predefined } = sections(
-      render('?view=table&tpl.f.status=inactive')
-    )
+    const { mine, predefined } = sections(render('?view=table&tpl.f.tags=risk'))
 
     expect(tableRowIds(mine, 'agents-table')).toEqual([
       'support-bot',
@@ -207,7 +205,25 @@ describe('AgentsView in table view', () => {
     ])
   })
 
-  it('gives both tables the same actions width, so their columns line up', () => {
+  it('has no status column in the predefined agents table, and ignores a status key for it', () => {
+    const { mine, predefined } = sections(
+      render('?view=table&tpl.f.status=inactive')
+    )
+    const headers = (markup: string) =>
+      [...markup.matchAll(/<span class="p-column-title">([^<]*)<\/span>/g)].map(
+        ([, text]) => text
+      )
+
+    expect(headers(mine)).toEqual(['ID', 'Name', 'Tags', 'Status', 'Actions'])
+    expect(headers(predefined ?? '')).toEqual(['ID', 'Name', 'Tags', 'Actions'])
+    expect(predefined).not.toContain('agentTemplates-table-filter-status')
+    expect(tableRowIds(predefined ?? '', 'agentTemplates-table')).toEqual([
+      'tpl-support',
+      'tpl-risk',
+    ])
+  })
+
+  it('gives the predefined actions column the status and actions width of My Agents, so ID, name and tags line up', () => {
     const { mine, predefined } = sections(render('?view=table'))
     const actionsWidth = (markup: string) => {
       const header = /<th[^>]*ai-list-col-actions[^>]*>/.exec(markup)?.[0]
@@ -215,7 +231,7 @@ describe('AgentsView in table view', () => {
     }
 
     expect(actionsWidth(mine)).toBe('8.25rem')
-    expect(actionsWidth(predefined ?? '')).toBe(actionsWidth(mine))
+    expect(actionsWidth(predefined ?? '')).toBe('calc(14rem + 8.25rem)')
   })
 
   it('disables Add Agent on predefined agent rows without the manage scope', () => {
@@ -236,17 +252,28 @@ describe('AgentsView in table view', () => {
     }
   })
 
-  it('shows a read-only status and Add Agent on predefined agent rows', () => {
-    const { predefined } = sections(render('?view=table'))
+  it('shows Add Agent with its icon and label on predefined agent rows', () => {
+    const { mine, predefined } = sections(render('?view=table'))
     const addButton = (id: string) =>
       new RegExp(
         `<button[^>]*data-testid="agentTemplates-table-row-add-agent-button-${id}"[^>]*>`
       ).exec(predefined ?? '')?.[0] ?? ''
+    const buttonContent = (markup: string | null, testId: string) =>
+      new RegExp(
+        `<button[^>]*data-testid="${testId}"[^>]*>(.*?)</button>`
+      ).exec(markup ?? '')?.[1]
 
-    expect(predefined).toContain(
-      'data-testid="agentTemplates-status-tpl-support"'
-    )
+    expect(
+      buttonContent(
+        predefined,
+        'agentTemplates-table-row-add-agent-button-tpl-support'
+      )
+    ).toBe('<i class="pi pi-plus" aria-hidden="true"></i>Add Agent')
+    expect(
+      buttonContent(mine, 'agents-table-row-configure-button-support-bot')
+    ).toBe('<i class="pi pi-cog" aria-hidden="true"></i>')
     expect(predefined).not.toContain('p-inputswitch')
+    expect(predefined).not.toContain('agentTemplates-status-')
     expect(addButton('tpl-support')).not.toContain('disabled')
     expect(addButton('tpl-risk')).toContain('disabled')
     expect(addButton('tpl-risk')).toContain('This template is not enabled')
