@@ -65,7 +65,7 @@ List state lives in the hash query, the same way as on the Logs page (`src/utils
 | `rows` | 10, 25, 50 or 100 | 10; anything else is 10 |
 | `page` | page number from 1 | 1; a change of `q`, filters, sort or rows goes back to 1 |
 
-Tables use a fixed layout; the actions column gets an explicit width that fits the row with the most actions (`actionsColumnWidth`). A column may set its own `width` (the agents' status column); the others share the rest.
+Every table builds its columns with `buildListColumns`: ID first, then the name when the list has one, then the list's own columns, then status, which is fixed at 14rem (`STATUS_COLUMN_WIDTH`): it holds only the switch with its label and the status filter, and that is wide enough for the empty filter's placeholder in English and German. An empty filter dropdown drops the padding kept for its clear icon. Tables use a fixed layout; the actions column gets an explicit width that fits the row with the most actions (`actionsColumnWidth`), and the other columns share the rest. Row actions sit together at the right edge of the cell, under a right-aligned Actions header, as in the MD tables (`TableActions`); the card rule that pushes Export and Remove to the far side of a card does not apply in the table.
 
 Other query parameters are kept. Opening a detail or add page carries the list keys (`pickListSearch`), and Back on the detail page returns to the same list (`useListReturnSearch`).
 

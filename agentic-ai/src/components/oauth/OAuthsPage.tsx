@@ -6,7 +6,7 @@ import { BasePage } from '../shared/BasePage'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import ListSection from '../shared/ListSection'
 import StatusSwitch from '../shared/StatusSwitch'
-import type { ListTableColumn } from '../shared/ListTable'
+import { buildListColumns } from '../shared/listColumns'
 import type { CardAction } from '../shared/BaseCard'
 import { useCanManageAi } from '../../hooks/useCanManageAi'
 import { useListQuery } from '../../hooks/useListQuery'
@@ -73,37 +73,28 @@ const OAuthsPage: React.FC = () => {
     },
   ]
 
-  const columns: ListTableColumn<OAuthListRow>[] = [
-    {
-      field: 'id',
-      header: t('list_column_id'),
-      filterPlaceholder: t('list_filter_by_id'),
-    },
-    {
-      field: 'url',
-      header: t('url'),
-      filterPlaceholder: t('list_filter_by_url'),
-    },
-    {
-      field: 'clientId',
-      header: t('oauth_client_id'),
-      filterPlaceholder: t('list_filter_by_client_id'),
-    },
-    {
-      field: 'status',
-      header: t('status'),
-      body: (row) => (
-        <StatusSwitch
-          testId={`oauths-status-${row.id}`}
-          enabled={row.status === 'active'}
-          canManage={canManage}
-          onToggle={(enabled) => toggleOAuthActive(row.id, enabled)}
-        />
-      ),
-      optionLabel: (value) => t(value),
-      filterPlaceholder: t('select_status'),
-    },
-  ]
+  const columns = buildListColumns<OAuthListRow>(t, {
+    middle: [
+      {
+        field: 'url',
+        header: t('url'),
+        filterPlaceholder: t('list_filter_by_url'),
+      },
+      {
+        field: 'clientId',
+        header: t('oauth_client_id'),
+        filterPlaceholder: t('list_filter_by_client_id'),
+      },
+    ],
+    status: (row) => (
+      <StatusSwitch
+        testId={`oauths-status-${row.id}`}
+        enabled={row.status === 'active'}
+        canManage={canManage}
+        onToggle={(enabled) => toggleOAuthActive(row.id, enabled)}
+      />
+    ),
+  })
 
   return (
     <BasePage

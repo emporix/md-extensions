@@ -8,7 +8,7 @@ import { useMcp } from '../../hooks/useMcp'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import ListSection from '../shared/ListSection'
 import StatusSwitch from '../shared/StatusSwitch'
-import type { ListTableColumn } from '../shared/ListTable'
+import { buildListColumns } from '../shared/listColumns'
 import type { CardAction } from '../shared/BaseCard'
 import { useCanManageAi } from '../../hooks/useCanManageAi'
 import { useListQuery } from '../../hooks/useListQuery'
@@ -90,41 +90,28 @@ const McpPage = () => {
     },
   ]
 
-  const columns: ListTableColumn<McpListRow>[] = [
-    {
-      field: 'name',
-      header: t('name'),
-      filterPlaceholder: t('list_filter_by_name'),
-    },
-    {
-      field: 'id',
-      header: t('list_column_id'),
-      filterPlaceholder: t('list_filter_by_id'),
-    },
-    {
-      field: 'type',
-      header: t('type'),
-      body: (row) => getMcpServerBadgeLabel(t, row.entity),
-      optionLabel: mcpTypeLabel,
-      filterPlaceholder: t('list_select_type'),
-    },
-    {
-      field: 'status',
-      header: t('status'),
-      body: (row) => (
-        <StatusSwitch
-          testId={`mcp-status-${row.id}`}
-          enabled={row.status === 'active'}
-          canManage={canManage}
-          disabled={cannotEnable(row.entity)}
-          disabledTitle={t('mcp_validation_enabled_tool_required')}
-          onToggle={(enabled) => void toggleMcpServerActive(row.id, enabled)}
-        />
-      ),
-      optionLabel: (value) => t(value),
-      filterPlaceholder: t('select_status'),
-    },
-  ]
+  const columns = buildListColumns<McpListRow>(t, {
+    name: true,
+    middle: [
+      {
+        field: 'type',
+        header: t('type'),
+        body: (row) => getMcpServerBadgeLabel(t, row.entity),
+        optionLabel: mcpTypeLabel,
+        filterPlaceholder: t('list_select_type'),
+      },
+    ],
+    status: (row) => (
+      <StatusSwitch
+        testId={`mcp-status-${row.id}`}
+        enabled={row.status === 'active'}
+        canManage={canManage}
+        disabled={cannotEnable(row.entity)}
+        disabledTitle={t('mcp_validation_enabled_tool_required')}
+        onToggle={(enabled) => void toggleMcpServerActive(row.id, enabled)}
+      />
+    ),
+  })
 
   return (
     <BasePage

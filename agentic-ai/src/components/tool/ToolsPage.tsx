@@ -6,7 +6,7 @@ import { BasePage } from '../shared/BasePage'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import ListSection from '../shared/ListSection'
 import StatusSwitch from '../shared/StatusSwitch'
-import type { ListTableColumn } from '../shared/ListTable'
+import { buildListColumns } from '../shared/listColumns'
 import type { CardAction } from '../shared/BaseCard'
 import { Tool } from '../../types/Tool'
 import { useTools } from '../../hooks/useTools'
@@ -148,39 +148,26 @@ const ToolsPage: React.FC = () => {
     },
   ]
 
-  const columns: ListTableColumn<ToolListRow>[] = [
-    {
-      field: 'name',
-      header: t('name'),
-      filterPlaceholder: t('list_filter_by_name'),
-    },
-    {
-      field: 'id',
-      header: t('list_column_id'),
-      filterPlaceholder: t('list_filter_by_id'),
-    },
-    {
-      field: 'type',
-      header: t('type'),
-      body: (row) => getToolTypeLabel(t, row.type),
-      optionLabel: (value) => getToolTypeLabel(t, value),
-      filterPlaceholder: t('list_select_type'),
-    },
-    {
-      field: 'status',
-      header: t('status'),
-      body: (row) => (
-        <StatusSwitch
-          testId={`tools-status-${row.id}`}
-          enabled={row.status === 'active'}
-          canManage={canManage}
-          onToggle={(enabled) => void toggleToolActive(row.id, enabled)}
-        />
-      ),
-      optionLabel: (value) => t(value),
-      filterPlaceholder: t('select_status'),
-    },
-  ]
+  const columns = buildListColumns<ToolListRow>(t, {
+    name: true,
+    middle: [
+      {
+        field: 'type',
+        header: t('type'),
+        body: (row) => getToolTypeLabel(t, row.type),
+        optionLabel: (value) => getToolTypeLabel(t, value),
+        filterPlaceholder: t('list_select_type'),
+      },
+    ],
+    status: (row) => (
+      <StatusSwitch
+        testId={`tools-status-${row.id}`}
+        enabled={row.status === 'active'}
+        canManage={canManage}
+        onToggle={(enabled) => void toggleToolActive(row.id, enabled)}
+      />
+    ),
+  })
 
   return (
     <BasePage

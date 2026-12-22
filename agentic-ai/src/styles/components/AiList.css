@@ -117,14 +117,32 @@
   gap: 0.5rem;
 }
 
+/* Row actions stay together at the right edge, as in the MD tables (TableActions). */
 .ai-list-row-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.75rem;
+}
+
+/* The card rules push Export and Remove to the far side of the card; not in a table cell. */
+.ai-list-row-actions > .text-button {
+  margin-left: 0;
 }
 
 .ai-list-col-actions {
   white-space: nowrap;
+}
+
+.ai-list-datatable th.ai-list-col-actions .p-column-header-content {
+  justify-content: flex-end;
+}
+
+/* An empty filter dropdown shows no clear icon, so its placeholder may use that space. */
+.ai-list-datatable
+  .p-dropdown-clearable:not(.p-inputwrapper-filled)
+  .p-dropdown-label {
+  padding-right: 0.75rem;
 }
 
 @media (max-width: 768px) {

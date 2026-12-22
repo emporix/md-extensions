@@ -12,6 +12,7 @@ import { parseListQuery, type ListQuery } from '../../utils/listQuery.helpers'
 import type { Tool } from '../../types/Tool'
 import type { CardAction } from './BaseCard'
 import type { ListTableColumn } from './ListTable'
+import aiListCss from '../../styles/components/AiList.css?raw'
 
 const tools: Tool[] = [
   {
@@ -199,5 +200,39 @@ describe('ListSection', () => {
     expect(headers[2]).toContain('width:11rem')
     expect(headers[0]).not.toContain('width:')
     expect(headers[1]).not.toContain('width:')
+  })
+
+  it('keeps the row actions together at the right edge of the cell', () => {
+    const withExport = (): CardAction[] => [
+      ...twoActions(),
+      {
+        icon: 'pi pi-upload',
+        label: 'Export',
+        onClick: () => undefined,
+        className: 'export-button',
+      },
+    ]
+    const cell =
+      renderSection('?view=table', tools, true, withExport).match(
+        /<div class="ai-list-row-actions">(.*?)<\/div>/
+      )?.[1] ?? ''
+
+    expect(cell.match(/<button[^>]*class="text-button [^"]*"/g)).toHaveLength(3)
+    expect(aiListCss).toMatch(
+      /\.ai-list-row-actions \{[^}]*justify-content: flex-end/
+    )
+    // Beats the card rules `.export-button` / `.remove-button { margin-left: auto }`.
+    expect(aiListCss).toMatch(
+      /\.ai-list-row-actions > \.text-button \{\s*margin-left: 0;\s*\}/
+    )
+    expect(aiListCss).toMatch(
+      /th\.ai-list-col-actions \.p-column-header-content \{\s*justify-content: flex-end;/
+    )
+  })
+
+  it('lets an empty filter dropdown use the clear icon space for its placeholder', () => {
+    expect(aiListCss).toMatch(
+      /\.p-dropdown-clearable:not\(\.p-inputwrapper-filled\)\s*\.p-dropdown-label \{\s*padding-right: 0\.75rem;/
+    )
   })
 })

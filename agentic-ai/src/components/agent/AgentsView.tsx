@@ -16,7 +16,7 @@ import ListSection from '../shared/ListSection'
 import ListToolbar from '../shared/ListToolbar'
 import ListNoResults from '../shared/ListNoResults'
 import StatusSwitch from '../shared/StatusSwitch'
-import type { ListTableColumn } from '../shared/ListTable'
+import { buildListColumns } from '../shared/listColumns'
 import type { CardAction } from '../shared/BaseCard'
 import { useAppState } from '../../contexts/AppStateContext'
 import { useCanManageAi } from '../../hooks/useCanManageAi'
@@ -29,9 +29,6 @@ import {
   type AgentListRow,
 } from '../../utils/aiListConfigs'
 import { filterByQuickSearch } from '../../utils/listViewHelpers'
-
-/** The status column holds only the switch with its label and the status filter. */
-const AGENT_STATUS_COLUMN_WIDTH = '11rem'
 
 const AgentsView = memo(() => {
   const { t } = useTranslation()
@@ -159,38 +156,24 @@ const AgentsView = memo(() => {
     },
   ]
 
-  const columns: ListTableColumn<AgentListRow>[] = [
-    {
-      field: 'id',
-      header: t('list_column_id'),
-      filterPlaceholder: t('list_filter_by_id'),
-    },
-    {
-      field: 'name',
-      header: t('name'),
-      filterPlaceholder: t('list_filter_by_name'),
-    },
-    {
-      field: 'tags',
-      header: t('tags'),
-      filterPlaceholder: t('list_filter_by_tag'),
-    },
-    {
-      field: 'status',
-      header: t('status'),
-      width: AGENT_STATUS_COLUMN_WIDTH,
-      body: (row) => (
-        <StatusSwitch
-          testId={`agents-status-${row.id}`}
-          enabled={row.status === 'active'}
-          canManage={canManage}
-          onToggle={(enabled) => void toggleCustomAgentActive(row.id, enabled)}
-        />
-      ),
-      optionLabel: (value) => t(value),
-      filterPlaceholder: t('select_status'),
-    },
-  ]
+  const columns = buildListColumns<AgentListRow>(t, {
+    name: true,
+    middle: [
+      {
+        field: 'tags',
+        header: t('tags'),
+        filterPlaceholder: t('list_filter_by_tag'),
+      },
+    ],
+    status: (row) => (
+      <StatusSwitch
+        testId={`agents-status-${row.id}`}
+        enabled={row.status === 'active'}
+        canManage={canManage}
+        onToggle={(enabled) => void toggleCustomAgentActive(row.id, enabled)}
+      />
+    ),
+  })
 
   return (
     <BasePage

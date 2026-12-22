@@ -5,7 +5,7 @@ import TokenCard from './TokenCard'
 import { BasePage } from '../shared/BasePage'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import ListSection from '../shared/ListSection'
-import type { ListTableColumn } from '../shared/ListTable'
+import { buildListColumns } from '../shared/listColumns'
 import type { CardAction } from '../shared/BaseCard'
 import { useCanManageAi } from '../../hooks/useCanManageAi'
 import { useListQuery } from '../../hooks/useListQuery'
@@ -67,18 +67,7 @@ const TokensPage: React.FC = () => {
     },
   ]
 
-  const columns: ListTableColumn<TokenListRow>[] = [
-    {
-      field: 'id',
-      header: t('list_column_id'),
-      filterPlaceholder: t('list_filter_by_id'),
-    },
-    {
-      field: 'name',
-      header: t('name'),
-      filterPlaceholder: t('list_filter_by_name'),
-    },
-  ]
+  const columns = buildListColumns<TokenListRow>(t, { name: true })
 
   return (
     <BasePage
