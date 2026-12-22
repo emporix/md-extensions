@@ -157,8 +157,10 @@ export default {
           "Die ID dieser Gruppe kann nicht im Filter verwendet werden: bis zu 36 Buchstaben, Ziffern, '.', '_' oder '-'.",
         tooManyValues:
           'Eine Gruppe kann höchstens 30 Einschränkungswerte haben ({{count}} gesetzt).',
+        invalid:
+          'Korrigieren Sie die Sichtbarkeitseinschränkungen für Custom Instances vor dem Speichern.',
         tooLong:
-          'Das längste key=value jedes Schlüssels, mit # verbunden, hat {{length}} Zeichen; höchstens 69 sind erlaubt.',
+          'Für {{type}} hat das längste key=value jedes Schlüssels, den seine Sichtbarkeitsregel liest, mit # verbunden, {{length}} Zeichen; höchstens {{max}} sind erlaubt.',
       },
       footnote:
         "Werte werden an der Gruppe als key:value-Einschränkungen gespeichert. Site-Einschränkungen (Einträge ohne ':') ändert dieser Bereich nicht.",

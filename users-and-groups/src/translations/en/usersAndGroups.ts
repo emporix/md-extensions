@@ -150,8 +150,10 @@ export default {
           "This group's id cannot be used in the filter: it must be up to 36 letters, digits, '.', '_' or '-'.",
         tooManyValues:
           'A group can have at most 30 restriction values ({{count}} set).',
+        invalid:
+          'Fix the custom instance visibility restrictions before saving.',
         tooLong:
-          'The longest key=value of every key, joined by #, is {{length}} characters; at most 69 are allowed.',
+          'For {{type}}, the longest key=value of every key its visibility rule reads, joined by #, is {{length}} characters; at most {{max}} are allowed.',
       },
       footnote:
         "Values are stored on the group as key:value restrictions. Site restrictions (entries without ':') are not changed by this section.",

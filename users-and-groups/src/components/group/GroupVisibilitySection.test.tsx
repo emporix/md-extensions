@@ -122,8 +122,13 @@ const groupWith = (
   }) as Group
 
 const SaveState = () => {
-  const { isDirty } = useFormState<GroupFormFields>()
-  return <span data-testid="dirty">{String(isDirty)}</span>
+  const { isDirty, isValid } = useFormState<GroupFormFields>()
+  return (
+    <>
+      <span data-testid="dirty">{String(isDirty)}</span>
+      <span data-testid="valid">{String(isValid)}</span>
+    </>
+  )
 }
 
 const Harness = ({ group }: { group?: Group }) => {
@@ -242,6 +247,79 @@ describe('GroupVisibilitySection', () => {
     expect(
       screen.getByText(/1bad is not a valid restriction key/i)
     ).toBeTruthy()
+  })
+
+  describe('scope length per type', () => {
+    const invoiceType = (id: string, entries: Array<[string, string]>) => ({
+      id,
+      name: { en: id },
+      visibility: {
+        anyOf: entries.map(([field, from]) => ({
+          allOf: [{ field: `mixins.${field}`, from }],
+        })),
+      },
+    })
+
+    it('counts only the keys each rule reads, so a company code, a vendor id, the user id and the group id fit together', async () => {
+      // regionType reads a key the group lacks, so the add button renders
+      state.customEntities.mockResolvedValue([
+        regionType,
+        invoiceType('NON_PO_INVOICE', [
+          ['companyCode', 'restrictions.companyCode'],
+          ['userAction', 'user.id'],
+          ['businessUnit', 'group.id'],
+        ]),
+        invoiceType('PO_INVOICE', [
+          ['companyCode', 'restrictions.companyCode'],
+          ['vendor.id', 'restrictions.vendorId'],
+        ]),
+      ])
+      state.group = groupWith('cop7708-ap-0101', [
+        'companyCode:0101',
+        'vendorId:V100005',
+        'group.id:self',
+        'user.id:self',
+      ])
+      await renderSection()
+
+      await waitFor(() =>
+        expect(screen.getByTestId('valid').textContent).toBe('true')
+      )
+      expect(
+        screen.queryByText(/visibility rule reads, joined by #/i)
+      ).toBeNull()
+    })
+
+    it('names the type whose scope does not fit and keeps Save disabled', async () => {
+      // regionType reads a key the group lacks, so the add button renders
+      state.customEntities.mockResolvedValue([
+        regionType,
+        invoiceType('T'.repeat(32), [
+          ['a', `restrictions.${'a'.repeat(32)}`],
+          ['companyCode', 'restrictions.companyCode'],
+          ['userAction', 'user.id'],
+        ]),
+      ])
+      // "a(32)=xx" 35 + 1 + "companyCode=" + 9 characters 21 + 1 + "user.id=self" 12 = 70 of 69
+      state.group = groupWith('g1', [
+        'a'.repeat(32) + ':xx',
+        'companyCode:' + '2'.repeat(9),
+        'user.id:self',
+      ])
+      await renderSection()
+
+      expect(
+        await screen.findByText(
+          new RegExp(
+            `For ${'T'.repeat(32)}, .* is 70 characters; at most 69`,
+            'i'
+          )
+        )
+      ).toBeTruthy()
+      await waitFor(() =>
+        expect(screen.getByTestId('valid').textContent).toBe('false')
+      )
+    })
   })
 
   it('shows an error when the custom entities cannot be loaded', async () => {

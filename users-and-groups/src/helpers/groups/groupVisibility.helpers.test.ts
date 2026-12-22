@@ -14,6 +14,7 @@ import {
   USER_ID_RESTRICTION,
   visibilityIssues,
   visibilityTypeInfo,
+  type VisibilityTypeInfo,
 } from './groupVisibility.helpers'
 
 const rule = (...branches: Array<Array<[string, string]>>) => ({
@@ -21,6 +22,37 @@ const rule = (...branches: Array<Array<[string, string]>>) => ({
     .map((allOf) => allOf.map(([field, from]) => ({ field, from })))
     .map((allOf) => ({ allOf })),
 })
+
+const typeInfo = (
+  id: string,
+  keys: string[],
+  usesUserId: boolean,
+  usesGroupId: boolean
+): VisibilityTypeInfo => ({
+  id,
+  name: id,
+  keys: keys.map((key) => ({ key, field: `mixins.${id}.${key}` })),
+  usesUserId,
+  userIdFields: usesUserId ? [`mixins.${id}.userAction`] : [],
+  usesGroupId,
+  groupIdFields: usesGroupId ? [`mixins.${id}.businessUnit`] : [],
+})
+
+/** A 32-character type id: its longest base leaves 69 characters, the limit iam used for every group before. */
+const longType = typeInfo(
+  'T'.repeat(32),
+  ['a'.repeat(32), 'companyCode'],
+  true,
+  true
+)
+const nonPo = typeInfo('NON_PO_INVOICE', ['companyCode'], true, true)
+const po = typeInfo('PO_INVOICE', ['companyCode', 'vendorId'], false, false)
+
+const tooLongIssue = (
+  type: VisibilityTypeInfo,
+  length: number,
+  max: number
+) => ({ code: 'tooLong', typeId: type.id, typeName: type.name, length, max })
 
 describe('visibilityTypeInfo', () => {
   it('returns null without a rule', () => {
@@ -178,20 +210,60 @@ describe('visibilityIssues', () => {
     ])
   })
 
-  it('counts user.id=self toward the 69 characters, like iam', () => {
+  it('counts user.id=self toward the length of a type that reads it, like iam', () => {
+    // T(32): "custom." 7 + 32 + "_manage_restricted--" 20 = 59, 69 left;
     // "a(32)=xx" 35 + 1 + "user.id=self" 12 + 1 + "companyCode=" + 8 characters 20 = 69
+    const types = [longType]
     const fits = [
       'a'.repeat(32) + ':xx',
       USER_ID_RESTRICTION,
       'companyCode:' + '2'.repeat(8),
     ]
-    expect(visibilityIssues(fits)).toEqual([])
+    expect(visibilityIssues(fits, undefined, types)).toEqual([])
     const tooLong = [
       'a'.repeat(32) + ':xx',
       USER_ID_RESTRICTION,
       'companyCode:' + '2'.repeat(9),
     ]
-    expect(visibilityIssues(tooLong)).toEqual([{ code: 'tooLong', length: 70 }])
+    expect(visibilityIssues(tooLong, undefined, types)).toEqual([
+      tooLongIssue(longType, 70, 69),
+    ])
+  })
+
+  it('counts only the keys each rule reads, so a company code, a vendor id, the user id and the group id fit together', () => {
+    // all four joined are 71, but NON_PO_INVOICE reads companyCode, user.id and group.id (54 of 87) and PO_INVOICE
+    // reads companyCode and vendorId (33 of 91)
+    const restrictions = [
+      'companyCode:0101',
+      'vendorId:V100005',
+      GROUP_ID_RESTRICTION,
+      USER_ID_RESTRICTION,
+    ]
+    expect(
+      visibilityIssues(restrictions, 'cop7708-ap-0101', [nonPo, po])
+    ).toEqual([])
+  })
+
+  it('checks no length without a type that reads the keys', () => {
+    const long = [
+      'k'.repeat(32) + ':' + 'v'.repeat(32),
+      'l'.repeat(32) + ':' + 'w'.repeat(32),
+    ]
+    expect(visibilityIssues(long)).toEqual([])
+    expect(visibilityIssues(long, undefined, [nonPo, po])).toEqual([])
+  })
+
+  it('names each type whose scope does not fit, with its own limit', () => {
+    const restrictions = [
+      'companyCode:' + '1'.repeat(32),
+      'vendorId:' + '2'.repeat(32),
+      USER_ID_RESTRICTION,
+      GROUP_ID_RESTRICTION,
+    ]
+    // NON_PO_INVOICE: 44 + 1 + "group.id=" + 36 = 45 + 1 + 12 = 103 of 87; PO_INVOICE: 44 + 1 + 41 = 86 of 91
+    expect(visibilityIssues(restrictions, 'g'.repeat(36), [nonPo, po])).toEqual(
+      [tooLongIssue(nonPo, 103, 87)]
+    )
   })
 })
 
@@ -309,19 +381,19 @@ describe('group.id:self', () => {
     )
   })
 
-  it('counts group.id=<id> toward the 69 characters, a new group as 36', () => {
-    // "a(32)=xx" 35 + 1 + "group.id=G-3111111" 18 + 1 + "companyCode=2" 13 = 68
+  it('counts group.id=<id> toward the length of a type that reads it, a new group as 36', () => {
+    // T(32) leaves 69: "a(32)=xx" 35 + 1 + "group.id=G-3111111" 18 + 1 + "companyCode=2" 13 = 68
     const base = ['a'.repeat(32) + ':xx', GROUP_ID_RESTRICTION]
-    expect(visibilityIssues([...base, 'companyCode:2'], 'G-3111111')).toEqual(
-      []
-    )
-    expect(visibilityIssues([...base, 'companyCode:222'], 'G-3111111')).toEqual(
-      [{ code: 'tooLong', length: 70 }]
-    )
+    expect(
+      visibilityIssues([...base, 'companyCode:2'], 'G-3111111', [longType])
+    ).toEqual([])
+    expect(
+      visibilityIssues([...base, 'companyCode:222'], 'G-3111111', [longType])
+    ).toEqual([tooLongIssue(longType, 70, 69)])
     // a new group: "group.id=" + 36 = 45, so 35 + 1 + 45 + 1 + 13 = 95
-    expect(visibilityIssues([...base, 'companyCode:2'])).toEqual([
-      { code: 'tooLong', length: 95 },
-    ])
+    expect(
+      visibilityIssues([...base, 'companyCode:2'], undefined, [longType])
+    ).toEqual([tooLongIssue(longType, 95, 69)])
   })
 })
 

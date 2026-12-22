@@ -14,8 +14,12 @@
 export const RESTRICTION_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,31}$/
 export const RESTRICTION_VALUE_PATTERN = /^[A-Za-z0-9._-]{1,32}$/
 export const MAX_KEYED_RESTRICTIONS = 30
-/** Longest `key=value` of every key, joined by `#` (iam `VisibilityRestrictionRules`). */
-export const MAX_COMBINED_LENGTH = 69
+/** Longest scope iam writes into a token (iam `VisibilityRestrictionRules`). */
+export const MAX_SCOPE_LENGTH = 128
+
+/** The longer restricted base of a type, `custom.<type>_manage_restricted--`; its items follow it. */
+const longestBase = (typeId: string): string =>
+  `custom.${typeId.toLowerCase()}_manage_restricted--`
 
 const RESTRICTION_SOURCE_PREFIX = 'restrictions.'
 
@@ -253,18 +257,29 @@ export type VisibilityIssue =
   | { code: 'valueInvalid'; key: string; value: string }
   | { code: 'keyInvalid'; key: string }
   | { code: 'tooManyValues'; count: number }
-  | { code: 'tooLong'; length: number }
+  | {
+      code: 'tooLong'
+      typeId: string
+      typeName: string
+      length: number
+      max: number
+    }
   | { code: 'groupIdInvalid' }
 
-/** The checks iam runs on group create and update for entries with `:`. */
+/**
+ * The checks iam runs on group create and update for entries with `:`. The length is checked per type with a rule: one
+ * value of every key the rule reads (the longest), joined by `#`, must fit after the base of that type. Keys no rule reads
+ * are not counted.
+ */
 export const visibilityIssues = (
   restrictions: string[] | null | undefined,
-  groupId?: string
+  groupId?: string,
+  types: VisibilityTypeInfo[] = []
 ): VisibilityIssue[] => {
   const { keyed, ownUserId, ownGroupId } = splitRestrictions(restrictions)
   const issues: VisibilityIssue[] = []
   let count = 0
-  let combined: string[] = []
+  const longestItem = new Map<string, number>()
   keyed.forEach((values, key) => {
     count += values.length
     if (!RESTRICTION_KEY_PATTERN.test(key))
@@ -272,22 +287,43 @@ export const visibilityIssues = (
     values
       .filter((value) => !RESTRICTION_VALUE_PATTERN.test(value))
       .forEach((value) => issues.push({ code: 'valueInvalid', key, value }))
-    const longest = values.reduce(
-      (max, value) => Math.max(max, key.length + 1 + value.length),
-      0
+    longestItem.set(
+      key,
+      values.reduce(
+        (max, value) => Math.max(max, key.length + 1 + value.length),
+        0
+      )
     )
-    combined = [...combined, 'x'.repeat(longest)]
   })
   // `user.id=self` and `group.id=<id>` are not counted among the keyed restrictions, but they are part of the scope length.
-  if (ownUserId) combined = [...combined, `${USER_ID_KEY}=self`]
-  if (ownGroupId) {
-    if (!isScopeGroupId(groupId)) issues.push({ code: 'groupIdInvalid' })
-    const idLength = groupId?.length ?? GENERATED_GROUP_ID_LENGTH
-    combined = [...combined, `${GROUP_ID_KEY}=${'x'.repeat(idLength)}`]
-  }
+  const userIdItem = `${USER_ID_KEY}=self`.length
+  const groupIdItem =
+    GROUP_ID_KEY.length + 1 + (groupId?.length ?? GENERATED_GROUP_ID_LENGTH)
+  if (ownGroupId && !isScopeGroupId(groupId))
+    issues.push({ code: 'groupIdInvalid' })
   if (count > MAX_KEYED_RESTRICTIONS)
     issues.push({ code: 'tooManyValues', count })
-  const length = combined.join('#').length
-  if (length > MAX_COMBINED_LENGTH) issues.push({ code: 'tooLong', length })
+  types.forEach((type) => {
+    const items = [
+      ...type.keys
+        .map((k) => k.key)
+        .filter((key, index, all) => all.indexOf(key) === index)
+        .map((key) => longestItem.get(key))
+        .filter((length): length is number => length !== undefined),
+      ...(ownUserId && type.usesUserId ? [userIdItem] : []),
+      ...(ownGroupId && type.usesGroupId ? [groupIdItem] : []),
+    ]
+    if (items.length === 0) return
+    const length = items.reduce((sum, item) => sum + item, items.length - 1)
+    const max = MAX_SCOPE_LENGTH - longestBase(type.id).length
+    if (length > max)
+      issues.push({
+        code: 'tooLong',
+        typeId: type.id,
+        typeName: type.name,
+        length,
+        max,
+      })
+  })
   return issues
 }

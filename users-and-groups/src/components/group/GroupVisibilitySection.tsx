@@ -34,15 +34,7 @@ const T = 'usersAndGroups.groups.visibility'
 const GroupVisibilitySection = () => {
   const { t } = useTranslation()
   const { tenant } = useDashboardContext()
-  const { control } = useFormContext<GroupFormFields>()
-  // useController marks the array field dirty through field.onChange, like
-  // AccessControlsTable does for accessControls.
-  const { field: restrictionsField } = useController({
-    name: 'restrictions',
-    control,
-    defaultValue: [],
-  })
-  const restrictions = restrictionsField.value ?? []
+  const { control, trigger } = useFormContext<GroupFormFields>()
   const formId = useWatch({ control, name: 'id' })
   const watchedAccessControls = useWatch({ control, name: 'accessControls' })
   const { hasPermission } = usePermissions()
@@ -128,10 +120,31 @@ const GroupVisibilitySection = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per tenant
   }, [tenant])
 
+  // useController marks the array field dirty through field.onChange, like
+  // AccessControlsTable does for accessControls. The rule keeps Save disabled
+  // while iam would reject the restrictions (react-hook-form re-registers it
+  // on every render, so it sees the loaded types).
+  const { field: restrictionsField } = useController({
+    name: 'restrictions',
+    control,
+    defaultValue: [],
+    rules: {
+      validate: (value) =>
+        visibilityIssues(value, groupId, types).length === 0 ||
+        t(`${T}.errors.invalid`),
+    },
+  })
+  const restrictions = restrictionsField.value ?? []
+
+  useEffect(() => {
+    // the rule reads the types, so check again once they are loaded
+    void trigger('restrictions')
+  }, [types, groupId, trigger])
+
   const usages = useMemo(() => restrictionKeyUsages(types), [types])
   const split = splitRestrictions(restrictions)
   const { site: groupSites, keyed, ownUserId, ownGroupId } = split
-  const issues = visibilityIssues(restrictions, groupId)
+  const issues = visibilityIssues(restrictions, groupId, types)
   const groupIdUsable = isScopeGroupId(groupId)
 
   const updateOwnUserId = (on: boolean) =>
@@ -530,18 +543,25 @@ const GroupVisibilitySection = () => {
             })}
           />
         ))}
-      {issues
-        .filter((i) => i.code === 'tooManyValues' || i.code === 'tooLong')
-        .map((i) => (
+      {issues.map((i) =>
+        i.code === 'tooManyValues' ? (
           <Message
             key={i.code}
             severity="error"
-            text={t(`${T}.errors.${i.code}`, {
-              count: i.code === 'tooManyValues' ? i.count : 0,
-              length: i.code === 'tooLong' ? i.length : 0,
+            text={t(`${T}.errors.tooManyValues`, { count: i.count })}
+          />
+        ) : i.code === 'tooLong' ? (
+          <Message
+            key={`tooLong-${i.typeId}`}
+            severity="error"
+            text={t(`${T}.errors.tooLong`, {
+              type: i.typeName,
+              length: i.length,
+              max: i.max,
             })}
           />
-        ))}
+        ) : null
+      )}
       <p className={styles.footnote}>{t(`${T}.footnote`)}</p>
     </SectionBox>
   )
