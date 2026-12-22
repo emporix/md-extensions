@@ -32,6 +32,8 @@ export type ListTableColumn<R> = {
   /** Label of an option filter value; the raw value without it. */
   readonly optionLabel?: (value: string) => string
   readonly className?: string
+  /** Fixed width (the tables use a fixed layout); columns without one share the rest. */
+  readonly width?: string
 }
 
 type ListTableProps<R extends ListTableRow> = {
@@ -178,6 +180,7 @@ const ListTable = <R extends ListTableRow>({
               header={column.header}
               body={column.body}
               className={column.className}
+              headerStyle={column.width ? { width: column.width } : undefined}
               sortable={config.sortFields.includes(column.field)}
               filter={!!def}
               filterPlaceholder={column.filterPlaceholder}

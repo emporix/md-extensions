@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { InputText } from 'primereact/inputtext'
 import { SelectButton } from 'primereact/selectbutton'
@@ -11,6 +12,10 @@ type ListToolbarProps = {
   readonly searchPlaceholder?: string
   readonly view?: ListView
   readonly onViewChange?: (view: ListView) => void
+  /** Section title shown first, with the quick search next to it. */
+  readonly title?: ReactNode
+  /** Section actions shown right-aligned, after the cards/table switch. */
+  readonly actions?: ReactNode
 }
 
 type ViewOption = {
@@ -26,6 +31,8 @@ const ListToolbar = ({
   searchPlaceholder,
   view,
   onViewChange,
+  title,
+  actions,
 }: ListToolbarProps) => {
   const { t } = useTranslation()
   const { text, onTextChange } = useSearchInput(search, onSearchChange)
@@ -50,8 +57,28 @@ const ListToolbar = ({
     </span>
   )
 
+  const viewSwitch = view && onViewChange && (
+    <SelectButton
+      id={`${id}-view`}
+      className="p-selectbutton-small ai-list-view-switcher"
+      value={view}
+      options={options}
+      optionLabel="label"
+      optionValue="value"
+      itemTemplate={viewTemplate}
+      unselectable={false}
+      data-testid={`${id}-viewSwitch`}
+      onChange={(event) => {
+        if (event.value === 'cards' || event.value === 'table') {
+          onViewChange(event.value)
+        }
+      }}
+    />
+  )
+
   return (
     <div className="ai-list-toolbar">
+      {title}
       <div className="ai-list-search">
         <i className="pi pi-search" aria-hidden />
         <InputText
@@ -63,23 +90,11 @@ const ListToolbar = ({
           onChange={(event) => onTextChange(event.target.value)}
         />
       </div>
-      {view && onViewChange && (
-        <SelectButton
-          id={`${id}-view`}
-          className="p-selectbutton-small ai-list-view-switcher"
-          value={view}
-          options={options}
-          optionLabel="label"
-          optionValue="value"
-          itemTemplate={viewTemplate}
-          unselectable={false}
-          data-testid={`${id}-viewSwitch`}
-          onChange={(event) => {
-            if (event.value === 'cards' || event.value === 'table') {
-              onViewChange(event.value)
-            }
-          }}
-        />
+      {(viewSwitch || actions) && (
+        <div className="ai-list-toolbar-trailing">
+          {viewSwitch}
+          {actions}
+        </div>
       )}
     </div>
   )

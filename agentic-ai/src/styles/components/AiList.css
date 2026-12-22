@@ -3,13 +3,25 @@
    (matches the Cloud Functions list in hosting-md-extension)
    ======================================== */
 
+/* One row: [section title] [quick search] … [cards/table switch] [actions] */
 .ai-list-toolbar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   flex-wrap: wrap;
-  gap: var(--space-md);
+  gap: var(--space-lg, 1rem);
   margin-bottom: var(--space-lg, 1rem);
+}
+
+.ai-list-toolbar .section-title {
+  margin: 0;
+}
+
+.ai-list-toolbar-trailing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .ai-list-search {

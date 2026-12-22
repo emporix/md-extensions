@@ -30,6 +30,9 @@ import {
 } from '../../utils/aiListConfigs'
 import { filterByQuickSearch } from '../../utils/listViewHelpers'
 
+/** The status column holds only the switch with its label and the status filter. */
+const AGENT_STATUS_COLUMN_WIDTH = '11rem'
+
 const AgentsView = memo(() => {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -158,14 +161,14 @@ const AgentsView = memo(() => {
 
   const columns: ListTableColumn<AgentListRow>[] = [
     {
-      field: 'name',
-      header: t('name'),
-      filterPlaceholder: t('list_filter_by_name'),
-    },
-    {
       field: 'id',
       header: t('list_column_id'),
       filterPlaceholder: t('list_filter_by_id'),
+    },
+    {
+      field: 'name',
+      header: t('name'),
+      filterPlaceholder: t('list_filter_by_name'),
     },
     {
       field: 'tags',
@@ -175,6 +178,7 @@ const AgentsView = memo(() => {
     {
       field: 'status',
       header: t('status'),
+      width: AGENT_STATUS_COLUMN_WIDTH,
       body: (row) => (
         <StatusSwitch
           testId={`agents-status-${row.id}`}
@@ -207,30 +211,29 @@ const AgentsView = memo(() => {
       onDeleteCancel={hideDeleteConfirm}
       className="agents"
     >
-      <ListToolbar
-        id="agents"
-        search={query.search}
-        onSearchChange={(search) => updateQuery({ search })}
-        view={query.view}
-        onViewChange={(view) => updateQuery({ view })}
-      />
-
-      {/* My Agents Section */}
+      {/* My Agents Section: title, quick search, view switch and import in one row */}
       <div className="my-agents-section">
-        <div className="section-title-with-actions">
-          <h2 className="section-title">{t('my_agents')}</h2>
-          <button
-            type="button"
-            className="import-action-button"
-            onClick={() => setShowImportDialog(true)}
-            disabled={!canManage}
-            title={readOnlyTitle ?? t('import_agent')}
-            aria-label={t('import_agent')}
-            data-testid="agents-importButton"
-          >
-            <i className="pi pi-download"></i>
-          </button>
-        </div>
+        <ListToolbar
+          id="agents"
+          title={<h2 className="section-title">{t('my_agents')}</h2>}
+          search={query.search}
+          onSearchChange={(search) => updateQuery({ search })}
+          view={query.view}
+          onViewChange={(view) => updateQuery({ view })}
+          actions={
+            <button
+              type="button"
+              className="import-action-button"
+              onClick={() => setShowImportDialog(true)}
+              disabled={!canManage}
+              title={readOnlyTitle ?? t('import_agent')}
+              aria-label={t('import_agent')}
+              data-testid="agents-importButton"
+            >
+              <i className="pi pi-download"></i>
+            </button>
+          }
+        />
 
         {customAgentsError ? (
           <Message severity="error" text={customAgentsError} />

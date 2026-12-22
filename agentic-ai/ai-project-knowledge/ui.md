@@ -48,7 +48,7 @@ Commerce-event scope picker uses the signed-in user's scopes, and only while the
 
 ## AI lists
 
-`/agents`, `/tools`, `/mcp`, `/oauth` and `/tokens` share one list section (`ListSection`): a toolbar with quick search and a cards/table switch, a no-results state with a clear button, cards in a grid, or a PrimeReact table styled like the Logs tables. Lists load every page (`integrations.md` § List paging). Search, filters, sort and paging run in the client over the loaded list.
+`/agents`, `/tools`, `/mcp`, `/oauth` and `/tokens` share one list section (`ListSection`): a toolbar with quick search and a cards/table switch, a no-results state with a clear button, cards in a grid, or a PrimeReact table styled like the Logs tables. Lists load every page (`integrations.md` § List paging). Search, filters, sort and paging run in the client over the loaded list. The toolbar (`ListToolbar`) is one row, as on the Cloud Functions screen: the section title (My Agents on `/agents`), the quick search next to it, then right-aligned the cards/table switch and the section's actions (Import on `/agents`). Lists without a section title start the row with the search.
 
 Cards share the compact `BaseCard`: 40 px icon, two-line description, grid minimum 280 px. An enabled card with a switch gets `card-enabled` (blue-50 background, `#A1BDDC` border). The status label reads Active / Inactive (de: Aktiv / Inaktiv).
 
@@ -65,7 +65,7 @@ List state lives in the hash query, the same way as on the Logs page (`src/utils
 | `rows` | 10, 25, 50 or 100 | 10; anything else is 10 |
 | `page` | page number from 1 | 1; a change of `q`, filters, sort or rows goes back to 1 |
 
-Tables use a fixed layout; the actions column gets an explicit width that fits the row with the most actions (`actionsColumnWidth`).
+Tables use a fixed layout; the actions column gets an explicit width that fits the row with the most actions (`actionsColumnWidth`). A column may set its own `width` (the agents' status column); the others share the rest.
 
 Other query parameters are kept. Opening a detail or add page carries the list keys (`pickListSearch`), and Back on the detail page returns to the same list (`useListReturnSearch`).
 

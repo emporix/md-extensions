@@ -11,6 +11,7 @@ import {
 import { parseListQuery, type ListQuery } from '../../utils/listQuery.helpers'
 import type { Tool } from '../../types/Tool'
 import type { CardAction } from './BaseCard'
+import type { ListTableColumn } from './ListTable'
 
 const tools: Tool[] = [
   {
@@ -52,7 +53,11 @@ const renderSection = (
   search: string,
   items: readonly Tool[] = tools,
   canManage = true,
-  rowActions: (row: ToolListRow) => CardAction[] = twoActions
+  rowActions: (row: ToolListRow) => CardAction[] = twoActions,
+  columns: readonly ListTableColumn<ToolListRow>[] = [
+    { field: 'name', header: 'Name' },
+    { field: 'id', header: 'ID' },
+  ]
 ) =>
   renderToStaticMarkup(
     <ListSection<Tool, ToolListRow>
@@ -72,10 +77,7 @@ const renderSection = (
       )}
       table={{
         config: TOOLS_LIST_CONFIG,
-        columns: [
-          { field: 'name', header: 'Name' },
-          { field: 'id', header: 'ID' },
-        ],
+        columns,
         toRow: toToolListRow,
         onRowClick: () => undefined,
         rowActions,
@@ -178,5 +180,24 @@ describe('ListSection', () => {
       header(renderSection('?view=table', tools, true, fourForSlack))
     ).toContain('width:8.25rem')
     expect(header(renderSection('?view=table'))).toContain('width:6.5rem')
+  })
+
+  it('gives a column with a width that width and leaves the others to share the rest', () => {
+    const markup = renderSection('?view=table', tools, true, twoActions, [
+      { field: 'id', header: 'ID' },
+      { field: 'name', header: 'Name' },
+      { field: 'status', header: 'Status', width: '11rem' },
+    ])
+    const headers = [
+      ...markup.matchAll(/<th[^>]*role="columnheader"[^>]*>/g),
+    ].map((match) => match[0])
+    const headerText = [
+      ...markup.matchAll(/<span class="p-column-title">([^<]*)<\/span>/g),
+    ].map((match) => match[1])
+
+    expect(headerText.slice(0, 3)).toEqual(['ID', 'Name', 'Status'])
+    expect(headers[2]).toContain('width:11rem')
+    expect(headers[0]).not.toContain('width:')
+    expect(headers[1]).not.toContain('width:')
   })
 })
