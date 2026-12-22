@@ -23,6 +23,8 @@ interface UseDynamicMcpConfigProps {
   mcpServer: McpServer | null
   isCreating: boolean
   onSave: (savedId: string, savedServer?: McpServer) => void
+  /** Enabled value set on the detail page since load; Save sends it. */
+  enabledOverride?: boolean
 }
 
 type FormMcpTool = McpTool & { provenanceKey: string }
@@ -44,6 +46,7 @@ export const useDynamicMcpConfig = ({
   mcpServer,
   isCreating,
   onSave,
+  enabledOverride,
 }: UseDynamicMcpConfigProps) => {
   const appState = useAppState()
   const { t } = useTranslation()
@@ -167,13 +170,14 @@ export const useDynamicMcpConfig = ({
       return false
     }
 
-    const mcpEnabled = mcpServer?.enabled ?? true
+    const mcpEnabled = enabledOverride ?? mcpServer?.enabled ?? true
     if (mcpEnabled && !state.tools.some((tool) => tool.enabled !== false)) {
       return false
     }
 
     return state.tools.every(isToolValid)
   }, [
+    enabledOverride,
     isCreating,
     isToolValid,
     mcpServer?.enabled,
@@ -198,7 +202,7 @@ export const useDynamicMcpConfig = ({
           id: state.mcpServerId,
           name: state.mcpServerName,
           transport: CustomMcpServerTransportType.STREAMABLE_HTTP,
-          enabled: mcpServer.enabled ?? true,
+          enabled: enabledOverride ?? mcpServer.enabled ?? true,
           tools: state.tools,
           config: undefined,
           mixins: rebaseStoredToolProvenance(
@@ -239,6 +243,7 @@ export const useDynamicMcpConfig = ({
   }, [
     appState,
     clearAppliedGenerations,
+    enabledOverride,
     isCreating,
     isFormValid,
     mcpServer,

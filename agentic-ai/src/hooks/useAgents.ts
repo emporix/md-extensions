@@ -11,7 +11,7 @@ import {
   patchCustomAgent,
 } from '../services/agentService'
 import { useDeleteConfirmation } from './useDeleteConfirmation'
-import { getLocalizedValue } from '../utils/agentHelpers'
+import { orderCustomAgents } from '../utils/listOrdering'
 
 interface UseAgentsResult {
   agents: AgentTemplate[]
@@ -79,19 +79,9 @@ export const useAgents = ({
 
       const customAgentsList = await getCustomAgents(appState)
 
-      const sortedAgents = [...customAgentsList].sort((a, b) => {
-        const nameA = getLocalizedValue(
-          a.name,
-          appState.contentLanguage
-        ).toLowerCase()
-        const nameB = getLocalizedValue(
-          b.name,
-          appState.contentLanguage
-        ).toLowerCase()
-        return nameA.localeCompare(nameB)
-      })
-
-      setCustomAgents(sortedAgents)
+      setCustomAgents(
+        orderCustomAgents(customAgentsList, appState.contentLanguage)
+      )
     } catch (err) {
       const errorMessage = formatApiError(err, 'Failed to load custom agents')
       setCustomAgentsError(errorMessage)

@@ -6,6 +6,7 @@ import { useAppState } from '../../contexts/AppStateContext'
 import { getLocalizedValue } from '../../utils/agentHelpers'
 import AgentCard from './AgentCard'
 import { AgentIcon } from '../shared/AgentIcon'
+import { addAgentFromTemplateAction } from './templateActions'
 
 interface PredefinedAgentCardProps extends AgentCardBaseProps {
   agent: AgentTemplate
@@ -13,7 +14,7 @@ interface PredefinedAgentCardProps extends AgentCardBaseProps {
 }
 
 const PredefinedAgentCard = memo(
-  ({ agent, onAddAgent }: PredefinedAgentCardProps) => {
+  ({ agent, onAddAgent, canManage = true }: PredefinedAgentCardProps) => {
     const appState = useAppState()
     const { t } = useTranslation()
 
@@ -36,20 +37,10 @@ const PredefinedAgentCard = memo(
         tags={agent.tags}
         enabled={agent.enabled}
         className="predefined-agent-card"
-        onClick={() => onAddAgent(agent.id)}
+        onClick={canManage ? () => onAddAgent(agent.id) : undefined}
         showStatusDot={true}
-        actions={[
-          {
-            icon: 'pi pi-plus',
-            label: t('add_agent', 'Add Agent'),
-            onClick: () => onAddAgent(agent.id),
-            disabled: !agent.enabled,
-            title: !agent.enabled
-              ? t('template_not_enabled', 'This template is not enabled')
-              : undefined,
-            className: 'add-agent-button',
-          },
-        ]}
+        canManage={canManage}
+        actions={[addAgentFromTemplateAction(t, agent, onAddAgent)]}
       />
     )
   }

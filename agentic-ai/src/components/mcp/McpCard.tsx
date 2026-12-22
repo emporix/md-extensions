@@ -15,6 +15,7 @@ const McpCard = ({
   onToggleActive,
   onConfigure,
   onRemove,
+  canManage = true,
 }: McpCardProps) => {
   const { t } = useTranslation()
   const { enabled: enabledToolCount } = getDynamicMcpToolCounts(mcpServer)
@@ -31,6 +32,7 @@ const McpCard = ({
       badge={getMcpServerBadgeLabel(t, mcpServer)}
       enabled={mcpServer.enabled}
       onToggleActive={onToggleActive}
+      canManage={canManage}
       switchDisabled={cannotEnable}
       switchDisabledTitle={
         cannotEnable ? t('mcp_validation_enabled_tool_required') : undefined
@@ -51,6 +53,7 @@ const McpCard = ({
             ? t('cannot_delete_active_mcp')
             : t('remove_mcp'),
           className: 'remove-button',
+          requiresManage: true,
         },
       ]}
       onClick={() => onConfigure(mcpServer)}

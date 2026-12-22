@@ -12,7 +12,7 @@ import { Message } from 'primereact/message'
 import { ProgressSpinner } from 'primereact/progressspinner'
 import { Tool } from '../../types/Tool'
 import { useAppState } from '../../contexts/AppStateContext'
-import { getTool, getTools } from '../../services/toolsService'
+import { getTool, getTools, patchTool } from '../../services/toolsService'
 import { getEntityLoadErrorMessage } from '../../utils/errorHelpers'
 import { getCustomAgents } from '../../services/agentService'
 import { hasConversations } from '../../services/conversationsService'
@@ -27,11 +27,17 @@ import { countTeamsToolsForTeam } from '../../utils/teamsRoutingHelpers'
 import { countSlackToolsForTeam } from '../../utils/slackRoutingHelpers'
 import { isCommunicationNativeToolType } from '../../utils/communicationRoutingHelpers'
 import { useToolConfig } from '../../hooks/useToolConfig'
+import { useListReturnSearch } from '../../hooks/useListQuery'
 import { useFeatureToggles } from '../../contexts/FeatureTogglesContext'
 import { ToolGeneralSection } from './ToolGeneralSection'
 import { ToolRequiredMark } from './ToolRequiredMark'
 import { ToolDetailSection } from './ToolDetailSection'
-import { DetailStatusDot } from '../shared/DetailStatusDot'
+import StatusSwitch from '../shared/StatusSwitch'
+import ReadOnlyForm from '../shared/ReadOnlyForm'
+import { ConfirmDialog } from '../shared/ConfirmDialog'
+import { useCanManageAi } from '../../hooks/useCanManageAi'
+import { useDetailEnableToggle } from '../../hooks/useDetailEnableToggle'
+import { enabledPatch } from '../../utils/enableToggle'
 import { SlackToolSection } from './SlackToolSection'
 import { SlackInstallSection } from './SlackInstallSection'
 import { TeamsToolSection } from './TeamsToolSection'
@@ -61,6 +67,7 @@ const ToolDetailPage: React.FC = () => {
   const appState = useAppState()
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const listReturnSearch = useListReturnSearch()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const { showSuccess, showError } = useToast()
@@ -70,6 +77,11 @@ const ToolDetailPage: React.FC = () => {
   const createToolSeededRef = useRef(false)
 
   const [tool, setTool] = useState<Tool | null>(null)
+  const [enabledOverride, setEnabledOverride] = useState<boolean>()
+
+  useEffect(() => {
+    setEnabledOverride(undefined)
+  }, [tool])
   const [availableAgents, setAvailableAgents] = useState<CustomAgent[]>([])
   const [allTools, setAllTools] = useState<Tool[]>([])
   const [loading, setLoading] = useState(true)
@@ -142,8 +154,8 @@ const ToolDetailPage: React.FC = () => {
   }, [appState, isCreating, t, toolId])
 
   const handleNavigateBack = useCallback(() => {
-    navigate('/tools')
-  }, [navigate])
+    void navigate({ pathname: '/tools', search: listReturnSearch })
+  }, [listReturnSearch, navigate])
 
   const handleSaveSuccess = useCallback(
     async (savedToolId?: string) => {
@@ -153,7 +165,13 @@ const ToolDetailPage: React.FC = () => {
       }
 
       if (isCreating) {
-        navigate(`/tools/${encodeURIComponent(id)}/edit`, { replace: true })
+        void navigate(
+          {
+            pathname: `/tools/${encodeURIComponent(id)}/edit`,
+            search: listReturnSearch,
+          },
+          { replace: true }
+        )
         return
       }
 
@@ -164,7 +182,7 @@ const ToolDetailPage: React.FC = () => {
         console.error(err)
       }
     },
-    [appState, isCreating, navigate]
+    [appState, isCreating, listReturnSearch, navigate]
   )
 
   const {
@@ -201,6 +219,22 @@ const ToolDetailPage: React.FC = () => {
     isCreating,
     onSave: handleSaveSuccess,
     onAgentsUpdated: setAvailableAgents,
+    enabledOverride,
+  })
+
+  const canManage = useCanManageAi()
+  const toolEnabled = enabledOverride ?? tool?.enabled ?? true
+  const persistedToolId = tool?.id ?? ''
+  const patchToolEnabled = useCallback(
+    (enabled: boolean, force: boolean) =>
+      patchTool(appState, persistedToolId, enabledPatch(enabled), force),
+    [appState, persistedToolId]
+  )
+  const enableToggle = useDetailEnableToggle({
+    enabled: toolEnabled,
+    onEnabledChange: setEnabledOverride,
+    patch: patchToolEnabled,
+    allowForce: true,
   })
 
   const { toggles, loading: togglesLoading } = useFeatureToggles()
@@ -696,8 +730,17 @@ const ToolDetailPage: React.FC = () => {
                     {toolDisplayName}
                   </span>
                 </span>
-                <DetailStatusDot enabled={tool.enabled ?? true} />
               </h1>
+              {!isCreating && (
+                <StatusSwitch
+                  className="detail-enable-switch"
+                  testId="toolDetail-enableSwitch"
+                  enabled={toolEnabled}
+                  canManage={canManage}
+                  disabled={enableToggle.toggling}
+                  onToggle={(enabled) => void enableToggle.toggle(enabled)}
+                />
+              )}
             </div>
             <p className="tool-detail-subtitle">{t('tool_detail_subtitle')}</p>
           </div>
@@ -707,7 +750,11 @@ const ToolDetailPage: React.FC = () => {
               label={t('save')}
               className="tool-detail-save-btn"
               onClick={() => handleSave()}
-              disabled={saving || !isFormValid || !isDirty}
+              disabled={!canManage || saving || !isFormValid || !isDirty}
+              tooltip={
+                canManage ? undefined : t('read_only_manage_scope_required')
+              }
+              tooltipOptions={{ showOnDisabled: true, position: 'bottom' }}
               loading={saving}
             />
           </div>
@@ -735,7 +782,25 @@ const ToolDetailPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="tool-detail-content">{renderTabContent()}</div>
+      <div className="tool-detail-content">
+        {activeTab === 'conversations' ? (
+          renderTabContent()
+        ) : (
+          <ReadOnlyForm id="toolDetail" readOnly={!canManage}>
+            {renderTabContent()}
+          </ReadOnlyForm>
+        )}
+      </div>
+
+      <ConfirmDialog
+        visible={enableToggle.forceConfirmVisible}
+        title={t('force_disable_tool')}
+        message={t('force_disable_tool_message')}
+        onConfirm={() => void enableToggle.confirmForce()}
+        onHide={enableToggle.cancelForce}
+        confirmLabel={t('force_disable')}
+        severity="warning"
+      />
     </div>
   )
 }

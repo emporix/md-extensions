@@ -1246,6 +1246,37 @@ const TRANSLATIONS_DE = {
   routable_agents_limit:
     'Der AI-Assistent berücksichtigt höchstens {{max}} Agenten pro Frage. Weitere Agenten werden in ID-Reihenfolge ausgelassen.',
   routable_agents_any_user: 'Alle Benutzer',
+  // AI lists: quick search, cards/table view, read-only mode
+  list_search_placeholder: 'Nach Name, ID, Beschreibung oder Tag suchen',
+  list_cards_view: 'Kacheln',
+  list_table_view: 'Tabelle',
+  list_no_results: 'Keine Einträge entsprechen Ihrer Suche.',
+  list_clear_search: 'Suche zurücksetzen',
+  list_table_empty: 'Keine Einträge entsprechen den Filtern.',
+  list_column_id: 'ID',
+  list_column_actions: 'Aktionen',
+  list_filter_by_name: 'Nach Name filtern',
+  list_filter_by_id: 'Nach ID filtern',
+  list_filter_by_tag: 'Nach Tag filtern',
+  list_filter_by_url: 'Nach URL filtern',
+  list_filter_by_client_id: 'Nach Client-ID filtern',
+  list_select_type: 'Typ auswählen',
+  // AI Agents filter panel
+  agent_filters_title: 'Filter',
+  agent_filters_count: '{{shown}} / {{total}} Agenten',
+  agent_filters_reset: 'Filter zurücksetzen',
+  agent_filters_template: 'Vorlage',
+  agent_filters_select_all: 'Alle auswählen',
+  agent_filters_reset_group: 'Zurücksetzen',
+  list_no_results_filters:
+    'Keine Einträge entsprechen Ihrer Suche und den Filtern.',
+  list_clear_search_filters: 'Suche und Filter zurücksetzen',
+  read_only_manage_scope_required:
+    'Für diese Änderung benötigen Sie die Berechtigung ai.agent_manage.',
+  detail_status_activated: 'Aktiviert.',
+  detail_status_deactivated: 'Deaktiviert.',
+  detail_status_change_failed:
+    'Status konnte nicht geändert werden: {{message}}',
   'global.pagination': 'Zeige {first} bis {last} von {totalRecords} Einträgen',
 }
 

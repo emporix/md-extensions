@@ -14,6 +14,8 @@ interface UseMcpConfigProps {
   mcpServer: McpServer | null
   isCreating: boolean
   onSave: (savedId: string) => void
+  /** Enabled value set on the detail page since load; Save sends it. */
+  enabledOverride?: boolean
 }
 
 interface McpConfigState {
@@ -31,6 +33,7 @@ export const useMcpConfig = ({
   mcpServer,
   isCreating,
   onSave,
+  enabledOverride,
 }: UseMcpConfigProps) => {
   const appState = useAppState()
   const { t } = useTranslation()
@@ -100,7 +103,7 @@ export const useMcpConfig = ({
       id: state.mcpServerId,
       name: state.mcpServerName,
       transport: state.transport,
-      enabled: mcpServer.enabled ?? true,
+      enabled: enabledOverride ?? mcpServer.enabled ?? true,
       config: {
         url: state.url,
         authorizationHeaderName: state.authorizationHeaderName.trim()
@@ -131,6 +134,7 @@ export const useMcpConfig = ({
     }
   }, [
     appState,
+    enabledOverride,
     isCreating,
     isFormValid,
     mcpServer,

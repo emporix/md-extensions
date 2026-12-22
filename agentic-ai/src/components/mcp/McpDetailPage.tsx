@@ -10,14 +10,16 @@ import {
   McpServer,
 } from '../../types/Mcp'
 import { useAppState } from '../../contexts/AppStateContext'
-import { getMcpServer } from '../../services/mcpService'
+import { getMcpServer, patchMcpServer } from '../../services/mcpService'
 import { getEntityLoadErrorMessage } from '../../utils/errorHelpers'
 import {
   createEmptyMcpDraft,
+  getDynamicMcpToolCounts,
   isDynamicMcpServer,
   switchMcpServerType,
 } from '../../utils/mcpHelpers'
 import { useMcpConfig } from '../../hooks/useMcpConfig'
+import { useListReturnSearch } from '../../hooks/useListQuery'
 import { useDynamicMcpConfig } from '../../hooks/useDynamicMcpConfig'
 import { useAppliedGeneration } from '../../contexts/AppliedGenerationContext'
 import { useAgentTokensCatalog } from '../../hooks/useAgentTokensCatalog'
@@ -28,18 +30,29 @@ import { McpGeneralSection } from './McpGeneralSection'
 import { McpConnectionSection } from './McpConnectionSection'
 import { McpDetailSection } from './McpDetailSection'
 import { McpToolsEditor } from './McpToolsEditor'
-import { DetailStatusDot } from '../shared/DetailStatusDot'
+import StatusSwitch from '../shared/StatusSwitch'
+import ReadOnlyForm from '../shared/ReadOnlyForm'
+import { ConfirmDialog } from '../shared/ConfirmDialog'
+import { useCanManageAi } from '../../hooks/useCanManageAi'
+import { useDetailEnableToggle } from '../../hooks/useDetailEnableToggle'
+import { enabledPatch } from '../../utils/enableToggle'
 import { AppliedGenerationProvider } from '../../contexts/AppliedGenerationContext'
 
 const McpDetailContent = () => {
   const appState = useAppState()
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const listReturnSearch = useListReturnSearch()
   const location = useLocation()
   const { mcpServerId } = useParams<{ mcpServerId: string }>()
   const isCreating = location.pathname.endsWith('/add')
 
   const [mcpServer, setMcpServer] = useState<McpServer | null>(null)
+  const [enabledOverride, setEnabledOverride] = useState<boolean>()
+
+  useEffect(() => {
+    setEnabledOverride(undefined)
+  }, [mcpServer])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -116,8 +129,8 @@ const McpDetailContent = () => {
   }, [appState, isCreating, mcpServerId, t])
 
   const handleNavigateBack = useCallback(() => {
-    navigate('/mcp')
-  }, [navigate])
+    void navigate({ pathname: '/mcp', search: listReturnSearch })
+  }, [listReturnSearch, navigate])
 
   const handleSaveSuccess = useCallback(
     async (savedId: string, savedServer?: McpServer) => {
@@ -131,7 +144,13 @@ const McpDetailContent = () => {
       }
 
       if (isCreating) {
-        navigate(`/mcp/${encodeURIComponent(id)}/edit`, { replace: true })
+        void navigate(
+          {
+            pathname: `/mcp/${encodeURIComponent(id)}/edit`,
+            search: listReturnSearch,
+          },
+          { replace: true }
+        )
         return
       }
 
@@ -142,19 +161,41 @@ const McpDetailContent = () => {
         console.error(err)
       }
     },
-    [appState, isCreating, navigate]
+    [appState, isCreating, listReturnSearch, navigate]
   )
 
   const customConfig = useMcpConfig({
     mcpServer: isDynamic ? null : mcpServer,
     isCreating,
     onSave: handleSaveSuccess,
+    enabledOverride,
   })
 
   const dynamicConfig = useDynamicMcpConfig({
     mcpServer: isDynamic ? mcpServer : null,
     isCreating,
     onSave: handleSaveSuccess,
+    enabledOverride,
+  })
+
+  const canManage = useCanManageAi()
+  const mcpEnabled = enabledOverride ?? mcpServer?.enabled ?? true
+  const cannotEnable =
+    !!mcpServer &&
+    isDynamic &&
+    !mcpEnabled &&
+    getDynamicMcpToolCounts(mcpServer).enabled === 0
+  const persistedMcpId = mcpServer?.id ?? ''
+  const patchMcpEnabled = useCallback(
+    (enabled: boolean, force: boolean) =>
+      patchMcpServer(appState, persistedMcpId, enabledPatch(enabled), force),
+    [appState, persistedMcpId]
+  )
+  const enableToggle = useDetailEnableToggle({
+    enabled: mcpEnabled,
+    onEnabledChange: setEnabledOverride,
+    patch: patchMcpEnabled,
+    allowForce: true,
   })
 
   const handleMcpTypeChange = useCallback(
@@ -300,8 +341,22 @@ const McpDetailContent = () => {
                     {mcpServerDisplayName}
                   </span>
                 </span>
-                <DetailStatusDot enabled={mcpServer.enabled ?? true} />
               </h1>
+              {!isCreating && (
+                <StatusSwitch
+                  className="detail-enable-switch"
+                  testId="mcpDetail-enableSwitch"
+                  enabled={mcpEnabled}
+                  canManage={canManage}
+                  disabled={enableToggle.toggling || cannotEnable}
+                  disabledTitle={
+                    cannotEnable
+                      ? t('mcp_validation_enabled_tool_required')
+                      : undefined
+                  }
+                  onToggle={(enabled) => void enableToggle.toggle(enabled)}
+                />
+              )}
             </div>
             <p className="mcp-detail-subtitle">{t('mcp_detail_subtitle')}</p>
           </div>
@@ -311,7 +366,11 @@ const McpDetailContent = () => {
               label={t('save')}
               className="mcp-detail-save-btn"
               onClick={() => handleSave()}
-              disabled={saving || !isFormValid || !isDirty}
+              disabled={!canManage || saving || !isFormValid || !isDirty}
+              tooltip={
+                canManage ? undefined : t('read_only_manage_scope_required')
+              }
+              tooltipOptions={{ showOnDisabled: true, position: 'bottom' }}
               loading={saving}
             />
           </div>
@@ -319,69 +378,81 @@ const McpDetailContent = () => {
       </div>
 
       <div className="mcp-detail-content">
-        <McpDetailSection titleKey="general">
-          <McpGeneralSection
-            mcpServerId={generalState.mcpServerId}
-            mcpServerName={generalState.mcpServerName}
-            mcpServerType={mcpServerType}
-            transport={
-              isCreating || typeSelected
-                ? isDynamic
-                  ? CustomMcpServerTransportType.STREAMABLE_HTTP
-                  : customConfig.state.transport
-                : undefined
-            }
-            isEditing={!isCreating && !!mcpServer.id}
-            hostingEnabled={toggles.emporixHosting}
-            optionsReady={!togglesLoading}
-            transportDisabled={isDynamic}
-            onIdChange={handleIdChange}
-            onNameChange={handleNameChange}
-            onMcpServerTypeChange={handleMcpTypeChange}
-            onTransportChange={handleTransportChange}
-          />
-        </McpDetailSection>
+        <ReadOnlyForm id="mcpDetail" readOnly={!canManage}>
+          <McpDetailSection titleKey="general">
+            <McpGeneralSection
+              mcpServerId={generalState.mcpServerId}
+              mcpServerName={generalState.mcpServerName}
+              mcpServerType={mcpServerType}
+              transport={
+                isCreating || typeSelected
+                  ? isDynamic
+                    ? CustomMcpServerTransportType.STREAMABLE_HTTP
+                    : customConfig.state.transport
+                  : undefined
+              }
+              isEditing={!isCreating && !!mcpServer.id}
+              hostingEnabled={toggles.emporixHosting}
+              optionsReady={!togglesLoading}
+              transportDisabled={isDynamic}
+              onIdChange={handleIdChange}
+              onNameChange={handleNameChange}
+              onMcpServerTypeChange={handleMcpTypeChange}
+              onTransportChange={handleTransportChange}
+            />
+          </McpDetailSection>
 
-        {typeSelected &&
-          (isDynamic ? (
-            <McpDetailSection
-              titleKey="mcp_tools"
-              descriptionKey="mcp_tools_autopopulate_hint"
-              plain
-            >
-              <McpToolsEditor
-                tools={dynamicConfig.state.tools}
-                isCreating={isCreating}
-                functions={functions}
-                functionsLoading={functionsLoading}
-                functionsLoadError={functionsLoadError}
-                featureDisabled={featureDisabled}
-                onRefreshFunctions={refreshFunctions}
-                scopes={scopes}
-                scopesLoading={scopesLoading}
-                scopesLoadError={scopesLoadError}
-                onToolChange={dynamicConfig.updateTool}
-                onAddTool={dynamicConfig.addTool}
-                onRemoveTool={dynamicConfig.removeTool}
-              />
-            </McpDetailSection>
-          ) : (
-            <McpDetailSection titleKey="connection">
-              <McpConnectionSection
-                url={customConfig.state.url}
-                authorizationHeaderName={
-                  customConfig.state.authorizationHeaderName
-                }
-                authorizationHeaderToken={
-                  customConfig.state.authorizationHeaderToken
-                }
-                tokens={catalogTokens}
-                tokensLoading={tokensLoading}
-                onFieldChange={customConfig.updateField}
-              />
-            </McpDetailSection>
-          ))}
+          {typeSelected &&
+            (isDynamic ? (
+              <McpDetailSection
+                titleKey="mcp_tools"
+                descriptionKey="mcp_tools_autopopulate_hint"
+                plain
+              >
+                <McpToolsEditor
+                  tools={dynamicConfig.state.tools}
+                  isCreating={isCreating}
+                  functions={functions}
+                  functionsLoading={functionsLoading}
+                  functionsLoadError={functionsLoadError}
+                  featureDisabled={featureDisabled}
+                  onRefreshFunctions={refreshFunctions}
+                  scopes={scopes}
+                  scopesLoading={scopesLoading}
+                  scopesLoadError={scopesLoadError}
+                  onToolChange={dynamicConfig.updateTool}
+                  onAddTool={dynamicConfig.addTool}
+                  onRemoveTool={dynamicConfig.removeTool}
+                />
+              </McpDetailSection>
+            ) : (
+              <McpDetailSection titleKey="connection">
+                <McpConnectionSection
+                  url={customConfig.state.url}
+                  authorizationHeaderName={
+                    customConfig.state.authorizationHeaderName
+                  }
+                  authorizationHeaderToken={
+                    customConfig.state.authorizationHeaderToken
+                  }
+                  tokens={catalogTokens}
+                  tokensLoading={tokensLoading}
+                  onFieldChange={customConfig.updateField}
+                />
+              </McpDetailSection>
+            ))}
+        </ReadOnlyForm>
       </div>
+
+      <ConfirmDialog
+        visible={enableToggle.forceConfirmVisible}
+        title={t('force_disable_mcp')}
+        message={t('force_disable_mcp_message')}
+        onConfirm={() => void enableToggle.confirmForce()}
+        onHide={enableToggle.cancelForce}
+        confirmLabel={t('force_disable')}
+        severity="warning"
+      />
     </div>
   )
 }

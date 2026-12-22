@@ -1,0 +1,204 @@
+/* ========================================
+   AI lists: quick search, cards/table switch, table, no results
+   (matches the Cloud Functions list in hosting-md-extension)
+   ======================================== */
+
+/* One row: [section title] [quick search] … [cards/table switch] [actions] */
+.ai-list-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-lg, 1rem);
+  margin-bottom: var(--space-lg, 1rem);
+}
+
+.ai-list-toolbar .section-title {
+  margin: 0;
+}
+
+.ai-list-toolbar-trailing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.ai-list-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm, 0.5rem);
+  height: 2.5rem;
+  min-width: 16rem;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg, 8px);
+  background: var(--bg-primary, #ffffff);
+}
+
+.ai-list-search:focus-within {
+  border-color: var(--color-blue-300);
+  box-shadow: 0 0 0 3px rgba(59, 115, 187, 0.12);
+}
+
+.ai-list-search .pi-search {
+  color: var(--text-disabled);
+  font-size: var(--font-size-sm);
+  flex-shrink: 0;
+}
+
+.ai-list-search .p-inputtext {
+  width: 18rem;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ai-list-search .p-inputtext:enabled:focus {
+  box-shadow: none;
+}
+
+.ai-list-view-switcher.p-selectbutton
+  .p-button:not(.p-highlight):not(:disabled),
+.ai-list-view-switcher.p-selectbutton
+  .p-button:not(.p-highlight):not(:disabled):hover {
+  background-color: transparent;
+  border-color: var(--color-blue-500);
+  color: var(--color-blue-500);
+}
+
+.ai-list-view-switcher.p-selectbutton .p-button.p-highlight,
+.ai-list-view-switcher.p-selectbutton .p-button.p-highlight:hover {
+  background: var(--color-blue-500);
+  border-color: var(--color-blue-500);
+  color: #ffffff;
+}
+
+.ai-list-view-switcher.p-selectbutton.p-selectbutton-small .p-button {
+  height: 2rem;
+}
+
+.ai-list-view-switcher-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ai-list-no-results {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm, 0.5rem);
+  padding: 2.5rem 1rem;
+  border: 1px dashed var(--border-light);
+  border-radius: 12px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.ai-list-no-results .pi-search {
+  font-size: 1.5rem;
+  color: var(--text-disabled);
+}
+
+.ai-list-no-results p {
+  margin: 0;
+}
+
+.ai-list-table-container {
+  margin-top: 0;
+}
+
+/* Read-only status in the table: the detail pages' former status dot with the Active / Inactive label. */
+.ai-list-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ai-list-status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ai-list-status-dot--enabled {
+  background-color: var(--color-md-green);
+}
+
+.ai-list-status-dot--disabled {
+  background-color: var(--color-md-red);
+}
+
+.ai-list-status-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+/*
+ * The enable switch in the row actions: smaller than the card and detail switch (2.5rem x 1.5rem).
+ * InputSwitch.css sets the switch with !important, so these do too. Its width is ACTION_TOGGLE_REM in
+ * src/utils/listViewHelpers.ts, which sizes the actions column; change both together.
+ */
+.ai-list-row-switch .p-inputswitch {
+  width: 2.125rem !important;
+  height: 1.25rem !important;
+}
+
+.ai-list-row-switch .p-inputswitch .p-inputswitch-slider:before {
+  width: 0.75rem !important;
+  height: 0.75rem !important;
+  left: 0.1875rem !important;
+  margin-top: -0.375rem !important;
+}
+
+.ai-list-row-switch
+  .p-inputswitch.p-inputswitch-checked
+  .p-inputswitch-slider:before {
+  transform: translateX(0.875rem);
+}
+
+/* Keeps the switch in line on rows with fewer actions. */
+.ai-list-action-spacer {
+  flex-shrink: 0;
+}
+
+/* Row actions stay together at the right edge, as in the MD tables (TableActions). */
+.ai-list-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+/* The card rules push Export and Remove to the far side of the card; not in a table cell. */
+.ai-list-row-actions > .text-button {
+  margin-left: 0;
+}
+
+.ai-list-col-actions {
+  white-space: nowrap;
+}
+
+.ai-list-datatable th.ai-list-col-actions .p-column-header-content {
+  justify-content: flex-end;
+}
+
+/* An empty filter dropdown shows no clear icon, so its placeholder may use that space. */
+.ai-list-datatable
+  .p-dropdown-clearable:not(.p-inputwrapper-filled)
+  .p-dropdown-label {
+  padding-right: 0.75rem;
+}
+
+@media (max-width: 768px) {
+  .ai-list-search,
+  .ai-list-search .p-inputtext {
+    min-width: 0;
+    width: 100%;
+  }
+}

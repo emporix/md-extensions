@@ -78,4 +78,6 @@ export interface McpCardProps {
   ) => void | Promise<void>
   onConfigure: (mcpServer: McpServer) => void
   onRemove: (mcpServerId: string) => void
+  /** False shows the card read-only (no `ai.agent_manage`). */
+  canManage?: boolean
 }

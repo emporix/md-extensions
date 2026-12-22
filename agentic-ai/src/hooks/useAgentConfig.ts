@@ -59,6 +59,8 @@ interface UseAgentConfigProps {
   agent: CustomAgent | null
   availableTools: Tool[]
   onSave: (agent: CustomAgent) => void
+  /** Enabled value set on the detail page since load; Save sends it. */
+  enabledOverride?: boolean
 }
 
 interface AgentCollaboration {
@@ -107,6 +109,7 @@ export const useAgentConfig = ({
   agent,
   availableTools,
   onSave,
+  enabledOverride,
 }: UseAgentConfigProps) => {
   const appState = useAppState()
   const { t } = useTranslation()
@@ -383,7 +386,7 @@ export const useAgentConfig = ({
         mcpServers: state.mcpServers || [],
         nativeTools: state.nativeTools || [],
         agentCollaborations: getValidCollaborations(state.agentCollaborations),
-        enabled: agent.enabled || false,
+        enabled: enabledOverride ?? (agent.enabled || false),
         type: agent.type,
         metadata,
         icon: state.selectedIcon,
@@ -392,7 +395,7 @@ export const useAgentConfig = ({
         ...agentSaveMixins(agent.mixins),
       } as CustomAgent
     },
-    [agent, state, availableTools]
+    [agent, state, availableTools, enabledOverride]
   )
 
   const handleSave = useCallback(

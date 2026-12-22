@@ -18,6 +18,7 @@ export interface AgentCardProps {
   switchDisabled?: boolean
   children?: React.ReactNode
   showStatusDot?: boolean
+  canManage?: boolean
 }
 
 const AgentCard: React.FC<AgentCardProps> = ({
@@ -34,6 +35,7 @@ const AgentCard: React.FC<AgentCardProps> = ({
   switchDisabled = false,
   children,
   showStatusDot = false,
+  canManage = true,
 }) => {
   // Render tags as Badges for agent-specific styling
   const renderTagBadges = () => {
@@ -62,6 +64,7 @@ const AgentCard: React.FC<AgentCardProps> = ({
       switchDisabled={switchDisabled}
       contentBadges={renderTagBadges()}
       showStatusDot={showStatusDot}
+      canManage={canManage}
     >
       {children}
     </BaseCard>

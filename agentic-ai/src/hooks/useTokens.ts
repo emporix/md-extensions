@@ -8,6 +8,7 @@ import {
   upsertToken as upsertTokenApi,
   getTokens,
 } from '../services/tokensService'
+import { orderTokens } from '../utils/listOrdering'
 import { useDeleteConfirmation } from './useDeleteConfirmation'
 import { useUpsertItem } from './useUpsertItem'
 
@@ -49,7 +50,7 @@ export const useTokens = () => {
       setLoading(true)
       setError(null)
       const fetchedTokens = await getTokens(appState)
-      setTokens(fetchedTokens)
+      setTokens(orderTokens(fetchedTokens))
     } catch (err) {
       const message = formatApiError(err, t('error_loading_tokens'))
       setError(message)

@@ -9,6 +9,7 @@ import {
   upsertMcpServer as upsertMcpServerApi,
   patchMcpServer,
 } from '../services/mcpService'
+import { orderMcpServers } from '../utils/listOrdering'
 import { useDeleteConfirmation } from './useDeleteConfirmation'
 import { useUpsertItem } from './useUpsertItem'
 import { useToast } from '../contexts/ToastContext'
@@ -60,10 +61,7 @@ export const useMcp = () => {
       setLoading(true)
       setError(null)
       const fetchedMcpServers = await getMcpServers(appState)
-      const sortedMcpServers = [...fetchedMcpServers].sort((a, b) =>
-        a.name.toLowerCase().localeCompare(b.name.toLowerCase())
-      )
-      setMcpServers(sortedMcpServers)
+      setMcpServers(orderMcpServers(fetchedMcpServers))
     } catch (err) {
       const message = formatApiError(err, t('failed_to_load_mcp_servers'))
       setError(message)

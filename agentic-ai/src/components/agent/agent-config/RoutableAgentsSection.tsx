@@ -5,6 +5,7 @@ import { Message } from 'primereact/message'
 import { CustomAgent } from '../../../types/Agent'
 import { useAppState } from '../../../contexts/AppStateContext'
 import { getLocalizedValue } from '../../../utils/agentHelpers'
+import { useListReturnSearch } from '../../../hooks/useListQuery'
 import {
   ROUTING_MAX_CANDIDATES,
   routableAgents,
@@ -20,6 +21,8 @@ export const RoutableAgentsSection: React.FC<RoutableAgentsSectionProps> = ({
 }) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  // An agent opened from here keeps the list keys, so Back still returns to the filtered list.
+  const listReturnSearch = useListReturnSearch()
   const { contentLanguage } = useAppState()
   const routable = useMemo(() => routableAgents(agents), [agents])
 
@@ -44,7 +47,10 @@ export const RoutableAgentsSection: React.FC<RoutableAgentsSectionProps> = ({
                 type="button"
                 className="routable-agents-link"
                 onClick={() =>
-                  navigate(`/agents/${encodeURIComponent(agent.id)}/edit`)
+                  void navigate({
+                    pathname: `/agents/${encodeURIComponent(agent.id)}/edit`,
+                    search: listReturnSearch,
+                  })
                 }
               >
                 {getLocalizedValue(agent.name, contentLanguage) || agent.id}
