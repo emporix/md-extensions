@@ -1,55 +1,35 @@
 import { useCallback } from 'react'
+import {
+  getSchemaCall,
+  getSchemaReferenceCall,
+  listSchemaReferencesCall,
+  listSchemasCall,
+} from '@emporix/api-calls/next'
 import { Reference, Schema } from '../../models/Schema.model'
 import { useDashboardContext } from '../../context/Dashboard.context'
-import {
-  getReferenceCall,
-  getReferencesCall,
-  getSchemaCall,
-  getSchemasCall,
-} from '@emporix/api-calls'
 
-/** Lean port of MD `hooks/api/schema` — read calls used by mixins and mixin columns. */
+const isMissingVersion = (version: number): boolean => !Number.isFinite(version)
+
+/**
+ * Read-only slice of the schema API: the pages only render mixin forms, they
+ * never author schemas. The lists read one page, as MD's calls did (the API
+ * pages by 60). Not fetchAll: the total the schema service sends counts every
+ * type, so fetchAll would ask for more pages and, past 60 entries of a type,
+ * read overlapping ones.
+ */
 export const useSchemaApi = () => {
   const { tenant } = useDashboardContext()
 
-  const getReferences = useCallback(
-    (type: string): Promise<Reference[]> => {
-      if (!tenant) {
-        return Promise.reject('No tenant provided')
-      }
-      if (!type) {
-        return Promise.reject('No type provided')
-      }
-      return getReferencesCall(tenant, type)
-    },
-    [tenant]
-  )
-
-  const getReference = useCallback(
-    (id: string, version: number): Promise<Reference> => {
-      if (!tenant) {
-        return Promise.reject('No tenant provided')
-      }
-      if (!id) {
-        return Promise.reject('No id provided')
-      }
-      if (!version) {
-        return Promise.reject('No version provided')
-      }
-      return getReferenceCall(tenant, id, version)
-    },
-    [tenant]
-  )
-
   const getSchemas = useCallback(
-    (type: string): Promise<Schema[]> => {
+    async (type: string): Promise<Schema[]> => {
       if (!tenant) {
-        return Promise.reject('No tenant provided')
+        return Promise.reject(new Error('No tenant'))
       }
       if (!type) {
-        return Promise.reject('No type provided')
+        return Promise.reject(new Error('No type provided'))
       }
-      return getSchemasCall(tenant, type)
+      const { values } = await listSchemasCall({ type }, { tenant })
+      return values as unknown as Schema[]
     },
     [tenant]
   )
@@ -57,23 +37,56 @@ export const useSchemaApi = () => {
   const getSchema = useCallback(
     (id: string, version: number): Promise<Schema> => {
       if (!tenant) {
-        return Promise.reject('No tenant provided')
+        return Promise.reject(new Error('No tenant'))
       }
       if (!id) {
-        return Promise.reject('No id provided')
+        return Promise.reject(new Error('No id provided'))
       }
-      if (!version) {
-        return Promise.reject('No version provided')
+      if (isMissingVersion(version)) {
+        return Promise.reject(new Error('No version provided'))
       }
-      return getSchemaCall(tenant, id, version)
+      return getSchemaCall(
+        id,
+        { version },
+        { tenant }
+      ) as unknown as Promise<Schema>
     },
     [tenant]
   )
 
-  return {
-    getReferences,
-    getReference,
-    getSchemas,
-    getSchema,
-  }
+  const getReferences = useCallback(
+    async (type: string): Promise<Reference[]> => {
+      if (!tenant) {
+        return Promise.reject(new Error('No tenant'))
+      }
+      if (!type) {
+        return Promise.reject(new Error('No type provided'))
+      }
+      const { values } = await listSchemaReferencesCall({ type }, { tenant })
+      return values as unknown as Reference[]
+    },
+    [tenant]
+  )
+
+  const getReference = useCallback(
+    (id: string, version: number): Promise<Reference> => {
+      if (!tenant) {
+        return Promise.reject(new Error('No tenant'))
+      }
+      if (!id) {
+        return Promise.reject(new Error('No id provided'))
+      }
+      if (isMissingVersion(version)) {
+        return Promise.reject(new Error('No version provided'))
+      }
+      return getSchemaReferenceCall(
+        id,
+        { version },
+        { tenant }
+      ) as unknown as Promise<Reference>
+    },
+    [tenant]
+  )
+
+  return { getSchemas, getSchema, getReferences, getReference }
 }

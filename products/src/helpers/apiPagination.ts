@@ -1,6 +1,6 @@
 import type { PaginationProps as DashboardPaginationProps } from '../hooks/usePagination'
 
-/** Subset of DataTable pagination state used by @emporix/api-calls query builders */
+/** Subset of DataTable pagination state that `fromDataTableState` reads */
 export type ApiPaginationProps = {
   currentPage?: number
   rows?: number
@@ -11,12 +11,7 @@ export type ApiPaginationProps = {
   [key: string]: unknown
 }
 
-/** Bridges dashboard DataTable state to @emporix/api-calls pagination params */
-export const toApiPagination = (
-  pagination: Partial<DashboardPaginationProps>
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- bridge to api-calls PaginationProps
-): any => pagination
-
+/** Bridges component-library table state to the dashboard pagination params */
 export const apiPagination = (
   pagination: Partial<ApiPaginationProps>
 ): Partial<DashboardPaginationProps> =>

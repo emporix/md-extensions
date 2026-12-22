@@ -55,7 +55,7 @@ Teams save needs `teamId`, `tenantId`, and at least one allowed operation. Insta
 
 `search`: entity type `customer` or `legal-entity` (default customer), max results integer 1–10 (default 5), optional prompt.
 
-File generator: the agent tool picker always appends a synthetic native tool `file_generator` (type `file`, config `{}`), replacing any `file` tool from the API. It has no settings, saves with an empty config, and its detail page shows only a description (`agentic-ai/src/utils/agentToolsHelpers.ts`, `agentic-ai/src/utils/toolConfigHelpers.ts`, `agentic-ai/src/hooks/useToolConfig.ts`, `agentic-ai/src/components/tool/ToolDetailPage.tsx`). Tests: `agentToolsHelpers.test.ts`, `toolConfigHelpers.test.ts`.
+Built-in tools: the agent tool picker always appends two synthetic native tools (`withBuiltinTools`): `file_generator` (type `file`, "Built-in file generator") and `emporix_documentation` (type `documentation`, "Emporix documentation"; the agent reads the Emporix documentation through the GitBook MCP in `ai-agentic`). Both have config `{}` and replace any tool of the same type from the API. They have no settings, save with an empty config, and their detail page shows only a description (`agentic-ai/src/utils/agentToolsHelpers.ts`, `agentic-ai/src/utils/toolHelpers.ts`, `agentic-ai/src/utils/toolConfigHelpers.ts`, `agentic-ai/src/hooks/useToolConfig.ts`, `agentic-ai/src/components/tool/ToolDetailPage.tsx`). Tests: `agentToolsHelpers.test.ts`, `toolConfigHelpers.test.ts`, `toolHelpers.test.ts`.
 
 ## MCP servers
 

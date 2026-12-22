@@ -642,7 +642,7 @@ export const useToolConfig = ({
       name: state.toolName,
       type: state.toolType,
       config:
-        state.toolType === 'file'
+        state.toolType === 'file' || state.toolType === 'documentation'
           ? toFileToolConfig()
           : state.toolType === 'rag_emporix'
             ? toRagEmporixToolConfig(state.config)

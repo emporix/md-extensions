@@ -8,14 +8,19 @@ import {
 } from './ConfigurationProvider'
 
 const mocks = vi.hoisted(() => ({
-  fetchBasicConfiguration: vi.fn(),
+  listBasicConfigurationsCall: vi.fn(),
+  upsertConfiguration: vi.fn(),
   tenant: 'tenant-a',
   contentLanguage: 'en',
 }))
 
-vi.mock('@emporix/api-calls', () => ({
-  fetchBasicConfiguration: mocks.fetchBasicConfiguration,
-  updateSingleConfiguration: vi.fn(),
+vi.mock('@emporix/api-calls/next', () => ({
+  listBasicConfigurationsCall: mocks.listBasicConfigurationsCall,
+}))
+// The tests answer with a parsed configuration, so parsing passes it through.
+vi.mock('@emporix/api-calls/platform', () => ({
+  parseBasicConfiguration: (configuration: unknown) => configuration,
+  upsertConfiguration: mocks.upsertConfiguration,
 }))
 vi.mock('./Dashboard.context', () => ({
   useDashboardContext: () => ({
@@ -73,7 +78,7 @@ const settle = () =>
 describe('ConfigurationProvider', () => {
   it('is loaded once the configuration of the tenant arrives', async () => {
     const answer = deferred()
-    mocks.fetchBasicConfiguration.mockReturnValue(answer.promise)
+    mocks.listBasicConfigurationsCall.mockReturnValue(answer.promise)
     render(tree())
     expect(state()).toBe('false:0')
 
@@ -85,14 +90,16 @@ describe('ConfigurationProvider', () => {
   it('waits again for a new tenant and ignores a late answer for the old one', async () => {
     const forA = deferred()
     const forB = deferred()
-    mocks.fetchBasicConfiguration
+    mocks.listBasicConfigurationsCall
       .mockReturnValueOnce(forA.promise)
       .mockReturnValueOnce(forB.promise)
     const { rerender } = render(tree())
 
     mocks.tenant = 'tenant-b'
     rerender(tree())
-    expect(mocks.fetchBasicConfiguration).toHaveBeenLastCalledWith('tenant-b')
+    expect(mocks.listBasicConfigurationsCall).toHaveBeenLastCalledWith({
+      tenant: 'tenant-b',
+    })
     expect(state()).toBe('false:0')
 
     await act(async () => forB.resolve(configWithTables(2)))
@@ -103,7 +110,7 @@ describe('ConfigurationProvider', () => {
   })
 
   it('counts a failed request as loaded', async () => {
-    mocks.fetchBasicConfiguration.mockRejectedValue(new Error('offline'))
+    mocks.listBasicConfigurationsCall.mockRejectedValue(new Error('offline'))
     render(tree())
 
     await settle()
@@ -112,7 +119,7 @@ describe('ConfigurationProvider', () => {
   })
 
   it('gives a new tenant no settings when its request fails', async () => {
-    mocks.fetchBasicConfiguration
+    mocks.listBasicConfigurationsCall
       .mockResolvedValueOnce(configWithTables(1))
       .mockRejectedValueOnce(new Error('offline'))
     const { rerender } = render(tree())
@@ -127,7 +134,7 @@ describe('ConfigurationProvider', () => {
   })
 
   it('keeps the settings of the same tenant when a refresh fails', async () => {
-    mocks.fetchBasicConfiguration
+    mocks.listBasicConfigurationsCall
       .mockResolvedValueOnce(configWithTables(1))
       .mockRejectedValueOnce(new Error('offline'))
     const { rerender } = render(tree())
@@ -137,7 +144,55 @@ describe('ConfigurationProvider', () => {
     rerender(tree())
     await settle()
 
-    expect(mocks.fetchBasicConfiguration).toHaveBeenCalledTimes(2)
+    expect(mocks.listBasicConfigurationsCall).toHaveBeenCalledTimes(2)
     expect(state()).toBe('true:1')
+  })
+
+  it('does not reload the old tenant when a table-config save ends after the switch', async () => {
+    const forB = deferred()
+    mocks.listBasicConfigurationsCall
+      .mockResolvedValueOnce(configWithTables(1))
+      .mockReturnValueOnce(forB.promise)
+    let finishSave = () => {}
+    mocks.upsertConfiguration.mockImplementation(
+      () =>
+        new Promise<void>((done) => {
+          finishSave = () => done()
+        })
+    )
+    let save: ReturnType<
+      typeof useConfiguration
+    >['updateTableConfiguration'] = async () => {}
+    const SaveHandle = () => {
+      save = useConfiguration().updateTableConfiguration
+      return null
+    }
+    const withSave = () => (
+      <ConfigurationProvider>
+        <Probe />
+        <SaveHandle />
+      </ConfigurationProvider>
+    )
+    const { rerender } = render(withSave())
+    await settle()
+    expect(state()).toBe('true:1')
+
+    let saved = Promise.resolve()
+    act(() => {
+      saved = save('table-0', { columns: [] } as never)
+    })
+    mocks.tenant = 'tenant-b'
+    rerender(withSave())
+    await act(async () => finishSave())
+    await act(async () => saved)
+    await act(async () => forB.resolve(configWithTables(2)))
+
+    expect(mocks.upsertConfiguration).toHaveBeenCalledWith(
+      'table-0',
+      { value: { columns: [] } },
+      { tenant: 'tenant-a' }
+    )
+    expect(mocks.listBasicConfigurationsCall).toHaveBeenCalledTimes(2)
+    expect(state()).toBe('true:2')
   })
 })

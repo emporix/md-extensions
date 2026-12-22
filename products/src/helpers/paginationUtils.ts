@@ -1,5 +1,5 @@
 import type { PaginationProps, TableFilters } from '../hooks/usePagination'
-import { type PaginatedResponse } from '@emporix/api-calls'
+import { type PaginatedResponse } from '@emporix/api-calls/next'
 
 export const clearFilterValues = (filters: TableFilters): TableFilters => {
   return Object.fromEntries(

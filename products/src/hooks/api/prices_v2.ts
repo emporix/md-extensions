@@ -1,44 +1,26 @@
-import { Price, PriceMatchRequest } from '../../models/Price.model'
 import { useCallback } from 'react'
-import { PaginationProps } from '../usePagination'
-import { useDashboardContext } from '../../context/Dashboard.context'
 import {
-  createPriceV2Call,
-  getPrices,
-  getPricesForProduct,
-  getSinglePrice,
-  matchPricesCall,
-  modifyPrice,
-  removePriceCall,
-  searchPricesCall,
-  type PaginatedResponse,
-} from '@emporix/api-calls'
-import { toApiPagination } from '../../helpers/apiPagination'
+  createPriceCall,
+  deletePriceCall,
+  getPriceCall,
+  listPricesCall,
+  upsertPriceCall,
+  type PriceCreate,
+  type PriceUpsert,
+} from '@emporix/api-calls/next'
+import { Price } from '../../models/Price.model'
+import { useDashboardContext } from '../../context/Dashboard.context'
 
+/** The price calls of the product's prices tab (Price Service v2). */
 export const usePricesApi = () => {
   const { tenant } = useDashboardContext()
 
-  const getPaginatedPrices = useCallback(
-    (
-      priceModelId: string,
-      pagination: Partial<PaginationProps>
-    ): Promise<PaginatedResponse<Price>> => {
-      if (tenant) {
-        return getPrices(tenant, priceModelId, toApiPagination(pagination))
-      } else {
-        return Promise.reject('No tenant provided')
-      }
-    },
-    [tenant]
-  )
-
+  /** The prices of the product: one page, as MD's call read it. */
   const getAllPricesForProduct = useCallback(
-    (productId: string) => {
-      if (tenant) {
-        return getPricesForProduct(tenant, productId)
-      } else {
-        return Promise.reject('No tenant provided')
-      }
+    async (productId: string): Promise<Price[]> => {
+      if (!tenant) return Promise.reject('No tenant provided')
+      const { values } = await listPricesCall({ itemId: productId }, { tenant })
+      return values as unknown as Price[]
     },
     [tenant]
   )
@@ -46,7 +28,9 @@ export const usePricesApi = () => {
   const getPrice = useCallback(
     (priceId: string): Promise<Price> => {
       if (tenant && priceId) {
-        return getSinglePrice(tenant, priceId)
+        return getPriceCall(priceId, undefined, {
+          tenant,
+        }) as unknown as Promise<Price>
       } else {
         return Promise.reject('No tenant or price ID provided')
       }
@@ -54,69 +38,45 @@ export const usePricesApi = () => {
     [tenant]
   )
 
+  /** Replaces the price; resolves to true once the API accepted it. */
   const editPrice = useCallback(
-    (price: Price) => {
-      if (tenant) {
-        return modifyPrice(tenant, price)
-      } else {
-        return Promise.reject('no tenant')
-      }
+    async (price: Price): Promise<boolean> => {
+      if (!tenant) return Promise.reject('no tenant')
+      await upsertPriceCall(
+        price.id as string,
+        price as unknown as PriceUpsert,
+        undefined,
+        { tenant }
+      )
+      return true
     },
     [tenant]
   )
 
-  const searchPrices = useCallback(
-    (itemIds: string[], priceModelId: string | null = null) => {
-      if (tenant) {
-        return searchPricesCall(tenant, itemIds, priceModelId)
-      } else {
-        return Promise.reject('no tenant')
-      }
-    },
-    [tenant]
-  )
-
+  /** Creates the price and resolves to its id. */
   const createPrice = useCallback(
-    (price: Price) => {
-      if (tenant) {
-        return createPriceV2Call(tenant, price)
-      } else {
-        return Promise.reject('no tenant')
-      }
+    (price: Price): Promise<{ id: string }> => {
+      if (!tenant) return Promise.reject('no tenant')
+      return createPriceCall(price as unknown as PriceCreate, { tenant })
     },
     [tenant]
   )
 
+  /** Deletes the price; resolves to true once the API accepted it. */
   const removePrice = useCallback(
-    (priceId: string) => {
-      if (tenant) {
-        return removePriceCall(tenant, priceId)
-      } else {
-        return Promise.reject('no tenant')
-      }
-    },
-    [tenant]
-  )
-
-  const matchPrices = useCallback(
-    (data: PriceMatchRequest) => {
-      if (tenant) {
-        return matchPricesCall(tenant, data)
-      } else {
-        return Promise.reject('no tenant')
-      }
+    async (priceId: string): Promise<boolean> => {
+      if (!tenant) return Promise.reject('no tenant')
+      await deletePriceCall(priceId, { tenant })
+      return true
     },
     [tenant]
   )
 
   return {
     createPrice,
-    getPaginatedPrices,
     getAllPricesForProduct,
     getPrice,
     editPrice,
-    searchPrices,
     removePrice,
-    matchPrices,
   }
 }

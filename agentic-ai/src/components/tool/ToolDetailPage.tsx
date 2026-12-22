@@ -446,6 +446,12 @@ const ToolDetailPage: React.FC = () => {
             {t('file_tool_settings')}
           </p>
         )
+      case 'documentation':
+        return (
+          <p className="tool-detail-section-description">
+            {t('documentation_tool_settings')}
+          </p>
+        )
       case 'search':
         return (
           <SearchToolSection

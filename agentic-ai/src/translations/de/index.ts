@@ -404,6 +404,9 @@ const TRANSLATIONS_DE = {
   file_tool: 'Eingebauter Dateigenerator',
   file_tool_settings:
     'Dieses Tool hat keine Einstellungen. Ein Agent, der es verwendet, kann eine herunterladbare Text-, Quellcode- oder PDF-Datei erstellen.',
+  documentation_tool: 'Emporix-Dokumentation',
+  documentation_tool_settings:
+    'Dieses Tool hat keine Einstellungen. Ein Agent, der es verwendet, kann die Emporix-Dokumentation durchsuchen und lesen, auch Seiten für angemeldete Leser.',
   chat_artifact_download: 'Herunterladen',
   chat_artifact_failed: 'Diese Datei konnte nicht geladen werden.',
   chat_artifact_image_failed: 'Dieses Bild konnte nicht geladen werden.',

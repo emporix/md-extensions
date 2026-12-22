@@ -401,6 +401,9 @@ const TRANSLATIONS_EN = {
   file_tool: 'Built-in file generator',
   file_tool_settings:
     'This tool has no settings. An agent that uses it can create a downloadable text, source, or PDF file.',
+  documentation_tool: 'Emporix documentation',
+  documentation_tool_settings:
+    'This tool has no settings. An agent that uses it can search and read the Emporix documentation, including pages for signed-in readers.',
   chat_artifact_download: 'Download',
   chat_artifact_failed: 'This file could not be loaded.',
   chat_artifact_image_failed: 'This image could not be loaded.',
