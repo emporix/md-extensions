@@ -13,7 +13,7 @@ interface PredefinedAgentCardProps extends AgentCardBaseProps {
 }
 
 const PredefinedAgentCard = memo(
-  ({ agent, onAddAgent }: PredefinedAgentCardProps) => {
+  ({ agent, onAddAgent, canManage = true }: PredefinedAgentCardProps) => {
     const appState = useAppState()
     const { t } = useTranslation()
 
@@ -36,8 +36,9 @@ const PredefinedAgentCard = memo(
         tags={agent.tags}
         enabled={agent.enabled}
         className="predefined-agent-card"
-        onClick={() => onAddAgent(agent.id)}
+        onClick={canManage ? () => onAddAgent(agent.id) : undefined}
         showStatusDot={true}
+        canManage={canManage}
         actions={[
           {
             icon: 'pi pi-plus',
@@ -48,6 +49,7 @@ const PredefinedAgentCard = memo(
               ? t('template_not_enabled', 'This template is not enabled')
               : undefined,
             className: 'add-agent-button',
+            requiresManage: true,
           },
         ]}
       />

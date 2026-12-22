@@ -5,7 +5,11 @@ import { SecondaryButton } from '@emporix/component-library'
 import { Button } from 'primereact/button'
 import { Message } from 'primereact/message'
 import { ProgressSpinner } from 'primereact/progressspinner'
-import { DetailStatusDot } from '../shared/DetailStatusDot'
+import StatusSwitch from '../shared/StatusSwitch'
+import ReadOnlyForm from '../shared/ReadOnlyForm'
+import { useCanManageAi } from '../../hooks/useCanManageAi'
+import { useDetailEnableToggle } from '../../hooks/useDetailEnableToggle'
+import { enabledPatch } from '../../utils/enableToggle'
 import {
   CustomAgent,
   LocalizedString,
@@ -33,12 +37,17 @@ import { useAgentOAuthCatalog } from '../../hooks/useAgentOAuthCatalog'
 import { useLlmModelsCatalog } from '../../hooks/useLlmModelsCatalog'
 import { useCommerceEvents } from '../../hooks/useCommerceEvents'
 import { useMyIamScopes } from '../../hooks/useMyIamScopes'
+import { useListReturnSearch } from '../../hooks/useListQuery'
 import {
   cleanAgentForConfig,
   createEmptyAgent,
   getLocalizedValue,
 } from '../../utils/agentHelpers'
-import { getCustomAgent, getCustomAgents } from '../../services/agentService'
+import {
+  getCustomAgent,
+  getCustomAgents,
+  patchCustomAgent,
+} from '../../services/agentService'
 import { AppliedGenerationProvider } from '../../contexts/AppliedGenerationContext'
 import {
   AI_ASSISTANT_AGENT_ID,
@@ -68,12 +77,18 @@ const AgentDetailContent: React.FC = () => {
   const appState = useAppState()
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const listReturnSearch = useListReturnSearch()
   const location = useLocation()
   const { agentId } = useParams<{ agentId: string }>()
   const { clearAppliedGenerations } = useAppliedGeneration()
   const isCreating = location.pathname.endsWith('/add')
 
   const [agent, setAgent] = useState<CustomAgent | null>(null)
+  const [enabledOverride, setEnabledOverride] = useState<boolean>()
+
+  useEffect(() => {
+    setEnabledOverride(undefined)
+  }, [agent])
   const [availableAgents, setAvailableAgents] = useState<CustomAgent[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -232,8 +247,8 @@ const AgentDetailContent: React.FC = () => {
   const { toggles } = useFeatureToggles()
 
   const handleNavigateBack = useCallback(() => {
-    navigate('/agents')
-  }, [navigate])
+    void navigate({ pathname: '/agents', search: listReturnSearch })
+  }, [listReturnSearch, navigate])
 
   const handleSaveSuccess = useCallback(
     async (savedAgent: CustomAgent) => {
@@ -243,7 +258,13 @@ const AgentDetailContent: React.FC = () => {
       }
 
       if (isCreating) {
-        navigate(`/agents/${encodeURIComponent(id)}/edit`, { replace: true })
+        void navigate(
+          {
+            pathname: `/agents/${encodeURIComponent(id)}/edit`,
+            search: listReturnSearch,
+          },
+          { replace: true }
+        )
         return
       }
 
@@ -255,7 +276,7 @@ const AgentDetailContent: React.FC = () => {
         console.error(err)
       }
     },
-    [appState, isCreating, navigate]
+    [appState, isCreating, listReturnSearch, navigate]
   )
 
   const handleVersionRolledBack = useCallback(async () => {
@@ -297,6 +318,21 @@ const AgentDetailContent: React.FC = () => {
     agent,
     availableTools: catalogTools,
     onSave: handleSaveSuccess,
+    enabledOverride,
+  })
+
+  const canManage = useCanManageAi()
+  const agentEnabled = enabledOverride ?? agent?.enabled ?? true
+  const persistedAgentId = agent?.id ?? ''
+  const patchAgentEnabled = useCallback(
+    (enabled: boolean) =>
+      patchCustomAgent(appState, persistedAgentId, enabledPatch(enabled)),
+    [appState, persistedAgentId]
+  )
+  const enableToggle = useDetailEnableToggle({
+    enabled: agentEnabled,
+    onEnabledChange: setEnabledOverride,
+    patch: patchAgentEnabled,
   })
 
   const isCommerceTriggerSelected =
@@ -459,6 +495,7 @@ const AgentDetailContent: React.FC = () => {
           <AgentVersionsTab
             key={agent?.metadata?.version ?? 'current'}
             agentId={agentId}
+            canManage={canManage}
             onRolledBack={() => {
               void handleVersionRolledBack()
             }}
@@ -549,8 +586,17 @@ const AgentDetailContent: React.FC = () => {
                     {agentDisplayName}
                   </span>
                 </span>
-                <DetailStatusDot enabled={agent.enabled ?? true} />
               </h1>
+              {!isCreating && (
+                <StatusSwitch
+                  className="detail-enable-switch"
+                  testId="agentDetail-enableSwitch"
+                  enabled={agentEnabled}
+                  canManage={canManage}
+                  disabled={enableToggle.toggling}
+                  onToggle={(enabled) => void enableToggle.toggle(enabled)}
+                />
+              )}
             </div>
             <p className="agent-detail-subtitle">
               {t('agent_config_panel_subtitle')}
@@ -565,13 +611,13 @@ const AgentDetailContent: React.FC = () => {
                 onClick={() => {
                   void handleSave()
                 }}
-                disabled={saving || !isFormValid || !isDirty}
+                disabled={!canManage || saving || !isFormValid || !isDirty}
                 loading={saving}
               />
             ) : (
               <AgentSaveWithChangeNote
                 saving={saving}
-                disabled={!isFormValid || !isDirty}
+                disabled={!canManage || !isFormValid || !isDirty}
                 changeNote={saveChangeNote}
                 onChangeNote={setSaveChangeNote}
                 onSave={() => {
@@ -598,12 +644,10 @@ const AgentDetailContent: React.FC = () => {
           {toggles.aiAgentChat ? (
             <SecondaryButton
               className="agent-detail-test-btn"
-              disabled={
-                isCreating || !agent.id?.trim() || agent.enabled === false
-              }
+              disabled={isCreating || !agent.id?.trim() || !agentEnabled}
               onClick={() => {
                 const id = agent.id?.trim()
-                if (!id || agent.enabled === false) {
+                if (!id || !agentEnabled) {
                   return
                 }
                 window.location.href = `${window.location.pathname}#/assistants?${CHAT_AGENT_QUERY_PARAM}=${encodeURIComponent(id)}`
@@ -620,7 +664,13 @@ const AgentDetailContent: React.FC = () => {
         {activeTab !== 'conversations' && (
           <AiGeneratedNotice variant="long" placement="detail" />
         )}
-        {renderTabContent()}
+        {activeTab === 'conversations' || activeTab === 'versions' ? (
+          renderTabContent()
+        ) : (
+          <ReadOnlyForm id="agentDetail" readOnly={!canManage}>
+            {renderTabContent()}
+          </ReadOnlyForm>
+        )}
       </div>
 
       <ConfirmDialog

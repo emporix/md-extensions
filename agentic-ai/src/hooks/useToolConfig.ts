@@ -70,6 +70,8 @@ interface UseToolConfigProps {
   isCreating: boolean
   onSave: (savedToolId?: string, toolType?: string) => void
   onAgentsUpdated?: (agents: CustomAgent[]) => void
+  /** Enabled value set on the detail page since load; Save sends it. */
+  enabledOverride?: boolean
 }
 
 interface ToolConfigState {
@@ -86,6 +88,7 @@ export const useToolConfig = ({
   isCreating,
   onSave,
   onAgentsUpdated,
+  enabledOverride,
 }: UseToolConfigProps) => {
   const appState = useAppState()
   const { t } = useTranslation()
@@ -653,7 +656,7 @@ export const useToolConfig = ({
                 : state.toolType === 'slack'
                   ? toSlackToolConfigForSave(state.config)
                   : state.config,
-      enabled: tool.enabled ?? true,
+      enabled: enabledOverride ?? tool.enabled ?? true,
     }
 
     try {
@@ -691,6 +694,7 @@ export const useToolConfig = ({
     }
   }, [
     appState,
+    enabledOverride,
     isCreating,
     isFormValid,
     onAgentsUpdated,

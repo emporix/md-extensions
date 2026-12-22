@@ -1,6 +1,8 @@
 import { McpServer } from '../types/Mcp'
 import { AppState } from '../types/common'
 import { buildMcpServerUpsertPayload } from '../utils/mcpHelpers'
+import { fetchAllListPages } from '../utils/listPaging'
+import { toServiceError } from '../utils/errorHelpers'
 import { ApiClient } from './apiClient'
 
 const getApiClient = (appState: AppState): ApiClient => new ApiClient(appState)
@@ -10,14 +12,12 @@ export const getMcpServers = async (
 ): Promise<McpServer[]> => {
   try {
     const api = getApiClient(appState)
-    const servers = await api.get<McpServer[]>(
+    return await fetchAllListPages(
+      (path) => api.get<McpServer[]>(path),
       `/ai-service/${appState.tenant}/agentic/mcp-servers`
     )
-    return servers
   } catch (error) {
-    const errorMessage =
-      error instanceof Error ? error.message : 'Failed to load MCP servers'
-    throw new Error(errorMessage)
+    throw toServiceError(error, 'Failed to load MCP servers')
   }
 }
 
@@ -44,9 +44,7 @@ export const upsertMcpServer = async (
     )
     return saved
   } catch (error) {
-    const errorMessage =
-      error instanceof Error ? error.message : 'Failed to save MCP server'
-    throw new Error(errorMessage)
+    throw toServiceError(error, 'Failed to save MCP server')
   }
 }
 
@@ -62,9 +60,7 @@ export const patchMcpServer = async (
     const patched = await api.patch<McpServer>(url, patches)
     return patched
   } catch (error) {
-    const errorMessage =
-      error instanceof Error ? error.message : 'Failed to patch MCP server'
-    throw new Error(errorMessage)
+    throw toServiceError(error, 'Failed to patch MCP server')
   }
 }
 
@@ -78,8 +74,6 @@ export const deleteMcpServer = async (
     const url = `/ai-service/${appState.tenant}/agentic/mcp-servers/${mcpServerId}${force ? '?force=true' : ''}`
     await api.delete(url)
   } catch (error) {
-    const errorMessage =
-      error instanceof Error ? error.message : 'Failed to delete MCP server'
-    throw new Error(errorMessage)
+    throw toServiceError(error, 'Failed to delete MCP server')
   }
 }

@@ -1,0 +1,124 @@
+/* ========================================
+   AI lists: quick search, cards/table switch, table, no results
+   (matches the Cloud Functions list in hosting-md-extension)
+   ======================================== */
+
+.ai-list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  margin-bottom: var(--space-lg, 1rem);
+}
+
+.ai-list-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm, 0.5rem);
+  height: 2.5rem;
+  min-width: 16rem;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg, 8px);
+  background: var(--bg-primary, #ffffff);
+}
+
+.ai-list-search:focus-within {
+  border-color: var(--color-blue-300);
+  box-shadow: 0 0 0 3px rgba(59, 115, 187, 0.12);
+}
+
+.ai-list-search .pi-search {
+  color: var(--text-disabled);
+  font-size: var(--font-size-sm);
+  flex-shrink: 0;
+}
+
+.ai-list-search .p-inputtext {
+  width: 18rem;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ai-list-search .p-inputtext:enabled:focus {
+  box-shadow: none;
+}
+
+.ai-list-view-switcher.p-selectbutton
+  .p-button:not(.p-highlight):not(:disabled),
+.ai-list-view-switcher.p-selectbutton
+  .p-button:not(.p-highlight):not(:disabled):hover {
+  background-color: transparent;
+  border-color: var(--color-blue-500);
+  color: var(--color-blue-500);
+}
+
+.ai-list-view-switcher.p-selectbutton .p-button.p-highlight,
+.ai-list-view-switcher.p-selectbutton .p-button.p-highlight:hover {
+  background: var(--color-blue-500);
+  border-color: var(--color-blue-500);
+  color: #ffffff;
+}
+
+.ai-list-view-switcher.p-selectbutton.p-selectbutton-small .p-button {
+  height: 2rem;
+}
+
+.ai-list-view-switcher-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ai-list-no-results {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm, 0.5rem);
+  padding: 2.5rem 1rem;
+  border: 1px dashed var(--border-light);
+  border-radius: 12px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.ai-list-no-results .pi-search {
+  font-size: 1.5rem;
+  color: var(--text-disabled);
+}
+
+.ai-list-no-results p {
+  margin: 0;
+}
+
+.ai-list-table-container {
+  margin-top: 0;
+}
+
+.ai-list-datatable .ai-list-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ai-list-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ai-list-col-actions {
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .ai-list-search,
+  .ai-list-search .p-inputtext {
+    min-width: 0;
+    width: 100%;
+  }
+}

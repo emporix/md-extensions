@@ -4,12 +4,26 @@ import { useNavigate } from 'react-router'
 import OAuthCard from './OAuthCard'
 import { BasePage } from '../shared/BasePage'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
+import ListSection from '../shared/ListSection'
+import StatusSwitch from '../shared/StatusSwitch'
+import type { ListTableColumn } from '../shared/ListTable'
+import type { CardAction } from '../shared/BaseCard'
+import { useCanManageAi } from '../../hooks/useCanManageAi'
+import { useListQuery } from '../../hooks/useListQuery'
+import {
+  OAUTH_LIST_CONFIG,
+  oauthSearchValues,
+  toOAuthListRow,
+  type OAuthListRow,
+} from '../../utils/aiListConfigs'
 import { OAuth } from '../../types/OAuth'
 import { useOAuths } from '../../hooks/useOAuths'
 
 const OAuthsPage: React.FC = () => {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const canManage = useCanManageAi()
+  const { query, updateQuery, listSearch } = useListQuery(OAUTH_LIST_CONFIG)
   const {
     oauths,
     loading,
@@ -29,14 +43,67 @@ const OAuthsPage: React.FC = () => {
 
   const handleConfigure = useCallback(
     (oauth: OAuth) => {
-      navigate(`/oauth/${oauth.id}/edit`)
+      void navigate({ pathname: `/oauth/${oauth.id}/edit`, search: listSearch })
     },
-    [navigate]
+    [listSearch, navigate]
   )
 
   const handleAddNewOAuth = useCallback(() => {
-    navigate('/oauth/add')
-  }, [navigate])
+    void navigate({ pathname: '/oauth/add', search: listSearch })
+  }, [listSearch, navigate])
+
+  const rowActions = ({ entity: oauth }: OAuthListRow): CardAction[] => [
+    {
+      icon: 'pi pi-cog',
+      label: t('configure'),
+      onClick: () => handleConfigure(oauth),
+      className: 'configure-button',
+    },
+    {
+      icon: 'pi pi-trash',
+      label: t('remove'),
+      onClick: () => removeOAuth(oauth.id),
+      disabled: oauth.enabled !== false,
+      title:
+        oauth.enabled !== false
+          ? t('cannot_delete_active_oauth')
+          : t('remove_oauth'),
+      className: 'remove-button',
+      requiresManage: true,
+    },
+  ]
+
+  const columns: ListTableColumn<OAuthListRow>[] = [
+    {
+      field: 'id',
+      header: t('list_column_id'),
+      filterPlaceholder: t('list_filter_by_id'),
+    },
+    {
+      field: 'url',
+      header: t('url'),
+      filterPlaceholder: t('list_filter_by_url'),
+    },
+    {
+      field: 'clientId',
+      header: t('oauth_client_id'),
+      filterPlaceholder: t('list_filter_by_client_id'),
+    },
+    {
+      field: 'status',
+      header: t('status'),
+      body: (row) => (
+        <StatusSwitch
+          testId={`oauths-status-${row.id}`}
+          enabled={row.status === 'active'}
+          canManage={canManage}
+          onToggle={(enabled) => toggleOAuthActive(row.id, enabled)}
+        />
+      ),
+      optionLabel: (value) => t(value),
+      filterPlaceholder: t('select_status'),
+    },
+  ]
 
   return (
     <BasePage
@@ -45,6 +112,9 @@ const OAuthsPage: React.FC = () => {
       title={t('oauths')}
       addButtonLabel={t('add_new_oauth')}
       onAdd={handleAddNewOAuth}
+      addDisabledTitle={
+        canManage ? undefined : t('read_only_manage_scope_required')
+      }
       deleteConfirmVisible={deleteConfirmVisible}
       deleteConfirmTitle={t('delete_oauth')}
       deleteConfirmMessage={t('delete_oauth_confirmation')}
@@ -52,23 +122,40 @@ const OAuthsPage: React.FC = () => {
       onDeleteCancel={hideDeleteConfirm}
       className="oauths"
     >
-      {oauths.length === 0 ? (
-        <div className="oauths-empty-state">
-          <p>{t('no_oauths')}</p>
-        </div>
-      ) : (
-        <div className="agents-grid">
-          {oauths.map((oauth) => (
-            <OAuthCard
-              key={oauth.id}
-              oauth={oauth}
-              onToggleActive={toggleOAuthActive}
-              onConfigure={handleConfigure}
-              onRemove={removeOAuth}
-            />
-          ))}
-        </div>
-      )}
+      <ListSection
+        id="oauths"
+        items={oauths}
+        searchValues={oauthSearchValues}
+        query={query}
+        onQueryChange={updateQuery}
+        canManage={canManage}
+        emptyState={
+          <div className="oauths-empty-state">
+            <p>{t('no_oauths')}</p>
+          </div>
+        }
+        renderCards={(visibleOAuths) => (
+          <div className="agents-grid">
+            {visibleOAuths.map((oauth) => (
+              <OAuthCard
+                key={oauth.id}
+                oauth={oauth}
+                onToggleActive={toggleOAuthActive}
+                onConfigure={handleConfigure}
+                onRemove={removeOAuth}
+                canManage={canManage}
+              />
+            ))}
+          </div>
+        )}
+        table={{
+          config: OAUTH_LIST_CONFIG,
+          columns,
+          toRow: toOAuthListRow,
+          onRowClick: (row) => handleConfigure(row.entity),
+          rowActions,
+        }}
+      />
 
       <ConfirmDialog
         visible={forceDeleteConfirmVisible}

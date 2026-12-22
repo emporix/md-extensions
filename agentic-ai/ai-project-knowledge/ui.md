@@ -2,7 +2,7 @@
 
 Last scanned: c043b34 (2026-11-02)
 
-Sources: `src/RemoteComponent.tsx`, `src/main.tsx`, `src/App.tsx`, `src/constants/paths.ts`, `src/contexts/AppStateContext.tsx`, `src/contexts/FeatureTogglesContext.tsx`, `src/contexts/IamScopesContext.tsx`, `src/contexts/ToastContext.tsx`, `src/hooks/useMyIamScopes.ts`, `src/hooks/useIamScopes.ts`, `src/hooks/useAgentConfig.ts`, `src/hooks/useToolConfig.ts`, `src/hooks/useMcpConfig.ts`, `src/hooks/useDynamicMcpConfig.ts`, `src/hooks/useTokenConfig.ts`, `src/hooks/useOAuthConfig.ts`, `src/hooks/useReindexJobs.ts`, `src/hooks/useDeleteConfirmation.ts`, `src/utils/validation.ts`, `src/utils/mcpValidationHelpers.ts`, `src/utils/mcpHelpers.ts`, `src/utils/toolConfigHelpers.ts`, `src/utils/agentChatHelpers.ts`, `src/utils/agentTriggerValidationHelpers.ts`, `src/utils/agentFilterDslHelpers.ts`, `src/utils/validateJsonSchema.ts`, `src/utils/constants.ts`, `src/utils/communicationRoutingHelpers.ts`, `src/utils/teamsAppPackageUrl.ts`, `src/services/featureToggleService.ts`, `src/types/Agent.ts`, `src/types/Mcp.ts`, `src/types/Tool.ts`, `src/components/agent/AgentsView.tsx`, `src/components/agent/AgentDetailPage.tsx`, `src/components/agent/CustomAgentCard.tsx`, `src/components/agent/agent-config/TriggersSection.tsx`, `src/components/agent/agent-versions/AgentVersionsTab.tsx`, `src/components/chat/AgentChatPage.tsx`, `src/components/tool/ToolsPage.tsx`, `src/components/tool/ToolDetailPage.tsx`, `src/components/tool/ToolTypeSection.tsx`, `src/components/tool/TeamsInstallCallbackHandler.tsx`, `src/components/token/TokensPage.tsx`, `src/components/oauth/OAuthsPage.tsx`, `src/components/mcp/McpPage.tsx`, `src/components/mcp/McpDetailPage.tsx`, `src/components/mcp/McpTypeSection.tsx`, `src/components/mcp/McpToolInvocationSection.tsx`, `src/components/log/LogsPage.tsx`, `src/components/log/LogDetailsPage.tsx`, `src/components/log/JobDetailsPage.tsx`, `src/components/log/SessionFlowPage.tsx`, `src/components/shared/BasePage.tsx`, `src/components/shared/MetricsPanel.tsx`, `src/components/shared/AnalyzeLogsDialog.tsx`, `src/translations/en/index.ts`
+Sources: `src/RemoteComponent.tsx`, `src/main.tsx`, `src/App.tsx`, `src/constants/paths.ts`, `src/contexts/AppStateContext.tsx`, `src/contexts/FeatureTogglesContext.tsx`, `src/contexts/IamScopesContext.tsx`, `src/contexts/ToastContext.tsx`, `src/hooks/useMyIamScopes.ts`, `src/hooks/useIamScopes.ts`, `src/hooks/useAgentConfig.ts`, `src/hooks/useToolConfig.ts`, `src/hooks/useMcpConfig.ts`, `src/hooks/useDynamicMcpConfig.ts`, `src/hooks/useTokenConfig.ts`, `src/hooks/useOAuthConfig.ts`, `src/hooks/useReindexJobs.ts`, `src/hooks/useDeleteConfirmation.ts`, `src/utils/validation.ts`, `src/utils/mcpValidationHelpers.ts`, `src/utils/mcpHelpers.ts`, `src/utils/toolConfigHelpers.ts`, `src/utils/agentChatHelpers.ts`, `src/utils/agentTriggerValidationHelpers.ts`, `src/utils/agentFilterDslHelpers.ts`, `src/utils/validateJsonSchema.ts`, `src/utils/constants.ts`, `src/utils/communicationRoutingHelpers.ts`, `src/utils/teamsAppPackageUrl.ts`, `src/services/featureToggleService.ts`, `src/types/Agent.ts`, `src/types/Mcp.ts`, `src/types/Tool.ts`, `src/components/agent/AgentsView.tsx`, `src/components/agent/AgentDetailPage.tsx`, `src/components/agent/CustomAgentCard.tsx`, `src/components/agent/agent-config/TriggersSection.tsx`, `src/components/agent/agent-versions/AgentVersionsTab.tsx`, `src/components/chat/AgentChatPage.tsx`, `src/components/tool/ToolsPage.tsx`, `src/components/tool/ToolDetailPage.tsx`, `src/components/tool/ToolTypeSection.tsx`, `src/components/tool/TeamsInstallCallbackHandler.tsx`, `src/components/token/TokensPage.tsx`, `src/components/oauth/OAuthsPage.tsx`, `src/components/mcp/McpPage.tsx`, `src/components/mcp/McpDetailPage.tsx`, `src/components/mcp/McpTypeSection.tsx`, `src/components/mcp/McpToolInvocationSection.tsx`, `src/components/log/LogsPage.tsx`, `src/components/log/LogDetailsPage.tsx`, `src/components/log/JobDetailsPage.tsx`, `src/components/log/SessionFlowPage.tsx`, `src/components/shared/BasePage.tsx`, `src/components/shared/MetricsPanel.tsx`, `src/components/shared/AnalyzeLogsDialog.tsx`, `src/translations/en/index.ts`, `src/components/shared/BaseCard.tsx`, `src/components/shared/ListToolbar.tsx`, `src/components/shared/ListNoResults.tsx`, `src/utils/listPaging.ts`, `src/utils/listViewHelpers.ts`, `src/utils/listOrdering.ts`, `src/utils/listQuery.helpers.ts`, `src/utils/aiListConfigs.ts`, `src/utils/manageAccess.ts`, `src/utils/enableToggle.ts`, `src/hooks/useListQuery.ts`, `src/hooks/useCanManageAi.ts`, `src/hooks/useDetailEnableToggle.ts`, `src/components/shared/ListSection.tsx`, `src/components/shared/ListTable.tsx`, `src/components/shared/StatusSwitch.tsx`, `src/components/shared/ReadOnlyForm.tsx` (COP-6241, 2026-12-22)
 
 Router is a `HashRouter` inside the remote. Paths below are hash paths (`#/agents`), not host browser paths.
 
@@ -42,7 +42,32 @@ Before send, chat may ask to change the agent: customer-only required scopes get
 
 Required-scope choices on the agent form are fixed: `anonymous`, `customer`, `employee`, `integration`. UI copy says anonymous needs no extra chat scope, customer needs `ai.agentexecution_manage_own`, employee and integration need `ai.agentexecution_manage`, and commerce events skip that check. The extension does not enforce those execution scopes itself.
 
+Agents, tools, MCP servers, OAuth clients and tokens are read-only unless the signed-in user's scopes include `ai.agent_manage` (`useCanManageAi`, `canManageAi` in `src/utils/manageAccess.ts`). While the scopes load, or after a failed load, they are read-only too. Read-only lists disable Add, Import, card and table switches, Remove, and template Add agent, with the `read_only_manage_scope_required` title; Configure, Logs, Export, quick search, the view switch, filters and sort still work. Read-only detail pages wrap the form in a disabled `fieldset` (`ReadOnlyForm`, with a notice) and disable the enable switch and Save. Tool reindex is not gated. The API enforces the same scopes.
+
 Commerce-event scope picker uses the signed-in user's scopes, and only while the commerce trigger is selected. Dynamic MCP tools pick required scopes from the tenant scope catalog (`useIamScopes`), not from the signed-in user list.
+
+## AI lists
+
+`/agents`, `/tools`, `/mcp`, `/oauth` and `/tokens` share one list section (`ListSection`): a toolbar with quick search and a cards/table switch, a no-results state with a clear button, cards in a grid, or a PrimeReact table styled like the Logs tables. Lists load every page (`integrations.md` § List paging). Search, filters, sort and paging run in the client over the loaded list.
+
+Cards share the compact `BaseCard`: 40 px icon, two-line description, grid minimum 280 px. An enabled card with a switch gets `card-enabled` (blue-50 background, `#A1BDDC` border). The status label reads Active / Inactive (de: Aktiv / Inaktiv).
+
+Default order is enabled first, then disabled, each group alphabetical (`src/utils/listOrdering.ts`); tokens are alphabetical and templates keep API order.
+
+List state lives in the hash query, the same way as on the Logs page (`src/utils/listQuery.helpers.ts`, `useListQuery`). Changes are written with `replace`. Defaults are left out. The search field keeps its own text and writes `q` after a 250 ms pause in typing (`useSearchInput`): the `HashRouter` commits URL changes as transitions, so a field bound straight to the URL would lose keystrokes. A `q` change made elsewhere (Clear search, Back) replaces the field's text.
+
+| Key | Meaning | Default and fallback |
+|---|---|---|
+| `view` | `table` for the table view | cards; any other value is cards |
+| `q` | quick-search term | none |
+| `f.<field>` | column filter; text contains, or one of the allowed values for status (`active`, `inactive`) and type | none; a value outside the allowed list is dropped |
+| `sort` | `<field>:ASC` or `<field>:DESC` | default order; an unknown field or order falls back |
+| `rows` | 10, 25, 50 or 100 | 10; anything else is 10 |
+| `page` | page number from 1 | 1; a change of `q`, filters, sort or rows goes back to 1 |
+
+Tables use a fixed layout; the actions column gets an explicit width that fits the row with the most actions (`actionsColumnWidth`).
+
+Other query parameters are kept. Opening a detail or add page carries the list keys (`pickListSearch`), and Back on the detail page returns to the same list (`useListReturnSearch`).
 
 ## Routes
 
@@ -50,11 +75,11 @@ Commerce-event scope picker uses the signed-in user's scopes, and only while the
 
 ### `/agents`
 
-List of the tenant's custom agents and visible predefined templates. User can enable or disable, open edit, delete (with a second confirm when the API marks the delete as force), export one agent as a JSON download, import a JSON export, add a template copy, or open a blank agent at `/agents/add`. A card can jump to `#/logs/sessions?agentId=<id>`.
+List of the tenant's custom agents and visible predefined templates. User can enable or disable, open edit, delete (with a second confirm when the API marks the delete as force), export one agent as a JSON download, import a JSON export, add a template copy, or open a blank agent at `/agents/add`. A card can jump to `#/logs/sessions?agentId=<id>`. Quick search covers custom agents and templates; the table view covers custom agents only (§ AI lists).
 
 ### `/agents/add` and `/agents/:agentId/edit`
 
-Create or edit one agent. Save stays disabled until the form is valid and dirty. Create saves immediately. Edit asks for an optional change note. HTTP 409 shows an id-already-exists message. If the API marks the save as disableable, the user can save the same agent disabled.
+Create or edit one agent. Save stays disabled until the form is valid and dirty. Once the agent exists, the header has an enable switch that saves `enabled` at once and keeps unsaved edits; a failure reverts it with an error toast. Create saves immediately. Edit asks for an optional change note. HTTP 409 shows an id-already-exists message. If the API marks the save as disableable, the user can save the same agent disabled.
 
 Tabs: General, Model, Triggers and constraints, Tools, Collaboration. Edit also has Versions (list, diff, rollback by saving that version). Conversations appears only when this agent already has at least one conversation; rows open `#/logs/sessions/:sessionId`.
 
@@ -80,7 +105,7 @@ List tools. Enable or disable (force confirm when the API asks), delete (same fo
 
 ### `/tools/add` and `/tools/:toolId/edit`
 
-Create or edit. Type picker: `slack`, `teams` (flag), `rag_custom`, `rag_emporix`, `search`. Type `file` is not in the picker; an existing file tool still opens a settings note and is treated as valid. Id is sanitized to letters, digits, underscore, hyphen, max 66. One Slack workspace or one Teams team+tenant cannot be reused by another tool.
+Create or edit. An existing tool has a header enable switch that saves at once, like the agent one. Type picker: `slack`, `teams` (flag), `rag_custom`, `rag_emporix`, `search`. Type `file` is not in the picker; an existing file tool still opens a settings note and is treated as valid. Id is sanitized to letters, digits, underscore, hyphen, max 66. One Slack workspace or one Teams team+tenant cannot be reused by another tool.
 
 Slack: team id, bot token on create, at least one allowed operation, install redirect to Slack. Teams: team id, tenant id, allowed operations, install status polling, Graph admin consent, local app package by Vite mode. RAG custom: prompt, max results 1–100, database URL, collection, tokens, embedding model. RAG Emporix: prompt, indexed fields, optional filter fields, embedding provider (Emporix OpenAI, OpenAI, or self-hosted Ollama) with model, dimensions, URL, and token as that provider requires. Search: entity `customer` or `legal-entity`, max results 1–10.
 
@@ -99,6 +124,8 @@ List, add, edit, enable or disable, delete. Force confirms when the API asks. Sa
 ### `/mcp`, `/mcp/add`, `/mcp/:mcpServerId/edit`
 
 List, add, edit, enable or disable, delete. Force confirms when the API asks.
+
+An existing server has a header enable switch that saves at once; it stays disabled while a disabled dynamic server has no enabled tool.
 
 Type `custom`: id, name, URL, transport `sse` or `streamable_http`, optional auth header and token. Type `dynamic` (hosting flag): id, name, transport fixed to `streamable_http`, and at least one tool. An enabled server needs at least one enabled tool. Enabled tools need a name matching `^[A-Za-z0-9_]+$`, unique names, prompt, JSON Schema input, cloud function id, and HTTP method. A helper can draft a tool from a function. The function picker links to host `/administration/hosting`. Hosting functions 403 surfaces as feature disabled. Scopes come from the tenant catalog.
 

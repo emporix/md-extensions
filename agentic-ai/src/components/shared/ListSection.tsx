@@ -1,0 +1,98 @@
+import type { ReactNode } from 'react'
+import ListToolbar from './ListToolbar'
+import ListNoResults from './ListNoResults'
+import ListTable, { type ListTableColumn } from './ListTable'
+import type { CardAction } from './BaseCard'
+import { filterByQuickSearch } from '../../utils/listViewHelpers'
+import type {
+  ListQuery,
+  ListQueryConfig,
+  ListQueryPatch,
+  ListTableRow,
+} from '../../utils/listQuery.helpers'
+
+export type ListSectionTable<T, R extends ListTableRow> = {
+  readonly config: ListQueryConfig
+  readonly columns: readonly ListTableColumn<R>[]
+  readonly toRow: (item: T) => R
+  readonly onRowClick: (row: R) => void
+  readonly rowActions?: (row: R) => CardAction[]
+}
+
+type ListSectionProps<T, R extends ListTableRow> = {
+  readonly id: string
+  readonly items: readonly T[]
+  readonly searchValues: (item: T) => readonly unknown[]
+  readonly query: ListQuery
+  readonly onQueryChange: (patch: ListQueryPatch) => void
+  readonly renderCards: (items: readonly T[]) => ReactNode
+  readonly emptyState: ReactNode
+  readonly canManage: boolean
+  readonly table?: ListSectionTable<T, R>
+  /** False when the page renders one shared toolbar for several sections. */
+  readonly showToolbar?: boolean
+}
+
+/**
+ * One AI list: quick search, the cards/table switch and the matching content.
+ * The quick search applies to cards and table alike; the table adds column
+ * filters, sorting and paging on top. All of it lives in the page URL.
+ */
+const ListSection = <T, R extends ListTableRow>({
+  id,
+  items,
+  searchValues,
+  query,
+  onQueryChange,
+  renderCards,
+  emptyState,
+  canManage,
+  table,
+  showToolbar = true,
+}: ListSectionProps<T, R>) => {
+  const matches = filterByQuickSearch(items, query.search, searchValues)
+
+  const content = () => {
+    if (items.length === 0) {
+      return emptyState
+    }
+    if (matches.length === 0) {
+      return (
+        <ListNoResults id={id} onClear={() => onQueryChange({ search: '' })} />
+      )
+    }
+    if (table && query.view === 'table') {
+      return (
+        <ListTable
+          id={`${id}-table`}
+          rows={matches.map(table.toRow)}
+          columns={table.columns}
+          config={table.config}
+          query={query}
+          onQueryChange={onQueryChange}
+          onRowClick={table.onRowClick}
+          rowActions={table.rowActions}
+          canManage={canManage}
+        />
+      )
+    }
+    return renderCards(matches)
+  }
+
+  return (
+    <>
+      {showToolbar && (
+        <ListToolbar
+          id={id}
+          search={query.search}
+          onSearchChange={(search) => onQueryChange({ search })}
+          view={table ? query.view : undefined}
+          onViewChange={table ? (view) => onQueryChange({ view }) : undefined}
+        />
+      )}
+      {content()}
+    </>
+  )
+}
+
+export default ListSection

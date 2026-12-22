@@ -1,0 +1,182 @@
+import { describe, expect, it } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import '../../translations/i18n'
+import ListSection from './ListSection'
+import {
+  TOOLS_LIST_CONFIG,
+  toToolListRow,
+  toolSearchValues,
+  type ToolListRow,
+} from '../../utils/aiListConfigs'
+import { parseListQuery, type ListQuery } from '../../utils/listQuery.helpers'
+import type { Tool } from '../../types/Tool'
+import type { CardAction } from './BaseCard'
+
+const tools: Tool[] = [
+  {
+    id: 'slack-1',
+    name: 'Customer Slack',
+    type: 'slack',
+    config: {},
+    enabled: true,
+  },
+  {
+    id: 'rag-1',
+    name: 'Products',
+    type: 'rag_emporix',
+    config: {},
+    enabled: false,
+  },
+]
+
+const queryOf = (search: string): ListQuery =>
+  parseListQuery(search, TOOLS_LIST_CONFIG)
+
+const twoActions = (): CardAction[] => [
+  {
+    icon: 'pi pi-trash',
+    label: 'Remove',
+    onClick: () => undefined,
+    className: 'remove-button',
+    requiresManage: true,
+  },
+  {
+    icon: 'pi pi-cog',
+    label: 'Configure',
+    onClick: () => undefined,
+    className: 'configure-button',
+  },
+]
+
+const renderSection = (
+  search: string,
+  items: readonly Tool[] = tools,
+  canManage = true,
+  rowActions: (row: ToolListRow) => CardAction[] = twoActions
+) =>
+  renderToStaticMarkup(
+    <ListSection<Tool, ToolListRow>
+      id="tools"
+      items={items}
+      searchValues={toolSearchValues}
+      query={queryOf(search)}
+      onQueryChange={() => undefined}
+      canManage={canManage}
+      emptyState={<p className="empty">No tools yet</p>}
+      renderCards={(visible) => (
+        <ul className="cards">
+          {visible.map((tool) => (
+            <li key={tool.id}>card:{tool.id}</li>
+          ))}
+        </ul>
+      )}
+      table={{
+        config: TOOLS_LIST_CONFIG,
+        columns: [
+          { field: 'name', header: 'Name' },
+          { field: 'id', header: 'ID' },
+        ],
+        toRow: toToolListRow,
+        onRowClick: () => undefined,
+        rowActions,
+      }}
+    />
+  )
+
+describe('ListSection', () => {
+  it('shows the quick search and the cards/table switch', () => {
+    const markup = renderSection('?q=slack')
+    expect(markup).toContain('data-testid="tools-search"')
+    expect(markup).toContain('value="slack"')
+    expect(markup).toContain('ai-list-view-switcher')
+  })
+
+  it('shows only the cards that match the quick search', () => {
+    const markup = renderSection('?q=customer')
+    expect(markup).toContain('card:slack-1')
+    expect(markup).not.toContain('card:rag-1')
+  })
+
+  it('replaces the content with a no-results state when nothing matches', () => {
+    const markup = renderSection('?q=invoice')
+    expect(markup).toContain('data-testid="tools-noResults"')
+    expect(markup).toContain('data-testid="tools-clearSearchButton"')
+    expect(markup).not.toContain('card:')
+  })
+
+  it('shows the empty state of a list without entries', () => {
+    const markup = renderSection('?q=invoice', [])
+    expect(markup).toContain('No tools yet')
+    expect(markup).not.toContain('tools-noResults')
+  })
+
+  it('shows table rows instead of cards in table view', () => {
+    const markup = renderSection('?view=table')
+    expect(markup).toContain('p-datatable')
+    expect(markup).toContain('Customer Slack')
+    expect(markup).toContain('Products')
+    expect(markup).not.toContain('card:')
+  })
+
+  it('applies the quick search to the table as well', () => {
+    const markup = renderSection('?view=table&q=products')
+    expect(markup).toContain('Products')
+    expect(markup).not.toContain('Customer Slack')
+  })
+
+  it('applies column filters from the URL to the table', () => {
+    const markup = renderSection('?view=table&f.status=inactive')
+    expect(markup).toContain('Products')
+    expect(markup).not.toContain('Customer Slack')
+  })
+
+  it('shows the page and page size the URL names', () => {
+    const many: Tool[] = Array.from({ length: 12 }, (_, index) => ({
+      id: `tool-${String(index + 1).padStart(2, '0')}`,
+      name: `Tool ${String(index + 1).padStart(2, '0')}`,
+      type: 'slack',
+      config: {},
+      enabled: true,
+    }))
+    const secondPage = renderSection('?view=table&page=2', many)
+    expect(secondPage).toContain('Tool 11')
+    expect(secondPage).toContain('Tool 12')
+    expect(secondPage).not.toContain('Tool 01')
+
+    const allRows = renderSection('?view=table&rows=25', many)
+    expect(allRows).toContain('Tool 01')
+    expect(allRows).toContain('Tool 12')
+  })
+
+  it('disables manage-only row actions when read-only', () => {
+    const markup = renderSection('?view=table', tools, false)
+    const remove =
+      markup.match(
+        /<button[^>]*data-testid="tools-table-row-remove-button-rag-1"[^>]*>/
+      )?.[0] ?? ''
+    const configure =
+      markup.match(
+        /<button[^>]*data-testid="tools-table-row-configure-button-rag-1"[^>]*>/
+      )?.[0] ?? ''
+    expect(remove).toContain('disabled=""')
+    expect(configure).not.toContain('disabled')
+  })
+
+  it('sizes the actions column for the row with the most actions', () => {
+    const fourForSlack = (row: ToolListRow): CardAction[] =>
+      row.id === 'slack-1'
+        ? [
+            ...twoActions(),
+            { icon: 'pi pi-bars', label: 'Logs', onClick: () => undefined },
+            { icon: 'pi pi-upload', label: 'Export', onClick: () => undefined },
+          ]
+        : twoActions()
+    const header = (markup: string) =>
+      markup.match(/<th[^>]*ai-list-col-actions[^>]*>/)?.[0] ?? ''
+
+    expect(
+      header(renderSection('?view=table', tools, true, fourForSlack))
+    ).toContain('width:8.25rem')
+    expect(header(renderSection('?view=table'))).toContain('width:6.5rem')
+  })
+})

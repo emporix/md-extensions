@@ -2,12 +2,16 @@ import { OAuth } from '../types/OAuth'
 import { AppState } from '../types/common'
 import { ApiClient } from './apiClient'
 import { validateOAuth } from '../utils/validation'
+import { fetchAllListPages } from '../utils/listPaging'
 
 const getApiClient = (appState: AppState): ApiClient => new ApiClient(appState)
 
 export const getOAuths = async (appState: AppState): Promise<OAuth[]> => {
   const api = getApiClient(appState)
-  return await api.get<OAuth[]>(`/ai-service/${appState.tenant}/agentic/oauths`)
+  return await fetchAllListPages(
+    (path) => api.get<OAuth[]>(path),
+    `/ai-service/${appState.tenant}/agentic/oauths`
+  )
 }
 
 export const upsertOAuth = async (

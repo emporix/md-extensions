@@ -10,6 +10,7 @@ const TokenCard: React.FC<TokenCardProps> = ({
   token,
   onConfigure,
   onRemove,
+  canManage = true,
 }) => {
   const { t } = useTranslation()
 
@@ -34,10 +35,12 @@ const TokenCard: React.FC<TokenCardProps> = ({
           onClick: () => onRemove(token.id),
           title: t('remove_token'),
           className: 'remove-button',
+          requiresManage: true,
         },
       ]}
       onClick={() => onConfigure(token)}
       switchDisabled={true}
+      canManage={canManage}
     />
   )
 }

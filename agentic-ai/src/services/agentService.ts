@@ -14,6 +14,7 @@ import { MCP_TOOL_FROM_FUNCTION_ASSISTANT_I18N_KEYS } from '../utils/mcpToolFrom
 import { LOG_ANALYSIS_ASSISTANT_I18N_KEYS } from '../utils/logAnalysisAssistantHelpers'
 import { CHAT_UPLOAD_FAILED_KEY } from '../utils/chatImageUpload'
 import { readProvenanceEnvelope } from '../utils/aiProvenance'
+import { fetchAllListPages } from '../utils/listPaging'
 import type { ProvenanceEnvelope } from '../utils/aiProvenance'
 import {
   COMMERCE_FILTER_DSL_AGENT_ID,
@@ -382,7 +383,8 @@ export const getAgentTemplates = async (
   appState: AppState
 ): Promise<AgentTemplate[]> => {
   const api = getApiClient(appState)
-  return await api.get<AgentTemplate[]>(
+  return await fetchAllListPages(
+    (path) => api.get<AgentTemplate[]>(path),
     `/ai-service/${appState.tenant}/agentic/templates`
   )
 }
@@ -391,7 +393,8 @@ export const getCustomAgents = async (
   appState: AppState
 ): Promise<CustomAgent[]> => {
   const api = getApiClient(appState)
-  return await api.get<CustomAgent[]>(
+  return await fetchAllListPages(
+    (path) => api.get<CustomAgent[]>(path),
     `/ai-service/${appState.tenant}/agentic/agents`
   )
 }

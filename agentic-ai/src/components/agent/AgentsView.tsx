@@ -12,10 +12,34 @@ import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { useAgents } from '../../hooks/useAgents'
 import { AgentTemplate, CustomAgent } from '../../types/Agent'
 import { filterVisibleAgentTemplates } from '../../utils/agentTemplateBundles'
+import ListSection from '../shared/ListSection'
+import ListToolbar from '../shared/ListToolbar'
+import ListNoResults from '../shared/ListNoResults'
+import StatusSwitch from '../shared/StatusSwitch'
+import type { ListTableColumn } from '../shared/ListTable'
+import type { CardAction } from '../shared/BaseCard'
+import { useAppState } from '../../contexts/AppStateContext'
+import { useCanManageAi } from '../../hooks/useCanManageAi'
+import { useListQuery } from '../../hooks/useListQuery'
+import { useAgentExport } from '../../hooks/useAgentExport'
+import {
+  AGENTS_LIST_CONFIG,
+  agentSearchValues,
+  toAgentListRow,
+  type AgentListRow,
+} from '../../utils/aiListConfigs'
+import { filterByQuickSearch } from '../../utils/listViewHelpers'
 
 const AgentsView = memo(() => {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const appState = useAppState()
+  const canManage = useCanManageAi()
+  const { query, updateQuery, listSearch } = useListQuery(AGENTS_LIST_CONFIG)
+  const { exportAgent, isExporting } = useAgentExport()
+  const readOnlyTitle = canManage
+    ? undefined
+    : t('read_only_manage_scope_required')
 
   const [showAddAgentDialog, setShowAddAgentDialog] = useState(false)
   const [selectedAgentTemplate, setSelectedAgentTemplate] =
@@ -69,19 +93,100 @@ const AgentsView = memo(() => {
   }
 
   const handleAddNewAgent = useCallback(() => {
-    navigate('/agents/add')
-  }, [navigate])
+    void navigate({ pathname: '/agents/add', search: listSearch })
+  }, [listSearch, navigate])
 
   const handleConfigure = useCallback(
     (agent: CustomAgent) => {
-      navigate(`/agents/${agent.id}/edit`)
+      void navigate({
+        pathname: `/agents/${agent.id}/edit`,
+        search: listSearch,
+      })
     },
-    [navigate]
+    [listSearch, navigate]
   )
 
   const handleImportSuccess = useCallback(async () => {
     await refreshCustomAgents()
   }, [refreshCustomAgents])
+
+  const visibleTemplates = filterByQuickSearch(
+    filterVisibleAgentTemplates(agents),
+    query.search,
+    agentSearchValues
+  )
+
+  const rowActions = ({ entity: agent }: AgentListRow): CardAction[] => [
+    {
+      icon: 'pi pi-cog',
+      label: t('configure'),
+      onClick: () => handleConfigure(agent),
+      className: 'configure-button',
+    },
+    {
+      icon: 'pi pi-bars',
+      label: t('view_logs', 'Logs'),
+      onClick: () =>
+        navigate({
+          pathname: '/logs/sessions',
+          search: `?agentId=${encodeURIComponent(agent.id)}`,
+        }),
+      className: 'view-logs-button',
+    },
+    {
+      icon: 'pi pi-upload',
+      label: t('export', 'Export'),
+      onClick: () => void exportAgent(agent.id),
+      disabled: isExporting(agent.id),
+      title: isExporting(agent.id)
+        ? t('exporting', 'Exporting...')
+        : t('export_agent', 'Export agent'),
+      className: 'export-button',
+    },
+    {
+      icon: 'pi pi-trash',
+      label: t('remove', 'Remove'),
+      onClick: () => removeCustomAgent(agent.id),
+      disabled: agent.enabled,
+      title: agent.enabled
+        ? t('cannot_delete_active_agent', 'Cannot delete active agent')
+        : t('remove_agent', 'Remove agent'),
+      className: 'remove-button',
+      requiresManage: true,
+    },
+  ]
+
+  const columns: ListTableColumn<AgentListRow>[] = [
+    {
+      field: 'name',
+      header: t('name'),
+      filterPlaceholder: t('list_filter_by_name'),
+    },
+    {
+      field: 'id',
+      header: t('list_column_id'),
+      filterPlaceholder: t('list_filter_by_id'),
+    },
+    {
+      field: 'tags',
+      header: t('tags'),
+      filterPlaceholder: t('list_filter_by_tag'),
+    },
+    {
+      field: 'status',
+      header: t('status'),
+      body: (row) => (
+        <StatusSwitch
+          testId={`agents-status-${row.id}`}
+          enabled={row.status === 'active'}
+          canManage={canManage}
+          onToggle={(enabled) => void toggleCustomAgentActive(row.id, enabled)}
+        />
+      ),
+      optionLabel: (value) => t(value),
+      filterPlaceholder: t('select_status'),
+    },
+  ]
 
   return (
     <BasePage
@@ -94,6 +199,7 @@ const AgentsView = memo(() => {
       title={t('custom_ai_agents')}
       addButtonLabel={t('add_new_agent')}
       onAdd={handleAddNewAgent}
+      addDisabledTitle={readOnlyTitle}
       deleteConfirmVisible={deleteConfirmVisible}
       deleteConfirmTitle={t('delete_agent')}
       deleteConfirmMessage={t('delete_agent_confirmation')}
@@ -101,15 +207,26 @@ const AgentsView = memo(() => {
       onDeleteCancel={hideDeleteConfirm}
       className="agents"
     >
+      <ListToolbar
+        id="agents"
+        search={query.search}
+        onSearchChange={(search) => updateQuery({ search })}
+        view={query.view}
+        onViewChange={(view) => updateQuery({ view })}
+      />
+
       {/* My Agents Section */}
       <div className="my-agents-section">
         <div className="section-title-with-actions">
           <h2 className="section-title">{t('my_agents')}</h2>
           <button
+            type="button"
             className="import-action-button"
             onClick={() => setShowImportDialog(true)}
-            title={t('import_agent')}
+            disabled={!canManage}
+            title={readOnlyTitle ?? t('import_agent')}
             aria-label={t('import_agent')}
+            data-testid="agents-importButton"
           >
             <i className="pi pi-download"></i>
           </button>
@@ -117,22 +234,42 @@ const AgentsView = memo(() => {
 
         {customAgentsError ? (
           <Message severity="error" text={customAgentsError} />
-        ) : customAgents.length > 0 ? (
-          <div className="agents-grid">
-            {customAgents.map((agent) => (
-              <CustomAgentCard
-                key={agent.id}
-                agent={agent}
-                onToggleActive={toggleCustomAgentActive}
-                onConfigure={handleConfigure}
-                onRemove={removeCustomAgent}
-              />
-            ))}
-          </div>
         ) : (
-          <div className="no-agents-message">
-            <p>{t('no_custom_agents')}</p>
-          </div>
+          <ListSection
+            id="agents"
+            items={customAgents}
+            searchValues={agentSearchValues}
+            query={query}
+            onQueryChange={updateQuery}
+            canManage={canManage}
+            showToolbar={false}
+            emptyState={
+              <div className="no-agents-message">
+                <p>{t('no_custom_agents')}</p>
+              </div>
+            }
+            renderCards={(visibleAgents) => (
+              <div className="agents-grid">
+                {visibleAgents.map((agent) => (
+                  <CustomAgentCard
+                    key={agent.id}
+                    agent={agent}
+                    onToggleActive={toggleCustomAgentActive}
+                    onConfigure={handleConfigure}
+                    onRemove={removeCustomAgent}
+                    canManage={canManage}
+                  />
+                ))}
+              </div>
+            )}
+            table={{
+              config: AGENTS_LIST_CONFIG,
+              columns,
+              toRow: (agent) => toAgentListRow(agent, appState.contentLanguage),
+              onRowClick: (row) => handleConfigure(row.entity),
+              rowActions,
+            }}
+          />
         )}
       </div>
 
@@ -147,14 +284,20 @@ const AgentsView = memo(() => {
 
         {error ? (
           <Message severity="error" text={error} />
+        ) : visibleTemplates.length === 0 && query.search ? (
+          <ListNoResults
+            id="agentTemplates"
+            onClear={() => updateQuery({ search: '' })}
+          />
         ) : (
           <div className="agents-grid">
-            {filterVisibleAgentTemplates(agents).map((agent) => (
+            {visibleTemplates.map((agent) => (
               <PredefinedAgentCard
                 key={agent.id}
                 agent={agent}
                 onToggleActive={toggleAgentActive}
                 onAddAgent={handleAddAgent}
+                canManage={canManage}
               />
             ))}
           </div>

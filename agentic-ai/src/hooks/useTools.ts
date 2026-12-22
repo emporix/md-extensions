@@ -9,6 +9,7 @@ import {
   getTools,
   patchTool,
 } from '../services/toolsService'
+import { orderTools } from '../utils/listOrdering'
 import { useDeleteConfirmation } from './useDeleteConfirmation'
 import { useUpsertItem } from './useUpsertItem'
 import { useToast } from '../contexts/ToastContext'
@@ -65,10 +66,7 @@ export const useTools = () => {
       setError(null)
 
       const fetchedTools = await getTools(appState)
-      const sortedTools = [...fetchedTools].sort((a, b) =>
-        a.name.toLowerCase().localeCompare(b.name.toLowerCase())
-      )
-      setTools(sortedTools)
+      setTools(orderTools(fetchedTools))
     } catch (err) {
       const message = formatApiError(err, 'Failed to load tools')
       setError(message)
