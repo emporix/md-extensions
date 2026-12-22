@@ -3,8 +3,9 @@ import type { TFunction } from 'i18next'
 import type { ListTableColumn } from './ListTable'
 
 /**
- * The status column holds only the switch with its label and the status filter; wide enough for the
- * empty filter's placeholder in English and German ("Status auswählen").
+ * The status column holds the read-only status (dot and label, `ListStatus`) and the status filter;
+ * wide enough for the empty filter's placeholder in English and German ("Status auswählen"). The
+ * switch that changes the status sits in the row actions.
  */
 export const STATUS_COLUMN_WIDTH = '14rem'
 

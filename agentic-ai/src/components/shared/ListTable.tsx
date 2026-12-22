@@ -21,7 +21,10 @@ import {
   type ListQueryPatch,
   type ListTableRow,
 } from '../../utils/listQuery.helpers'
-import { actionsColumnWidth } from '../../utils/listViewHelpers'
+import {
+  actionsColumnWidth,
+  missingActionsWidth,
+} from '../../utils/listViewHelpers'
 import type { CardAction } from './BaseCard'
 
 export type ListTableColumn<R> = {
@@ -52,6 +55,11 @@ type ListTableProps<R extends ListTableRow> = {
   readonly actionsWidth?: string
   /** Show each row action's label next to its icon, as on the cards. */
   readonly labelledActions?: boolean
+  /**
+   * The row's enable switch, shown first in its actions. Rows with fewer actions keep empty slots,
+   * so the switches line up in one column.
+   */
+  readonly rowToggle?: (row: R) => ReactNode
 }
 
 const findFilter = (
@@ -73,6 +81,7 @@ const ListTable = <R extends ListTableRow>({
   actionSlots = 0,
   actionsWidth,
   labelledActions = false,
+  rowToggle,
 }: ListTableProps<R>) => {
   const { t } = useTranslation()
   const result = applyListTableQuery(rows, query, config)
@@ -80,6 +89,7 @@ const ListTable = <R extends ListTableRow>({
   const actionCount = rowActions
     ? Math.max(actionSlots, ...rows.map((row) => rowActions(row).length))
     : 0
+  const hasActions = !!rowActions || !!rowToggle
 
   const optionFilterElement =
     (
@@ -103,31 +113,45 @@ const ListTable = <R extends ListTableRow>({
       />
     )
 
-  const renderActions = (row: R) => (
-    <div className="ai-list-row-actions">
-      {(rowActions?.(row) ?? []).map((action) => {
-        const blocked = !!action.requiresManage && !canManage
-        return (
-          <button
-            key={action.className ?? action.label}
-            type="button"
-            className={`text-button ${action.className ?? ''}`}
-            data-testid={`${id}-row-${action.className ?? 'action'}-${row.id}`}
-            onClick={(event) => {
-              event.stopPropagation()
-              action.onClick(event)
-            }}
-            disabled={action.disabled || blocked}
-            title={blocked ? readOnlyTitle : (action.title ?? action.label)}
-            aria-label={action.label}
-          >
-            {action.icon && <i className={action.icon} aria-hidden />}
-            {labelledActions && action.label}
-          </button>
-        )
-      })}
-    </div>
-  )
+  const renderActions = (row: R) => {
+    const actions = rowActions?.(row) ?? []
+    const spacer = rowToggle
+      ? missingActionsWidth(actionCount - actions.length)
+      : null
+    return (
+      <div className="ai-list-row-actions">
+        {rowToggle?.(row)}
+        {spacer && (
+          <span
+            className="ai-list-action-spacer"
+            style={{ width: spacer }}
+            aria-hidden="true"
+          />
+        )}
+        {actions.map((action) => {
+          const blocked = !!action.requiresManage && !canManage
+          return (
+            <button
+              key={action.className ?? action.label}
+              type="button"
+              className={`text-button ${action.className ?? ''}`}
+              data-testid={`${id}-row-${action.className ?? 'action'}-${row.id}`}
+              onClick={(event) => {
+                event.stopPropagation()
+                action.onClick(event)
+              }}
+              disabled={action.disabled || blocked}
+              title={blocked ? readOnlyTitle : (action.title ?? action.label)}
+              aria-label={action.label}
+            >
+              {action.icon && <i className={action.icon} aria-hidden />}
+              {labelledActions && action.label}
+            </button>
+          )
+        })}
+      </div>
+    )
+  }
 
   const handleSort = (event: DataTablePFSEvent) => {
     onQueryChange({
@@ -204,14 +228,15 @@ const ListTable = <R extends ListTableRow>({
             />
           )
         })}
-        {rowActions && (
+        {hasActions && (
           <Column
             key="actions"
             header={t('list_column_actions')}
             body={renderActions}
             className="ai-list-col-actions"
             headerStyle={{
-              width: actionsWidth ?? actionsColumnWidth(actionCount),
+              width:
+                actionsWidth ?? actionsColumnWidth(actionCount, !!rowToggle),
             }}
           />
         )}

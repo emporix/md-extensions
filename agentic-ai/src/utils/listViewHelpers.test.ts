@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   actionsColumnWidth,
   filterByQuickSearch,
+  missingActionsWidth,
   matchesQuickSearch,
   sortEnabledFirstByName,
 } from './listViewHelpers'
@@ -124,5 +125,24 @@ describe('actionsColumnWidth', () => {
   it('never goes below the width the header label needs', () => {
     expect(actionsColumnWidth(2)).toBe('6.5rem')
     expect(actionsColumnWidth(0)).toBe('6.5rem')
+  })
+
+  it('adds the enable switch and its gap in front of the icons', () => {
+    expect(actionsColumnWidth(4, true)).toBe('11.125rem')
+    expect(actionsColumnWidth(3, true)).toBe('9.375rem')
+    expect(actionsColumnWidth(2, true)).toBe('7.625rem')
+    expect(actionsColumnWidth(0, true)).toBe('6.5rem')
+  })
+})
+
+describe('missingActionsWidth', () => {
+  it('leaves the room of the icons a row does not have, gaps included', () => {
+    expect(missingActionsWidth(1)).toBe('1rem')
+    expect(missingActionsWidth(2)).toBe('2.75rem')
+  })
+
+  it('leaves no room when the row has every action', () => {
+    expect(missingActionsWidth(0)).toBeNull()
+    expect(missingActionsWidth(-1)).toBeNull()
   })
 })

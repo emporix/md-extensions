@@ -6,6 +6,7 @@ import { BasePage } from '../shared/BasePage'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import ListSection from '../shared/ListSection'
 import StatusSwitch from '../shared/StatusSwitch'
+import ListStatus from '../shared/ListStatus'
 import { buildListColumns } from '../shared/listColumns'
 import type { CardAction } from '../shared/BaseCard'
 import { Tool } from '../../types/Tool'
@@ -113,13 +114,8 @@ const ToolsPage: React.FC = () => {
   const isReindexBusy = (tool: Tool) =>
     disabledReindexEntityTypes.has(resolveToolRagEntityType(tool).toLowerCase())
 
+  // From the right: remove, configure, re-index (only RAG and search tools have it).
   const rowActions = ({ entity: tool }: ToolListRow): CardAction[] => [
-    {
-      icon: 'pi pi-cog',
-      label: t('configure'),
-      onClick: () => handleConfigure(tool),
-      className: 'configure-button',
-    },
     ...(tool.type === 'rag_emporix' || tool.type === 'search'
       ? [
           {
@@ -134,6 +130,12 @@ const ToolsPage: React.FC = () => {
           },
         ]
       : []),
+    {
+      icon: 'pi pi-cog',
+      label: t('configure'),
+      onClick: () => handleConfigure(tool),
+      className: 'configure-button',
+    },
     {
       icon: 'pi pi-trash',
       label: t('remove'),
@@ -160,14 +162,23 @@ const ToolsPage: React.FC = () => {
       },
     ],
     status: (row) => (
-      <StatusSwitch
+      <ListStatus
         testId={`tools-status-${row.id}`}
         enabled={row.status === 'active'}
-        canManage={canManage}
-        onToggle={(enabled) => void toggleToolActive(row.id, enabled)}
       />
     ),
   })
+
+  const rowToggle = (row: ToolListRow) => (
+    <StatusSwitch
+      testId={`tools-toggle-${row.id}`}
+      className="ai-list-row-switch"
+      showLabel={false}
+      enabled={row.status === 'active'}
+      canManage={canManage}
+      onToggle={(enabled) => void toggleToolActive(row.id, enabled)}
+    />
+  )
 
   return (
     <BasePage
@@ -220,6 +231,7 @@ const ToolsPage: React.FC = () => {
           toRow: toToolListRow,
           onRowClick: (row) => handleConfigure(row.entity),
           rowActions,
+          rowToggle,
         }}
       />
 

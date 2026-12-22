@@ -230,8 +230,59 @@ describe('AgentsView in table view', () => {
       return /width:([^;"]+)/.exec(header ?? '')?.[1]
     }
 
-    expect(actionsWidth(mine)).toBe('8.25rem')
-    expect(actionsWidth(predefined ?? '')).toBe('calc(14rem + 8.25rem)')
+    expect(actionsWidth(mine)).toBe('11.125rem')
+    expect(actionsWidth(predefined ?? '')).toBe('calc(14rem + 11.125rem)')
+  })
+
+  it('shows the status as a dot with its label, and the enable switch first in the row actions', () => {
+    const { mine } = sections(render('?view=table'))
+    const statusCell = (id: string) =>
+      new RegExp(
+        `<span class="ai-list-status" data-testid="agents-status-${id}">(.*?)</td>`
+      ).exec(mine)?.[1] ?? ''
+    const actionsCell = (id: string) =>
+      [...mine.matchAll(/<div class="ai-list-row-actions">(.*?)<\/td>/g)]
+        .map(([, cell]) => cell)
+        .find((cell) => cell.includes(`agents-toggle-${id}"`)) ?? ''
+
+    expect(statusCell('support-bot')).toContain(
+      'class="ai-list-status-dot ai-list-status-dot--enabled"'
+    )
+    expect(statusCell('support-bot')).toContain('>Active<')
+    expect(statusCell('fraud-check')).toContain('ai-list-status-dot--disabled')
+    expect(statusCell('fraud-check')).toContain('>Inactive<')
+    expect(statusCell('support-bot')).not.toContain('p-inputswitch')
+
+    const supportBot = actionsCell('support-bot')
+    expect(supportBot).toMatch(
+      /^<span role="presentation" class="ai-list-row-switch switch-with-label" title="Active">/
+    )
+    expect(supportBot).toContain('p-inputswitch-checked')
+    expect(supportBot).not.toContain('switch-label"')
+    expect(supportBot.indexOf('agents-toggle-support-bot')).toBeLessThan(
+      supportBot.indexOf('agents-table-row-configure-button-support-bot')
+    )
+    expect(actionsCell('fraud-check')).toContain('title="Inactive"')
+  })
+
+  it('makes the enable switch in the row actions read-only without the manage scope', () => {
+    access.canManage = false
+    try {
+      const { mine } = sections(render('?view=table'))
+      const switchSpan =
+        /<span role="presentation" class="ai-list-row-switch switch-with-label"[^>]*>/.exec(
+          mine
+        )?.[0] ?? ''
+
+      expect(switchSpan).toContain(
+        'title="You need the ai.agent_manage permission to change this."'
+      )
+      expect(mine).toMatch(
+        /<div class="p-inputswitch [^"]*p-disabled[^"]*" data-testid="agents-toggle-support-bot"/
+      )
+    } finally {
+      access.canManage = true
+    }
   })
 
   it('disables Add Agent on predefined agent rows without the manage scope', () => {

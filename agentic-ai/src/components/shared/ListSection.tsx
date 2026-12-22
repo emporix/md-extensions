@@ -23,6 +23,8 @@ export type ListSectionTable<T, R extends ListTableRow> = {
   readonly actionsWidth?: string
   /** Row action labels next to their icons (see `ListTable`). */
   readonly labelledActions?: boolean
+  /** The row's enable switch, first in its actions (see `ListTable`). */
+  readonly rowToggle?: (row: R) => ReactNode
 }
 
 /** A page's filter panel, applied on top of the quick search. */
@@ -99,6 +101,7 @@ const ListSection = <T, R extends ListTableRow>({
           actionSlots={table.actionSlots}
           actionsWidth={table.actionsWidth}
           labelledActions={table.labelledActions}
+          rowToggle={table.rowToggle}
           canManage={canManage}
         />
       )

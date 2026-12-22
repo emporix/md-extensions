@@ -13,6 +13,7 @@ import type { Tool } from '../../types/Tool'
 import type { CardAction } from './BaseCard'
 import type { ListTableColumn } from './ListTable'
 import aiListCss from '../../styles/components/AiList.css?raw'
+import { actionsColumnWidth } from '../../utils/listViewHelpers'
 
 const tools: Tool[] = [
   {
@@ -255,6 +256,85 @@ describe('ListSection', () => {
     expect(configure(iconsOnly)).toBe(
       '<i class="pi pi-cog" aria-hidden="true"></i>'
     )
+  })
+
+  it('puts the enable switch first in the row actions and keeps the switches in one column', () => {
+    const renderTable = (withToggle: boolean) =>
+      renderToStaticMarkup(
+        <ListSection<Tool, ToolListRow>
+          id="tools"
+          items={tools}
+          searchValues={toolSearchValues}
+          query={queryOf('?view=table')}
+          onQueryChange={() => undefined}
+          canManage
+          emptyState={null}
+          renderCards={() => null}
+          table={{
+            config: TOOLS_LIST_CONFIG,
+            columns: [{ field: 'id', header: 'ID' }],
+            toRow: toToolListRow,
+            onRowClick: () => undefined,
+            rowActions: (row) =>
+              row.id === 'rag-1'
+                ? [
+                    {
+                      icon: 'pi pi-refresh',
+                      label: 'Re-index',
+                      onClick: () => undefined,
+                      className: 'reindex-button',
+                    },
+                    ...twoActions(),
+                  ]
+                : twoActions(),
+            rowToggle: withToggle
+              ? (row) => <span className="row-toggle">toggle:{row.id}</span>
+              : undefined,
+          }}
+        />
+      )
+    const cells = (markup: string) =>
+      [
+        ...markup.matchAll(/<div class="ai-list-row-actions">(.*?)<\/div>/g),
+      ].map(([, cell]) => cell)
+    const header = (markup: string) =>
+      markup.match(/<th[^>]*ai-list-col-actions[^>]*>/)?.[0] ?? ''
+
+    const withToggle = renderTable(true)
+    const [slackCell, ragCell] = ['slack-1', 'rag-1'].map(
+      (id) => cells(withToggle).find((cell) => cell.includes(`-${id}"`)) ?? ''
+    )
+    expect(slackCell).toMatch(
+      /^<span class="row-toggle">toggle:slack-1<\/span><span class="ai-list-action-spacer" style="width:1rem" aria-hidden="true"><\/span><button/
+    )
+    expect(ragCell).toMatch(
+      /^<span class="row-toggle">toggle:rag-1<\/span><button/
+    )
+    expect(header(withToggle)).toContain('width:9.375rem')
+    expect(aiListCss).toMatch(
+      /\.ai-list-row-switch \.p-inputswitch \{\s*width: 2\.125rem !important;/
+    )
+
+    const withoutToggle = renderTable(false)
+    expect(withoutToggle).not.toContain('row-toggle')
+    expect(withoutToggle).not.toContain('ai-list-action-spacer')
+    expect(header(withoutToggle)).toContain('width:6.5rem')
+  })
+
+  it('sizes the actions column for the switch width the stylesheet gives it', () => {
+    const switchWidth = Number(
+      /\.ai-list-row-switch \.p-inputswitch \{\s*width: ([\d.]+)rem !important;/.exec(
+        aiListCss
+      )?.[1]
+    )
+    const added =
+      Number.parseFloat(actionsColumnWidth(4, true)) -
+      Number.parseFloat(actionsColumnWidth(4))
+
+    expect(switchWidth).toBeGreaterThan(0)
+    // The switch plus the 0.75rem gap between it and the first icon.
+    expect(added).toBeCloseTo(switchWidth + 0.75)
+    expect(aiListCss).toMatch(/\.ai-list-row-actions \{[^}]*gap: 0\.75rem;/)
   })
 
   it('gives a column with a width that width and leaves the others to share the rest', () => {

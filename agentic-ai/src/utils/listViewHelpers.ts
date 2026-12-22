@@ -76,17 +76,37 @@ const ACTION_ICON_REM = 1
 const ACTION_GAP_REM = 0.75
 const ACTION_CELL_PADDING_REM = 2
 const ACTIONS_COLUMN_MIN_REM = 6.5
+/** The compact enable switch in a row's actions (`.ai-list-row-switch` in AiList.css). */
+const ACTION_TOGGLE_REM = 2.125
 
 /**
  * Width of a list table's actions column. The tables use a fixed layout, so
  * the column needs an explicit width: enough for the row with the most icon
- * buttons, and never narrower than its header label.
+ * buttons, plus the enable switch in front of them when the table has one,
+ * and never narrower than its header label.
  */
-export const actionsColumnWidth = (actionCount: number): string => {
+export const actionsColumnWidth = (
+  actionCount: number,
+  withToggle = false
+): string => {
   const icons = Math.max(1, Math.floor(actionCount))
+  const toggle = withToggle ? ACTION_TOGGLE_REM + ACTION_GAP_REM : 0
   const content =
     icons * ACTION_ICON_REM +
     (icons - 1) * ACTION_GAP_REM +
+    toggle +
     ACTION_CELL_PADDING_REM
   return `${Math.max(ACTIONS_COLUMN_MIN_REM, content)}rem`
+}
+
+/**
+ * Width of the space a row leaves for the icon actions it does not have, so the enable switch in
+ * front of them stays in line with the other rows. `null` when the row has every action.
+ */
+export const missingActionsWidth = (missing: number): string | null => {
+  const slots = Math.floor(missing)
+  if (slots < 1) {
+    return null
+  }
+  return `${slots * ACTION_ICON_REM + (slots - 1) * ACTION_GAP_REM}rem`
 }

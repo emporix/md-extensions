@@ -111,10 +111,60 @@
   margin-top: 0;
 }
 
-.ai-list-datatable .ai-list-status {
+/* Read-only status in the table: the detail pages' former status dot with the Active / Inactive label. */
+.ai-list-status {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.ai-list-status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ai-list-status-dot--enabled {
+  background-color: var(--color-md-green);
+}
+
+.ai-list-status-dot--disabled {
+  background-color: var(--color-md-red);
+}
+
+.ai-list-status-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+/*
+ * The enable switch in the row actions: smaller than the card and detail switch (2.5rem x 1.5rem).
+ * InputSwitch.css sets the switch with !important, so these do too. Its width is ACTION_TOGGLE_REM in
+ * src/utils/listViewHelpers.ts, which sizes the actions column; change both together.
+ */
+.ai-list-row-switch .p-inputswitch {
+  width: 2.125rem !important;
+  height: 1.25rem !important;
+}
+
+.ai-list-row-switch .p-inputswitch .p-inputswitch-slider:before {
+  width: 0.75rem !important;
+  height: 0.75rem !important;
+  left: 0.1875rem !important;
+  margin-top: -0.375rem !important;
+}
+
+.ai-list-row-switch
+  .p-inputswitch.p-inputswitch-checked
+  .p-inputswitch-slider:before {
+  transform: translateX(0.875rem);
+}
+
+/* Keeps the switch in line on rows with fewer actions. */
+.ai-list-action-spacer {
+  flex-shrink: 0;
 }
 
 /* Row actions stay together at the right edge, as in the MD tables (TableActions). */

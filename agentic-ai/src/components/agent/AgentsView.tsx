@@ -16,6 +16,7 @@ import { filterVisibleAgentTemplates } from '../../utils/agentTemplateBundles'
 import ListSection, { type ListSectionPanel } from '../shared/ListSection'
 import ListToolbar from '../shared/ListToolbar'
 import StatusSwitch from '../shared/StatusSwitch'
+import ListStatus from '../shared/ListStatus'
 import { buildListColumns, STATUS_COLUMN_WIDTH } from '../shared/listColumns'
 import type { ListTableColumn } from '../shared/ListTable'
 import { addAgentFromTemplateAction } from './templateActions'
@@ -198,14 +199,23 @@ const AgentsView = memo(() => {
     name: true,
     middle: [tagsColumn],
     status: (row) => (
-      <StatusSwitch
+      <ListStatus
         testId={`agents-status-${row.id}`}
         enabled={row.status === 'active'}
-        canManage={canManage}
-        onToggle={(enabled) => void toggleCustomAgentActive(row.id, enabled)}
       />
     ),
   })
+
+  const rowToggle = (row: AgentListRow) => (
+    <StatusSwitch
+      testId={`agents-toggle-${row.id}`}
+      className="ai-list-row-switch"
+      showLabel={false}
+      enabled={row.status === 'active'}
+      canManage={canManage}
+      onToggle={(enabled) => void toggleCustomAgentActive(row.id, enabled)}
+    />
+  )
 
   const templateColumns = buildListColumns<TemplateListRow>(t, {
     name: true,
@@ -215,9 +225,10 @@ const AgentsView = memo(() => {
   const templateRowActions = ({ entity }: TemplateListRow): CardAction[] => [
     addAgentFromTemplateAction(t, entity, handleAddAgent),
   ]
-  // My Agents reserves room for the most actions any agent row has. The predefined agents table has
-  // no status column, so its actions column takes the status and actions width of My Agents: the ID,
-  // name and tags columns of both tables line up, and Add Agent sits under the agent actions.
+  // My Agents reserves room for the enable switch and the most actions any agent row has. The
+  // predefined agents table has no status column, so its actions column takes the status and actions
+  // width of My Agents: the ID, name and tags columns of both tables line up, and Add Agent sits under
+  // the agent actions.
   const agentActionSlots = Math.max(
     0,
     ...customAgents.map(
@@ -225,7 +236,7 @@ const AgentsView = memo(() => {
         rowActions(toAgentListRow(agent, appState.contentLanguage)).length
     )
   )
-  const templateActionsWidth = `calc(${STATUS_COLUMN_WIDTH} + ${actionsColumnWidth(agentActionSlots)})`
+  const templateActionsWidth = `calc(${STATUS_COLUMN_WIDTH} + ${actionsColumnWidth(agentActionSlots, true)})`
 
   return (
     <BasePage
@@ -319,6 +330,7 @@ const AgentsView = memo(() => {
                     toAgentListRow(agent, appState.contentLanguage),
                   onRowClick: (row) => handleConfigure(row.entity),
                   rowActions,
+                  rowToggle,
                   actionSlots: agentActionSlots,
                 }}
               />

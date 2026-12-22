@@ -6,6 +6,7 @@ import { BasePage } from '../shared/BasePage'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import ListSection from '../shared/ListSection'
 import StatusSwitch from '../shared/StatusSwitch'
+import ListStatus from '../shared/ListStatus'
 import { buildListColumns } from '../shared/listColumns'
 import type { CardAction } from '../shared/BaseCard'
 import { useCanManageAi } from '../../hooks/useCanManageAi'
@@ -87,14 +88,23 @@ const OAuthsPage: React.FC = () => {
       },
     ],
     status: (row) => (
-      <StatusSwitch
+      <ListStatus
         testId={`oauths-status-${row.id}`}
         enabled={row.status === 'active'}
-        canManage={canManage}
-        onToggle={(enabled) => toggleOAuthActive(row.id, enabled)}
       />
     ),
   })
+
+  const rowToggle = (row: OAuthListRow) => (
+    <StatusSwitch
+      testId={`oauths-toggle-${row.id}`}
+      className="ai-list-row-switch"
+      showLabel={false}
+      enabled={row.status === 'active'}
+      canManage={canManage}
+      onToggle={(enabled) => toggleOAuthActive(row.id, enabled)}
+    />
+  )
 
   return (
     <BasePage
@@ -145,6 +155,7 @@ const OAuthsPage: React.FC = () => {
           toRow: toOAuthListRow,
           onRowClick: (row) => handleConfigure(row.entity),
           rowActions,
+          rowToggle,
         }}
       />
 

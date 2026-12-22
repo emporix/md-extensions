@@ -8,6 +8,7 @@ import { useMcp } from '../../hooks/useMcp'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import ListSection from '../shared/ListSection'
 import StatusSwitch from '../shared/StatusSwitch'
+import ListStatus from '../shared/ListStatus'
 import { buildListColumns } from '../shared/listColumns'
 import type { CardAction } from '../shared/BaseCard'
 import { useCanManageAi } from '../../hooks/useCanManageAi'
@@ -102,16 +103,25 @@ const McpPage = () => {
       },
     ],
     status: (row) => (
-      <StatusSwitch
+      <ListStatus
         testId={`mcp-status-${row.id}`}
         enabled={row.status === 'active'}
-        canManage={canManage}
-        disabled={cannotEnable(row.entity)}
-        disabledTitle={t('mcp_validation_enabled_tool_required')}
-        onToggle={(enabled) => void toggleMcpServerActive(row.id, enabled)}
       />
     ),
   })
+
+  const rowToggle = (row: McpListRow) => (
+    <StatusSwitch
+      testId={`mcp-toggle-${row.id}`}
+      className="ai-list-row-switch"
+      showLabel={false}
+      enabled={row.status === 'active'}
+      canManage={canManage}
+      disabled={cannotEnable(row.entity)}
+      disabledTitle={t('mcp_validation_enabled_tool_required')}
+      onToggle={(enabled) => void toggleMcpServerActive(row.id, enabled)}
+    />
+  )
 
   return (
     <BasePage
@@ -162,6 +172,7 @@ const McpPage = () => {
           toRow: toMcpListRow,
           onRowClick: (row) => handleConfigure(row.entity),
           rowActions,
+          rowToggle,
         }}
       />
 

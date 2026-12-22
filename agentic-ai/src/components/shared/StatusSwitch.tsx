@@ -9,6 +9,8 @@ type StatusSwitchProps = {
   readonly disabled?: boolean
   readonly disabledTitle?: string
   readonly className?: string
+  /** Show Active / Inactive next to the switch; off where a status column already says it. */
+  readonly showLabel?: boolean
 }
 
 const StatusSwitch = ({
@@ -18,22 +20,28 @@ const StatusSwitch = ({
   onToggle,
   disabled = false,
   disabledTitle,
-  className = 'ai-list-status',
+  className = '',
+  showLabel = true,
 }: StatusSwitchProps) => {
   const { t } = useTranslation()
   const label = enabled ? t('active') : t('inactive')
   const readOnly = !canManage || !onToggle
-  const title = !canManage
-    ? t('read_only_manage_scope_required')
-    : disabled
-      ? disabledTitle
-      : undefined
+  const title = (): string | undefined => {
+    if (!canManage) {
+      return t('read_only_manage_scope_required')
+    }
+    if (disabled) {
+      return disabledTitle
+    }
+    // Without the label next to it, the switch names its state on hover.
+    return showLabel ? undefined : label
+  }
 
   return (
     <span
       role="presentation"
-      className={`${className} switch-with-label`}
-      title={title}
+      className={[className, 'switch-with-label'].filter(Boolean).join(' ')}
+      title={title()}
       onClick={(event) => event.stopPropagation()}
     >
       <InputSwitch
@@ -44,7 +52,7 @@ const StatusSwitch = ({
         aria-label={label}
         onChange={(event) => onToggle?.(!!event.value)}
       />
-      <span className="switch-label">{label}</span>
+      {showLabel && <span className="switch-label">{label}</span>}
     </span>
   )
 }
