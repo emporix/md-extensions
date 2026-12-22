@@ -252,6 +252,16 @@ export const writeListQuery = (
   return toSearchString(params)
 }
 
+/** Whether two query strings hold the same keys and values, whatever their order. */
+export const sameListSearch = (a: string, b: string): boolean => {
+  const sorted = (search: string): string => {
+    const params = parseSearchParams(search)
+    params.sort()
+    return params.toString()
+  }
+  return sorted(a) === sorted(b)
+}
+
 /** Only the list keys of `search`, to carry the list state to a detail page and back. */
 export const pickListSearch = (search: string): string => {
   const source = parseSearchParams(search)

@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router'
 import {
   parseListQuery,
   pickListSearch,
+  sameListSearch,
   writeListQuery,
   type ListQuery,
   type ListQueryConfig,
@@ -32,7 +33,9 @@ export const useListQuery = (config: ListQueryConfig): ListQueryState => {
   const updateQuery = useCallback(
     (patch: ListQueryPatch) => {
       const nextSearch = writeListQuery(location.search, config, patch)
-      if (nextSearch === (location.search || '')) {
+      // A second table on the page writes its keys after the first one's: an unchanged state
+      // can come back in another key order, and that is no change.
+      if (sameListSearch(nextSearch, location.search)) {
         return
       }
       void navigate(

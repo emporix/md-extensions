@@ -54,7 +54,7 @@ Cards share the compact `BaseCard`: 40 px icon, two-line description, grid minim
 
 Default order is enabled first, then disabled, each group alphabetical (`src/utils/listOrdering.ts`); tokens are alphabetical and templates keep API order.
 
-List state lives in the hash query, the same way as on the Logs page (`src/utils/listQuery.helpers.ts`, `useListQuery`). Changes are written with `replace`. Defaults are left out. The search field keeps its own text and writes `q` after a 250 ms pause in typing (`useSearchInput`): the `HashRouter` commits URL changes as transitions, so a field bound straight to the URL would lose keystrokes. A `q` change made elsewhere (Clear search, Back) replaces the field's text and drops a write still waiting; a late commit of one of the field's own writes leaves the text alone.
+List state lives in the hash query, the same way as on the Logs page (`src/utils/listQuery.helpers.ts`, `useListQuery`). Changes are written with `replace`. Defaults are left out, and a write that changes nothing but the key order is skipped (`sameListSearch`). The search field keeps its own text and writes `q` after a 250 ms pause in typing (`useSearchInput`): the `HashRouter` commits URL changes as transitions, so a field bound straight to the URL would lose keystrokes. A `q` change made elsewhere (Clear search, Back) replaces the field's text and drops a write still waiting; a late commit of one of the field's own writes leaves the text alone.
 
 | Key | Meaning | Default and fallback |
 |---|---|---|

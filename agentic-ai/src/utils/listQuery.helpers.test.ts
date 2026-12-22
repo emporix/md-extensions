@@ -5,6 +5,7 @@ import {
   fromDataTableFilters,
   parseListQuery,
   pickListSearch,
+  sameListSearch,
   statusOf,
   toDataTableFilters,
   writeListQuery,
@@ -254,6 +255,17 @@ describe('a second table on the page (key prefix)', () => {
         search: 'bot',
       })
     ).toBe('?p.page=2&f.page=x&q=bot')
+  })
+
+  it('tells a new key order apart from a new state', () => {
+    expect(sameListSearch('?f.name=a&view=table', 'view=table&f.name=a')).toBe(
+      true
+    )
+    expect(sameListSearch('', '?')).toBe(true)
+    expect(sameListSearch('?view=table&f.name=a', '?view=table&f.name=b')).toBe(
+      false
+    )
+    expect(sameListSearch('?view=table', '?view=table&tpl.page=2')).toBe(false)
   })
 
   it('travels with the list keys to a detail page and back', () => {
