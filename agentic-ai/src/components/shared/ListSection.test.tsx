@@ -122,10 +122,19 @@ describe('ListSection', () => {
     expect(markup).not.toContain('card:')
   })
 
-  it('applies the quick search to the table as well', () => {
+  it('hides the quick search in table view and ignores its term there', () => {
     const markup = renderSection('?view=table&q=products')
+    expect(markup).not.toContain('data-testid="tools-search"')
+    expect(markup).toContain('data-testid="tools-viewSwitch"')
     expect(markup).toContain('Products')
-    expect(markup).not.toContain('Customer Slack')
+    expect(markup).toContain('Customer Slack')
+  })
+
+  it('shows the table, not the no-results state, for a term that matches nothing', () => {
+    const markup = renderSection('?view=table&q=invoice')
+    expect(markup).not.toContain('tools-noResults')
+    expect(markup).toContain('p-datatable')
+    expect(markup).toContain('Customer Slack')
   })
 
   it('applies column filters from the URL to the table', () => {

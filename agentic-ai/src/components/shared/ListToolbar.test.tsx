@@ -47,7 +47,7 @@ describe('ListToolbar', () => {
         id="tools"
         search="slack"
         onSearchChange={() => undefined}
-        view="table"
+        view="cards"
         onViewChange={() => undefined}
       />
     )
@@ -57,6 +57,33 @@ describe('ListToolbar', () => {
     )
     expect(markup).toContain('data-testid="tools-viewSwitch"')
     expect(markup).not.toContain('section-title')
+  })
+
+  it('hides the quick search in table view and keeps the title, the view switch and the actions', () => {
+    const markup = renderToStaticMarkup(
+      <ListToolbar
+        id="agents"
+        title={<h2 className="section-title">My Agents</h2>}
+        search="support"
+        onSearchChange={() => undefined}
+        view="table"
+        onViewChange={() => undefined}
+        actions={
+          <button type="button" data-testid="agents-importButton">
+            Import
+          </button>
+        }
+      />
+    )
+
+    expect(markup).not.toContain('data-testid="agents-search"')
+    expect(markup).not.toContain('ai-list-search')
+    expect(position(markup, 'My Agents')).toBeLessThan(
+      position(markup, 'class="ai-list-toolbar-trailing"')
+    )
+    expect(position(markup, 'data-testid="agents-viewSwitch"')).toBeLessThan(
+      position(markup, 'data-testid="agents-importButton"')
+    )
   })
 
   it('shows no right-hand group when there is neither a view switch nor an action', () => {

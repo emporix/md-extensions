@@ -42,13 +42,13 @@ Before send, chat may ask to change the agent: customer-only required scopes get
 
 Required-scope choices on the agent form are fixed: `anonymous`, `customer`, `employee`, `integration`. UI copy says anonymous needs no extra chat scope, customer needs `ai.agentexecution_manage_own`, employee and integration need `ai.agentexecution_manage`, and commerce events skip that check. The extension does not enforce those execution scopes itself.
 
-Agents, tools, MCP servers, OAuth clients and tokens are read-only unless the signed-in user's scopes include `ai.agent_manage` (`useCanManageAi`, `canManageAi` in `src/utils/manageAccess.ts`). While the scopes load, or after a failed load, they are read-only too. Read-only lists disable Add, Import, card and table switches, Remove, and template Add agent, with the `read_only_manage_scope_required` title; Configure, Logs, Export, quick search, the view switch, filters and sort still work. Read-only detail pages wrap the form in a disabled `fieldset` (`ReadOnlyForm`, with a notice) and disable the enable switch and Save. Tool reindex is not gated. The API enforces the same scopes.
+Agents, tools, MCP servers, OAuth clients and tokens are read-only unless the signed-in user's scopes include `ai.agent_manage` (`useCanManageAi`, `canManageAi` in `src/utils/manageAccess.ts`). While the scopes load, or after a failed load, they are read-only too. Read-only lists disable Add, Import, card and table switches, Remove, and template Add agent, with the `read_only_manage_scope_required` title; Configure, Logs, Export, the quick search (card view), the view switch, filters and sort still work. Read-only detail pages wrap the form in a disabled `fieldset` (`ReadOnlyForm`, with a notice) and disable the enable switch and Save. Tool reindex is not gated. The API enforces the same scopes.
 
 Commerce-event scope picker uses the signed-in user's scopes, and only while the commerce trigger is selected. Dynamic MCP tools pick required scopes from the tenant scope catalog (`useIamScopes`), not from the signed-in user list.
 
 ## AI lists
 
-`/agents`, `/tools`, `/mcp`, `/oauth` and `/tokens` share one list section (`ListSection`): a toolbar with quick search and a cards/table switch, a no-results state with a clear button, cards in a grid, or a PrimeReact table styled like the Logs tables. Lists load every page (`integrations.md` § List paging). Search, filters, sort and paging run in the client over the loaded list. The toolbar (`ListToolbar`) is one row, as on the Cloud Functions screen: the section title (My Agents on `/agents`), the quick search next to it, then right-aligned the cards/table switch and the section's actions (Import on `/agents`). Lists without a section title start the row with the search.
+`/agents`, `/tools`, `/mcp`, `/oauth` and `/tokens` share one list section (`ListSection`): a toolbar with quick search and a cards/table switch, a no-results state with a clear button, cards in a grid, or a PrimeReact table styled like the Logs tables. Lists load every page (`integrations.md` § List paging). Search, filters, sort and paging run in the client over the loaded list. The toolbar (`ListToolbar`) is one row, as on the Cloud Functions screen: the section title (My Agents on `/agents`), the quick search next to it, then right-aligned the cards/table switch and the section's actions (Import on `/agents`). Lists without a section title start the row with the search. The quick search belongs to the card view: the table view hides it and ignores `q`, which stays in the URL, so switching back to cards brings the same search back; tables filter by column instead.
 
 Cards share the compact `BaseCard`: 40 px icon, two-line description, grid minimum 280 px. An enabled card with a switch gets `card-enabled` (blue-50 background, `#A1BDDC` border). The status label reads Active / Inactive (de: Aktiv / Inaktiv).
 
@@ -59,7 +59,7 @@ List state lives in the hash query, the same way as on the Logs page (`src/utils
 | Key | Meaning | Default and fallback |
 |---|---|---|
 | `view` | `table` for the table view | cards; any other value is cards |
-| `q` | quick-search term | none |
+| `q` | quick-search term; card view only (the table hides the search and ignores it) | none |
 | `f.<field>` | column filter; text contains, or one of the allowed values for status (`active`, `inactive`) and type | none; a value outside the allowed list is dropped |
 | `sort` | `<field>:ASC` or `<field>:DESC` | default order; an unknown field or order falls back |
 | `rows` | 10, 25, 50 or 100 | 10; anything else is 10 |
@@ -83,7 +83,7 @@ The table view has no panel: the tables filter by column instead, and the panel'
 
 ### `/agents`
 
-List of the tenant's custom agents and visible predefined templates. User can enable or disable, open edit, delete (with a second confirm when the API marks the delete as force), export one agent as a JSON download, import a JSON export, add a template copy, or open a blank agent at `/agents/add`. A card can jump to `#/logs/sessions?agentId=<id>`. Quick search covers custom agents and templates; the table view shows both as tables (§ AI lists).
+List of the tenant's custom agents and visible predefined templates. User can enable or disable, open edit, delete (with a second confirm when the API marks the delete as force), export one agent as a JSON download, import a JSON export, add a template copy, or open a blank agent at `/agents/add`. A card can jump to `#/logs/sessions?agentId=<id>`. In card view the quick search covers custom agents and templates; the table view shows both as tables, without the quick search (§ AI lists).
 
 ### `/agents/add` and `/agents/:agentId/edit`
 

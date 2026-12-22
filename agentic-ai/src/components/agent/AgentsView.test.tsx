@@ -161,6 +161,18 @@ describe('AgentsView in card view', () => {
     expect(sections(markup).predefined).toBeNull()
     expect(markup).toContain('data-testid="agents-filters"')
   })
+
+  it('shows the quick search next to My Agents and applies it to both sections', () => {
+    const markup = render('?q=support')
+    const { mine, predefined } = sections(markup)
+
+    expect(mine).toContain('data-testid="agents-search"')
+    expect(mine).toContain('value="support"')
+    expect(cardIds(mine, 'custom-agent-card')).toEqual(['support-bot'])
+    expect(cardIds(predefined ?? '', 'predefined-agent-card')).toEqual([
+      'tpl-support',
+    ])
+  })
 })
 
 describe('AgentsView in table view', () => {
@@ -183,6 +195,24 @@ describe('AgentsView in table view', () => {
       render('?view=table&p.status=active&p.tag=chat&p.templates=hidden')
     )
 
+    expect(tableRowIds(mine, 'agents-table')).toEqual([
+      'support-bot',
+      'fraud-check',
+    ])
+    expect(tableRowIds(predefined ?? '', 'agentTemplates-table')).toEqual([
+      'tpl-support',
+      'tpl-risk',
+    ])
+  })
+
+  it('hides the quick search and ignores its term, which stays in the URL for the card view', () => {
+    const markup = render('?view=table&q=support')
+    const { mine, predefined } = sections(markup)
+
+    expect(markup).not.toContain('data-testid="agents-search"')
+    expect(markup).not.toContain('class="ai-list-search"')
+    expect(markup).toContain('data-testid="agents-viewSwitch"')
+    expect(markup).toContain('data-testid="agents-importButton"')
     expect(tableRowIds(mine, 'agents-table')).toEqual([
       'support-bot',
       'fraud-check',

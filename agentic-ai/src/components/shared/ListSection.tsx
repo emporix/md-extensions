@@ -52,9 +52,10 @@ type ListSectionProps<T, R extends ListTableRow> = {
 
 /**
  * One AI list: quick search, the cards/table switch and the matching content.
- * The quick search, and a page's filter panel when it has one, apply to cards
- * and table alike; the table adds column filters, sorting and paging on top.
- * All of it lives in the page URL.
+ * The quick search, and a page's filter panel when it has one, belong to the
+ * card view; the table hides them and filters by column instead, with sorting
+ * and paging. All of it lives in the page URL, so switching back to cards
+ * brings the same search back.
  */
 const ListSection = <T, R extends ListTableRow>({
   id,
@@ -69,7 +70,10 @@ const ListSection = <T, R extends ListTableRow>({
   showToolbar = true,
   panel,
 }: ListSectionProps<T, R>) => {
-  const searched = filterByQuickSearch(items, query.search, searchValues)
+  const isTable = !!table && query.view === 'table'
+  const searched = isTable
+    ? items
+    : filterByQuickSearch(items, query.search, searchValues)
   const matches = panel ? searched.filter(panel.matches) : searched
 
   const content = () => {
@@ -87,7 +91,7 @@ const ListSection = <T, R extends ListTableRow>({
         <ListNoResults id={id} onClear={() => onQueryChange({ search: '' })} />
       )
     }
-    if (table && query.view === 'table') {
+    if (table && isTable) {
       return (
         <ListTable
           id={`${id}-table`}

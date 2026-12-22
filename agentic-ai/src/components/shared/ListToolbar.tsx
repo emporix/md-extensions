@@ -12,7 +12,7 @@ type ListToolbarProps = {
   readonly searchPlaceholder?: string
   readonly view?: ListView
   readonly onViewChange?: (view: ListView) => void
-  /** Section title shown first, with the quick search next to it. */
+  /** Section title shown first, with the quick search next to it in card view. */
   readonly title?: ReactNode
   /** Section actions shown right-aligned, after the cards/table switch. */
   readonly actions?: ReactNode
@@ -76,20 +76,25 @@ const ListToolbar = ({
     />
   )
 
+  // The quick search belongs to the card view: the tables filter by column instead.
+  const showSearch = view !== 'table'
+
   return (
     <div className="ai-list-toolbar">
       {title}
-      <div className="ai-list-search">
-        <i className="pi pi-search" aria-hidden />
-        <InputText
-          id={`${id}-search`}
-          value={text}
-          placeholder={placeholder}
-          aria-label={placeholder}
-          data-testid={`${id}-search`}
-          onChange={(event) => onTextChange(event.target.value)}
-        />
-      </div>
+      {showSearch && (
+        <div className="ai-list-search">
+          <i className="pi pi-search" aria-hidden />
+          <InputText
+            id={`${id}-search`}
+            value={text}
+            placeholder={placeholder}
+            aria-label={placeholder}
+            data-testid={`${id}-search`}
+            onChange={(event) => onTextChange(event.target.value)}
+          />
+        </div>
+      )}
       {(viewSwitch || actions) && (
         <div className="ai-list-toolbar-trailing">
           {viewSwitch}
