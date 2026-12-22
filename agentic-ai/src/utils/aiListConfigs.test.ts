@@ -3,6 +3,7 @@ import {
   AGENTS_LIST_CONFIG,
   MCP_LIST_CONFIG,
   OAUTH_LIST_CONFIG,
+  TEMPLATES_LIST_CONFIG,
   TOKENS_LIST_CONFIG,
   TOOLS_LIST_CONFIG,
   agentSearchValues,
@@ -210,6 +211,41 @@ describe('agent table', () => {
         AGENTS_LIST_CONFIG
       )
     ).toMatchObject({ sortField: null, filters: {}, rows: 10, page: 1 })
+  })
+})
+
+describe('predefined agents table', () => {
+  const template = {
+    id: 'tpl-support',
+    name: { en: 'Support template' },
+    description: { en: 'Starter' },
+    enabled: false,
+    tags: ['support'],
+  } as unknown as AgentTemplate
+
+  it('builds template rows like agent rows', () => {
+    expect(toAgentListRow(template, 'en')).toMatchObject({
+      id: 'tpl-support',
+      name: 'Support template',
+      tags: 'support',
+      status: 'inactive',
+      entity: template,
+    })
+  })
+
+  it('has the agent columns under its own URL keys', () => {
+    expect(TEMPLATES_LIST_CONFIG).toMatchObject({
+      filters: AGENTS_LIST_CONFIG.filters,
+      sortFields: AGENTS_LIST_CONFIG.sortFields,
+      keyPrefix: 'tpl.',
+    })
+    const search = '?view=table&f.status=active&tpl.f.status=inactive'
+    expect(parseListQuery(search, TEMPLATES_LIST_CONFIG).filters).toEqual({
+      status: 'inactive',
+    })
+    expect(parseListQuery(search, AGENTS_LIST_CONFIG).filters).toEqual({
+      status: 'active',
+    })
   })
 })
 

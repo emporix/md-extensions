@@ -14,6 +14,12 @@ export type ListFilterDef =
 export type ListQueryConfig = {
   readonly filters: readonly ListFilterDef[]
   readonly sortFields: readonly string[]
+  /**
+   * Prefix of this table's own URL keys (column filters, sort, rows and page) for a second table
+   * on the same page: lowercase letters and a dot, such as `tpl.`, so the keys travel to a detail
+   * page and back. The view and the quick search stay page-wide.
+   */
+  readonly keyPrefix?: string
 }
 
 export type ListSortOrder = 1 | -1
@@ -67,16 +73,43 @@ const PAGE_RESET_KEYS: readonly (keyof ListQuery)[] = [
   'rows',
 ]
 
-const isQueryKey = (key: string): boolean =>
-  key === VIEW_KEY ||
-  key === SEARCH_KEY ||
-  key === SORT_KEY ||
-  key === ROWS_KEY ||
-  key === PAGE_KEY ||
-  key.startsWith(FILTER_PREFIX)
+/**
+ * A second table's keys, such as `tpl.sort`, `tpl.rows`, `tpl.page` and `tpl.f.name`. The column
+ * filter (`f.`) and panel (`p.`) prefixes are never a table prefix.
+ */
+const PREFIXED_TABLE_KEY = /^(?![fp]\.)[a-z]+\.(sort|rows|page|f\.[^.]+)$/
+
+type TableKeys = {
+  readonly filter: string
+  readonly sort: string
+  readonly rows: string
+  readonly page: string
+}
+
+const tableKeys = (prefix = ''): TableKeys => ({
+  filter: `${prefix}${FILTER_PREFIX}`,
+  sort: `${prefix}${SORT_KEY}`,
+  rows: `${prefix}${ROWS_KEY}`,
+  page: `${prefix}${PAGE_KEY}`,
+})
+
+const MAIN_TABLE_KEYS = tableKeys()
+
+const ownsTableKey = (keys: TableKeys, key: string): boolean =>
+  key === keys.sort ||
+  key === keys.rows ||
+  key === keys.page ||
+  key.startsWith(keys.filter)
+
+const isPageKey = (key: string): boolean =>
+  key === PAGE_KEY || PREFIXED_TABLE_KEY.exec(key)?.[1] === PAGE_KEY
 
 const isListKey = (key: string): boolean =>
-  isQueryKey(key) || key.startsWith(LIST_PANEL_PREFIX)
+  key === VIEW_KEY ||
+  key === SEARCH_KEY ||
+  ownsTableKey(MAIN_TABLE_KEYS, key) ||
+  PREFIXED_TABLE_KEY.test(key) ||
+  key.startsWith(LIST_PANEL_PREFIX)
 
 const parseSearchParams = (search: string): URLSearchParams =>
   new URLSearchParams(search.startsWith('?') ? search.slice(1) : search)
@@ -139,9 +172,10 @@ export const parseListQuery = (
   config: ListQueryConfig
 ): ListQuery => {
   const params = parseSearchParams(search)
+  const keys = tableKeys(config.keyPrefix)
   const rawFilters = config.filters.reduce<Record<string, string>>(
     (acc, def) => {
-      const value = params.get(`${FILTER_PREFIX}${def.field}`)
+      const value = params.get(`${keys.filter}${def.field}`)
       if (value !== null) {
         acc[def.field] = value
       }
@@ -155,9 +189,9 @@ export const parseListQuery = (
     view: params.get(VIEW_KEY) === TABLE_VIEW ? TABLE_VIEW : 'cards',
     search: hasText(searchTerm) ? searchTerm : '',
     filters: sanitizeFilters(rawFilters, config),
-    ...parseSort(params.get(SORT_KEY), config),
-    rows: parseRows(params.get(ROWS_KEY)),
-    page: parsePage(params.get(PAGE_KEY)),
+    ...parseSort(params.get(keys.sort), config),
+    rows: parseRows(params.get(keys.rows)),
+    page: parsePage(params.get(keys.page)),
   }
 }
 
@@ -165,7 +199,8 @@ export const parseListQuery = (
  * Writes `patch` over the list state in `search` and returns the new query
  * string. Defaults are left out, unrelated parameters are kept, and a change
  * of search, filters, sort or rows goes back to the first page unless the
- * patch names a page itself.
+ * patch names a page itself. A new search term also sends every other table
+ * on the page back to its first page.
  */
 export const writeListQuery = (
   search: string,
@@ -179,9 +214,18 @@ export const writeListQuery = (
     ...patch,
     page: patch.page ?? (resetsPage ? 1 : current.page),
   }
+  const keys = tableKeys(config.keyPrefix)
+  const searchChanged =
+    patch.search !== undefined && patch.search !== current.search
   const params = parseSearchParams(search)
   Array.from(params.keys())
-    .filter(isQueryKey)
+    .filter(
+      (key) =>
+        key === VIEW_KEY ||
+        key === SEARCH_KEY ||
+        ownsTableKey(keys, key) ||
+        (searchChanged && isPageKey(key))
+    )
     .forEach((key) => params.delete(key))
 
   if (next.view === TABLE_VIEW) {
@@ -191,19 +235,19 @@ export const writeListQuery = (
     params.set(SEARCH_KEY, next.search)
   }
   Object.entries(sanitizeFilters(next.filters, config)).forEach(
-    ([field, value]) => params.set(`${FILTER_PREFIX}${field}`, value)
+    ([field, value]) => params.set(`${keys.filter}${field}`, value)
   )
   if (next.sortField && config.sortFields.includes(next.sortField)) {
     params.set(
-      SORT_KEY,
+      keys.sort,
       `${next.sortField}:${next.sortOrder === 1 ? 'ASC' : 'DESC'}`
     )
   }
   if (next.rows !== DEFAULT_LIST_ROWS) {
-    params.set(ROWS_KEY, String(parseRows(String(next.rows))))
+    params.set(keys.rows, String(parseRows(String(next.rows))))
   }
   if (next.page > 1) {
-    params.set(PAGE_KEY, String(next.page))
+    params.set(keys.page, String(next.page))
   }
   return toSearchString(params)
 }

@@ -183,6 +183,32 @@ describe('ListSection', () => {
     expect(header(renderSection('?view=table'))).toContain('width:6.5rem')
   })
 
+  it('reserves room for more actions when the page asks for it', () => {
+    const markup = renderToStaticMarkup(
+      <ListSection<Tool, ToolListRow>
+        id="tools"
+        items={tools}
+        searchValues={toolSearchValues}
+        query={queryOf('?view=table')}
+        onQueryChange={() => undefined}
+        canManage
+        emptyState={null}
+        renderCards={() => null}
+        table={{
+          config: TOOLS_LIST_CONFIG,
+          columns: [{ field: 'id', header: 'ID' }],
+          toRow: toToolListRow,
+          onRowClick: () => undefined,
+          rowActions: twoActions,
+          actionSlots: 4,
+        }}
+      />
+    )
+    expect(
+      markup.match(/<th[^>]*ai-list-col-actions[^>]*>/)?.[0] ?? ''
+    ).toContain('width:8.25rem')
+  })
+
   it('gives a column with a width that width and leaves the others to share the rest', () => {
     const markup = renderSection('?view=table', tools, true, twoActions, [
       { field: 'id', header: 'ID' },

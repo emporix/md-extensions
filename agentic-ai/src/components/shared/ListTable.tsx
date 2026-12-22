@@ -46,6 +46,8 @@ type ListTableProps<R extends ListTableRow> = {
   readonly onRowClick: (row: R) => void
   readonly rowActions?: (row: R) => CardAction[]
   readonly canManage: boolean
+  /** Room for at least this many actions, so tables stacked on one page line up. */
+  readonly actionSlots?: number
 }
 
 const findFilter = (
@@ -64,12 +66,13 @@ const ListTable = <R extends ListTableRow>({
   onRowClick,
   rowActions,
   canManage,
+  actionSlots = 0,
 }: ListTableProps<R>) => {
   const { t } = useTranslation()
   const result = applyListTableQuery(rows, query, config)
   const readOnlyTitle = t('read_only_manage_scope_required')
   const actionCount = rowActions
-    ? Math.max(0, ...rows.map((row) => rowActions(row).length))
+    ? Math.max(actionSlots, ...rows.map((row) => rowActions(row).length))
     : 0
 
   const optionFilterElement =

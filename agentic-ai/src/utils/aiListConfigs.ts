@@ -39,6 +39,12 @@ export const AGENTS_LIST_CONFIG: ListQueryConfig = {
   sortFields: ['name', 'id', 'tags', 'status'],
 }
 
+/** The predefined agents table below My Agents: the same columns, its own `tpl.` URL keys. */
+export const TEMPLATES_LIST_CONFIG: ListQueryConfig = {
+  ...AGENTS_LIST_CONFIG,
+  keyPrefix: 'tpl.',
+}
+
 export const TOOLS_LIST_CONFIG: ListQueryConfig = {
   filters: [
     { field: 'name', kind: 'text' },
@@ -77,13 +83,16 @@ export const TOKENS_LIST_CONFIG: ListQueryConfig = {
   sortFields: ['id', 'name'],
 }
 
-export type AgentListRow = {
-  readonly id: string
-  readonly name: string
-  readonly tags: string
-  readonly status: string
-  readonly entity: CustomAgent
-}
+export type AgentListRow<A extends CustomAgent | AgentTemplate = CustomAgent> =
+  {
+    readonly id: string
+    readonly name: string
+    readonly tags: string
+    readonly status: string
+    readonly entity: A
+  }
+
+export type TemplateListRow = AgentListRow<AgentTemplate>
 
 export type ToolListRow = {
   readonly id: string
@@ -115,10 +124,10 @@ export type TokenListRow = {
   readonly entity: Token
 }
 
-export const toAgentListRow = (
-  agent: CustomAgent,
+export const toAgentListRow = <A extends CustomAgent | AgentTemplate>(
+  agent: A,
   language: string
-): AgentListRow => ({
+): AgentListRow<A> => ({
   id: agent.id,
   name: getLocalizedValue(agent.name, language),
   tags: (agent.tags ?? []).join(', '),

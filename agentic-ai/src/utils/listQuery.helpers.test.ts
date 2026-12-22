@@ -198,6 +198,75 @@ describe('writeListQuery and the filter panel keys', () => {
   })
 })
 
+describe('a second table on the page (key prefix)', () => {
+  const second: ListQueryConfig = { ...config, keyPrefix: 'tpl.' }
+
+  it('reads its own filters, sort, rows and page, and shares view and search', () => {
+    const search =
+      '?view=table&q=bot&f.name=main&sort=id%3AASC&page=2&tpl.f.name=starter&tpl.sort=name%3ADESC&tpl.rows=25&tpl.page=3'
+    expect(parseListQuery(search, second)).toEqual({
+      view: 'table',
+      search: 'bot',
+      filters: { name: 'starter' },
+      sortField: 'name',
+      sortOrder: -1,
+      rows: 25,
+      page: 3,
+    })
+    expect(parseListQuery(search, config)).toMatchObject({
+      filters: { name: 'main' },
+      sortField: 'id',
+      rows: 10,
+      page: 2,
+    })
+  })
+
+  it('writes only its own keys and leaves the other table alone', () => {
+    const search = '?view=table&f.name=main&sort=id%3AASC&page=2&p.tag=chat'
+    expect(
+      writeListQuery(search, second, { sortField: 'id', sortOrder: 1 })
+    ).toBe(
+      '?f.name=main&sort=id%3AASC&page=2&p.tag=chat&view=table&tpl.sort=id%3AASC'
+    )
+    expect(
+      writeListQuery('?view=table&tpl.f.name=starter&tpl.page=3', config, {
+        filters: { name: 'main' },
+      })
+    ).toBe('?tpl.f.name=starter&tpl.page=3&view=table&f.name=main')
+  })
+
+  it('sends every table back to its first page when the search changes', () => {
+    expect(
+      writeListQuery('?view=table&page=2&tpl.page=3&tpl.rows=25', config, {
+        search: 'bot',
+      })
+    ).toBe('?tpl.rows=25&view=table&q=bot')
+    expect(
+      writeListQuery('?view=table&q=bot&page=2&tpl.page=3', config, {
+        search: 'bot',
+      })
+    ).toBe('?tpl.page=3&view=table&q=bot')
+  })
+
+  it('never takes a panel group or a column filter for a second table', () => {
+    expect(
+      writeListQuery('?p.page=2&f.page=x&tpl.page=3', second, {
+        search: 'bot',
+      })
+    ).toBe('?p.page=2&f.page=x&q=bot')
+  })
+
+  it('travels with the list keys to a detail page and back', () => {
+    expect(
+      pickListSearch(
+        '?agentId=x&view=table&tpl.f.name=starter&tpl.sort=name%3AASC&tpl.rows=25&tpl.page=2&tpl.other=1'
+      )
+    ).toBe(
+      '?view=table&tpl.f.name=starter&tpl.sort=name%3AASC&tpl.rows=25&tpl.page=2'
+    )
+  })
+})
+
 describe('DataTable filter conversion', () => {
   it('builds contains filters for text and equals filters for options', () => {
     const meta = toDataTableFilters(

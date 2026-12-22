@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Card } from 'primereact/card'
 import { InputSwitch } from 'primereact/inputswitch'
 import { Badge } from 'primereact/badge'
+import StatusDot from './StatusDot'
 
 export interface CardAction {
   icon?: string
@@ -112,12 +113,7 @@ const BaseCard: React.FC<BaseCardProps> = ({
       {(onToggleActive || showStatusDot) && (
         <div className="card-header-right" onClick={(e) => e.stopPropagation()}>
           {showStatusDot ? (
-            <div className="status-dot-indicator">
-              <span
-                className={`status-dot ${isActive ? 'status-dot-active' : 'status-dot-inactive'}`}
-              ></span>
-              <span className="status-label">{statusLabel}</span>
-            </div>
+            <StatusDot active={isActive} />
           ) : (
             <div className="switch-with-label" title={switchTitle}>
               <InputSwitch

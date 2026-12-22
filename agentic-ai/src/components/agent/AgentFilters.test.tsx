@@ -42,8 +42,10 @@ const groups = (markup: string) =>
   )
 
 describe('AgentFilters', () => {
-  it('shows the status, tag and template groups, with Predefined agents checked by default', () => {
-    expect(groups(render())).toEqual({
+  it('shows the status, template and tag groups in that order, with Predefined agents checked by default', () => {
+    const result = groups(render())
+    expect(Object.keys(result)).toEqual(['status', 'template', 'tags'])
+    expect(result).toEqual({
       status: {
         title: 'Status',
         options: ['Active', 'Inactive'],

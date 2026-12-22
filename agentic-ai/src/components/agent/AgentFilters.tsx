@@ -177,15 +177,6 @@ const AgentFilters = ({
             selected={filters.statuses}
             onChange={(statuses) => onChange({ ...filters, statuses })}
           />
-          {tagOptions.length > 0 && (
-            <FilterGroup
-              id="tags"
-              title={t('tags')}
-              options={tagOptions}
-              selected={filters.tags}
-              onChange={(selected) => onChange({ ...filters, tags: selected })}
-            />
-          )}
           <FilterGroup
             id="template"
             title={t('agent_filters_template')}
@@ -199,6 +190,15 @@ const AgentFilters = ({
             }
             bulkActions={false}
           />
+          {tagOptions.length > 0 && (
+            <FilterGroup
+              id="tags"
+              title={t('tags')}
+              options={tagOptions}
+              selected={filters.tags}
+              onChange={(selected) => onChange({ ...filters, tags: selected })}
+            />
+          )}
         </div>
       </div>
     </aside>

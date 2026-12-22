@@ -13,11 +13,13 @@ import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { useAgents } from '../../hooks/useAgents'
 import { AgentTemplate, CustomAgent } from '../../types/Agent'
 import { filterVisibleAgentTemplates } from '../../utils/agentTemplateBundles'
-import ListSection from '../shared/ListSection'
+import ListSection, { type ListSectionPanel } from '../shared/ListSection'
 import ListToolbar from '../shared/ListToolbar'
-import ListNoResults from '../shared/ListNoResults'
 import StatusSwitch from '../shared/StatusSwitch'
+import StatusDot from '../shared/StatusDot'
 import { buildListColumns } from '../shared/listColumns'
+import type { ListTableColumn } from '../shared/ListTable'
+import { addAgentFromTemplateAction } from './templateActions'
 import type { CardAction } from '../shared/BaseCard'
 import { useAppState } from '../../contexts/AppStateContext'
 import { useCanManageAi } from '../../hooks/useCanManageAi'
@@ -26,9 +28,11 @@ import { useAgentExport } from '../../hooks/useAgentExport'
 import { useAgentListFilters } from '../../hooks/useAgentListFilters'
 import {
   AGENTS_LIST_CONFIG,
+  TEMPLATES_LIST_CONFIG,
   agentSearchValues,
   toAgentListRow,
   type AgentListRow,
+  type TemplateListRow,
 } from '../../utils/aiListConfigs'
 import { filterByQuickSearch } from '../../utils/listViewHelpers'
 import {
@@ -42,6 +46,9 @@ const AgentsView = memo(() => {
   const appState = useAppState()
   const canManage = useCanManageAi()
   const { query, updateQuery, listSearch } = useListQuery(AGENTS_LIST_CONFIG)
+  const { query: templatesQuery, updateQuery: updateTemplatesQuery } =
+    useListQuery(TEMPLATES_LIST_CONFIG)
+  const isTable = query.view === 'table'
   const { filters, setFilters, clearSearchAndFilters } = useAgentListFilters()
   const { exportAgent, isExporting } = useAgentExport()
   const readOnlyTitle = canManage
@@ -119,23 +126,25 @@ const AgentsView = memo(() => {
 
   const matchesPanel = (agent: CustomAgent | AgentTemplate) =>
     matchesAgentListFilters(agent, filters)
-  // Tags and status narrow the entries; the template switch only hides a section.
-  const entryFiltersActive =
-    filters.tags.length > 0 || filters.statuses.length > 0
+  // The filter panel belongs to the card view: the tables filter by column instead. Its keys stay
+  // in the URL, so switching back to cards brings the same filters back.
+  const panel: ListSectionPanel<CustomAgent | AgentTemplate> | undefined =
+    isTable
+      ? undefined
+      : {
+          matches: matchesPanel,
+          // Tags and status narrow the entries; the template switch only hides a section.
+          active: filters.tags.length > 0 || filters.statuses.length > 0,
+          onClearAll: clearSearchAndFilters,
+        }
+  const showTemplates = isTable || filters.showTemplates
   const allTemplates = filterVisibleAgentTemplates(agents)
-  const visibleTemplates = filterByQuickSearch(
-    allTemplates,
-    query.search,
-    agentSearchValues
-  ).filter(matchesPanel)
-  const shownCustomAgents = filterByQuickSearch(
-    customAgents,
-    query.search,
-    agentSearchValues
-  ).filter(matchesPanel)
-  const shownCount =
-    shownCustomAgents.length +
-    (filters.showTemplates ? visibleTemplates.length : 0)
+  const shownCount = [
+    ...filterByQuickSearch(customAgents, query.search, agentSearchValues),
+    ...(filters.showTemplates
+      ? filterByQuickSearch(allTemplates, query.search, agentSearchValues)
+      : []),
+  ].filter(matchesPanel).length
 
   const rowActions = ({ entity: agent }: AgentListRow): CardAction[] => [
     {
@@ -177,15 +186,15 @@ const AgentsView = memo(() => {
     },
   ]
 
+  const tagsColumn: ListTableColumn<AgentListRow | TemplateListRow> = {
+    field: 'tags',
+    header: t('tags'),
+    filterPlaceholder: t('list_filter_by_tag'),
+  }
+
   const columns = buildListColumns<AgentListRow>(t, {
     name: true,
-    middle: [
-      {
-        field: 'tags',
-        header: t('tags'),
-        filterPlaceholder: t('list_filter_by_tag'),
-      },
-    ],
+    middle: [tagsColumn],
     status: (row) => (
       <StatusSwitch
         testId={`agents-status-${row.id}`}
@@ -195,6 +204,29 @@ const AgentsView = memo(() => {
       />
     ),
   })
+
+  const templateColumns = buildListColumns<TemplateListRow>(t, {
+    name: true,
+    middle: [tagsColumn],
+    status: (row) => (
+      <StatusDot
+        active={row.status === 'active'}
+        testId={`agentTemplates-status-${row.id}`}
+      />
+    ),
+  })
+
+  const templateRowActions = ({ entity }: TemplateListRow): CardAction[] => [
+    addAgentFromTemplateAction(t, entity, handleAddAgent),
+  ]
+  // Both tables reserve room for the most actions any agent row has, so their columns line up.
+  const agentActionSlots = Math.max(
+    0,
+    ...customAgents.map(
+      (agent) =>
+        rowActions(toAgentListRow(agent, appState.contentLanguage)).length
+    )
+  )
 
   return (
     <BasePage
@@ -216,13 +248,15 @@ const AgentsView = memo(() => {
       className="agents"
     >
       <div className="agents-layout">
-        <AgentFilters
-          filters={filters}
-          onChange={setFilters}
-          tags={collectAgentTags([...customAgents, ...allTemplates])}
-          shownCount={shownCount}
-          totalCount={customAgents.length + allTemplates.length}
-        />
+        {!isTable && (
+          <AgentFilters
+            filters={filters}
+            onChange={setFilters}
+            tags={collectAgentTags([...customAgents, ...allTemplates])}
+            shownCount={shownCount}
+            totalCount={customAgents.length + allTemplates.length}
+          />
+        )}
         <div className="agents-main">
           {/* My Agents Section: title, quick search, view switch and import in one row */}
           <div className="my-agents-section">
@@ -259,11 +293,7 @@ const AgentsView = memo(() => {
                 onQueryChange={updateQuery}
                 canManage={canManage}
                 showToolbar={false}
-                panel={{
-                  matches: matchesPanel,
-                  active: entryFiltersActive,
-                  onClearAll: clearSearchAndFilters,
-                }}
+                panel={panel}
                 emptyState={
                   <div className="no-agents-message">
                     <p>{t('no_custom_agents')}</p>
@@ -290,13 +320,14 @@ const AgentsView = memo(() => {
                     toAgentListRow(agent, appState.contentLanguage),
                   onRowClick: (row) => handleConfigure(row.entity),
                   rowActions,
+                  actionSlots: agentActionSlots,
                 }}
               />
             )}
           </div>
 
-          {/* Predefined Agents Section, unless the filter panel hides it */}
-          {filters.showTemplates && (
+          {/* Predefined Agents Section: cards or a table like My Agents; the card view's panel can hide it */}
+          {showTemplates && (
             <div className="predefined-agents-section">
               <div className="predefined-agents-header">
                 <h2 className="section-title">{t('predefined_agents')}</h2>
@@ -307,25 +338,44 @@ const AgentsView = memo(() => {
 
               {error ? (
                 <Message severity="error" text={error} />
-              ) : visibleTemplates.length === 0 &&
-                (query.search || entryFiltersActive) ? (
-                <ListNoResults
-                  id="agentTemplates"
-                  onClear={clearSearchAndFilters}
-                  withFilters={entryFiltersActive}
-                />
               ) : (
-                <div className="agents-grid">
-                  {visibleTemplates.map((agent) => (
-                    <PredefinedAgentCard
-                      key={agent.id}
-                      agent={agent}
-                      onToggleActive={toggleAgentActive}
-                      onAddAgent={handleAddAgent}
-                      canManage={canManage}
-                    />
-                  ))}
-                </div>
+                <ListSection
+                  id="agentTemplates"
+                  items={allTemplates}
+                  searchValues={agentSearchValues}
+                  query={templatesQuery}
+                  onQueryChange={updateTemplatesQuery}
+                  canManage={canManage}
+                  showToolbar={false}
+                  panel={panel}
+                  emptyState={null}
+                  renderCards={(templates) => (
+                    <div className="agents-grid">
+                      {templates.map((agent) => (
+                        <PredefinedAgentCard
+                          key={agent.id}
+                          agent={agent}
+                          onToggleActive={toggleAgentActive}
+                          onAddAgent={handleAddAgent}
+                          canManage={canManage}
+                        />
+                      ))}
+                    </div>
+                  )}
+                  table={{
+                    config: TEMPLATES_LIST_CONFIG,
+                    columns: templateColumns,
+                    toRow: (agent) =>
+                      toAgentListRow(agent, appState.contentLanguage),
+                    onRowClick: (row) => {
+                      if (canManage) {
+                        handleAddAgent(row.id)
+                      }
+                    },
+                    rowActions: templateRowActions,
+                    actionSlots: agentActionSlots,
+                  }}
+                />
               )}
             </div>
           )}
