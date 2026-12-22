@@ -13,8 +13,9 @@ export type SearchInputState = {
  * The text of a list's search field. The router applies URL changes as
  * transitions, so a field bound straight to the URL shows the old value until
  * the change commits and loses what was typed meanwhile. The field keeps its
- * own text and writes it to the URL after a short pause. A URL change from
- * elsewhere (Clear search, Back) replaces the text unless a write is waiting.
+ * own text and writes it to the URL after a short pause. A URL commit of a
+ * value the field wrote itself leaves the text alone, even an older one. Any
+ * other change (Clear search, Back) replaces the text and drops a waiting write.
  */
 export const useSearchInput = (
   search: string,
@@ -23,6 +24,9 @@ export const useSearchInput = (
 ): SearchInputState => {
   const [text, setText] = useState(search)
   const onSearchChangeRef = useRef(onSearchChange)
+  // Values this field wrote since the last commit of its latest write.
+  const writtenRef = useRef<Set<string>>(new Set())
+  const lastWrittenRef = useRef<string | null>(null)
 
   useEffect(() => {
     onSearchChangeRef.current = onSearchChange
@@ -30,19 +34,26 @@ export const useSearchInput = (
 
   const writer = useMemo(
     () =>
-      createDebouncedWriter<string>(
-        (value) => onSearchChangeRef.current(value),
-        delayMs
-      ),
+      createDebouncedWriter<string>((value) => {
+        writtenRef.current.add(value)
+        lastWrittenRef.current = value
+        onSearchChangeRef.current(value)
+      }, delayMs),
     [delayMs]
   )
 
   useEffect(() => () => writer.cancel(), [writer])
 
   useEffect(() => {
-    if (!writer.isPending()) {
-      setText(search)
+    if (writtenRef.current.has(search)) {
+      if (search === lastWrittenRef.current) {
+        writtenRef.current = new Set([search])
+      }
+      return
     }
+    writer.cancel()
+    writtenRef.current = new Set()
+    setText(search)
   }, [search, writer])
 
   const onTextChange = useCallback(

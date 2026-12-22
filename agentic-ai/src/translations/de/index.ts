@@ -1261,6 +1261,16 @@ const TRANSLATIONS_DE = {
   list_filter_by_url: 'Nach URL filtern',
   list_filter_by_client_id: 'Nach Client-ID filtern',
   list_select_type: 'Typ auswählen',
+  // AI Agents filter panel
+  agent_filters_title: 'Filter',
+  agent_filters_count: '{{shown}} / {{total}} Agenten',
+  agent_filters_reset: 'Filter zurücksetzen',
+  agent_filters_template: 'Vorlage',
+  agent_filters_select_all: 'Alle auswählen',
+  agent_filters_reset_group: 'Zurücksetzen',
+  list_no_results_filters:
+    'Keine Einträge entsprechen Ihrer Suche und den Filtern.',
+  list_clear_search_filters: 'Suche und Filter zurücksetzen',
   read_only_manage_scope_required:
     'Für diese Änderung benötigen Sie die Berechtigung ai.agent_manage.',
   detail_status_activated: 'Aktiviert.',

@@ -19,6 +19,14 @@ export type ListSectionTable<T, R extends ListTableRow> = {
   readonly rowActions?: (row: R) => CardAction[]
 }
 
+/** A page's filter panel, applied on top of the quick search. */
+export type ListSectionPanel<T> = {
+  readonly matches: (item: T) => boolean
+  readonly active: boolean
+  /** Clears the quick search and the panel in one URL change. */
+  readonly onClearAll: () => void
+}
+
 type ListSectionProps<T, R extends ListTableRow> = {
   readonly id: string
   readonly items: readonly T[]
@@ -31,12 +39,14 @@ type ListSectionProps<T, R extends ListTableRow> = {
   readonly table?: ListSectionTable<T, R>
   /** False when the page renders one shared toolbar for several sections. */
   readonly showToolbar?: boolean
+  readonly panel?: ListSectionPanel<T>
 }
 
 /**
  * One AI list: quick search, the cards/table switch and the matching content.
- * The quick search applies to cards and table alike; the table adds column
- * filters, sorting and paging on top. All of it lives in the page URL.
+ * The quick search, and a page's filter panel when it has one, apply to cards
+ * and table alike; the table adds column filters, sorting and paging on top.
+ * All of it lives in the page URL.
  */
 const ListSection = <T, R extends ListTableRow>({
   id,
@@ -49,15 +59,23 @@ const ListSection = <T, R extends ListTableRow>({
   canManage,
   table,
   showToolbar = true,
+  panel,
 }: ListSectionProps<T, R>) => {
-  const matches = filterByQuickSearch(items, query.search, searchValues)
+  const searched = filterByQuickSearch(items, query.search, searchValues)
+  const matches = panel ? searched.filter(panel.matches) : searched
 
   const content = () => {
     if (items.length === 0) {
       return emptyState
     }
     if (matches.length === 0) {
-      return (
+      return panel ? (
+        <ListNoResults
+          id={id}
+          onClear={panel.onClearAll}
+          withFilters={panel.active}
+        />
+      ) : (
         <ListNoResults id={id} onClear={() => onQueryChange({ search: '' })} />
       )
     }

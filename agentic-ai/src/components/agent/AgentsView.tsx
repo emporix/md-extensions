@@ -6,6 +6,7 @@ import CustomAgentCard from './CustomAgentCard'
 import PredefinedAgentCard from './PredefinedAgentCard'
 import AddAgentDialog from './AddAgentDialog'
 import ImportAgentDialog from './ImportAgentDialog'
+import AgentFilters from './AgentFilters'
 import { ErrorBoundary } from '../shared/ErrorBoundary'
 import { BasePage } from '../shared/BasePage'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
@@ -22,6 +23,7 @@ import { useAppState } from '../../contexts/AppStateContext'
 import { useCanManageAi } from '../../hooks/useCanManageAi'
 import { useListQuery } from '../../hooks/useListQuery'
 import { useAgentExport } from '../../hooks/useAgentExport'
+import { useAgentListFilters } from '../../hooks/useAgentListFilters'
 import {
   AGENTS_LIST_CONFIG,
   agentSearchValues,
@@ -29,6 +31,10 @@ import {
   type AgentListRow,
 } from '../../utils/aiListConfigs'
 import { filterByQuickSearch } from '../../utils/listViewHelpers'
+import {
+  collectAgentTags,
+  matchesAgentListFilters,
+} from '../../utils/agentListFilters'
 
 const AgentsView = memo(() => {
   const { t } = useTranslation()
@@ -36,6 +42,7 @@ const AgentsView = memo(() => {
   const appState = useAppState()
   const canManage = useCanManageAi()
   const { query, updateQuery, listSearch } = useListQuery(AGENTS_LIST_CONFIG)
+  const { filters, setFilters, clearSearchAndFilters } = useAgentListFilters()
   const { exportAgent, isExporting } = useAgentExport()
   const readOnlyTitle = canManage
     ? undefined
@@ -110,11 +117,25 @@ const AgentsView = memo(() => {
     await refreshCustomAgents()
   }, [refreshCustomAgents])
 
+  const matchesPanel = (agent: CustomAgent | AgentTemplate) =>
+    matchesAgentListFilters(agent, filters)
+  // Tags and status narrow the entries; the template switch only hides a section.
+  const entryFiltersActive =
+    filters.tags.length > 0 || filters.statuses.length > 0
+  const allTemplates = filterVisibleAgentTemplates(agents)
   const visibleTemplates = filterByQuickSearch(
-    filterVisibleAgentTemplates(agents),
+    allTemplates,
     query.search,
     agentSearchValues
-  )
+  ).filter(matchesPanel)
+  const shownCustomAgents = filterByQuickSearch(
+    customAgents,
+    query.search,
+    agentSearchValues
+  ).filter(matchesPanel)
+  const shownCount =
+    shownCustomAgents.length +
+    (filters.showTemplates ? visibleTemplates.length : 0)
 
   const rowActions = ({ entity: agent }: AgentListRow): CardAction[] => [
     {
@@ -194,100 +215,121 @@ const AgentsView = memo(() => {
       onDeleteCancel={hideDeleteConfirm}
       className="agents"
     >
-      {/* My Agents Section: title, quick search, view switch and import in one row */}
-      <div className="my-agents-section">
-        <ListToolbar
-          id="agents"
-          title={<h2 className="section-title">{t('my_agents')}</h2>}
-          search={query.search}
-          onSearchChange={(search) => updateQuery({ search })}
-          view={query.view}
-          onViewChange={(view) => updateQuery({ view })}
-          actions={
-            <button
-              type="button"
-              className="import-action-button"
-              onClick={() => setShowImportDialog(true)}
-              disabled={!canManage}
-              title={readOnlyTitle ?? t('import_agent')}
-              aria-label={t('import_agent')}
-              data-testid="agents-importButton"
-            >
-              <i className="pi pi-download"></i>
-            </button>
-          }
+      <div className="agents-layout">
+        <AgentFilters
+          filters={filters}
+          onChange={setFilters}
+          tags={collectAgentTags([...customAgents, ...allTemplates])}
+          shownCount={shownCount}
+          totalCount={customAgents.length + allTemplates.length}
         />
+        <div className="agents-main">
+          {/* My Agents Section: title, quick search, view switch and import in one row */}
+          <div className="my-agents-section">
+            <ListToolbar
+              id="agents"
+              title={<h2 className="section-title">{t('my_agents')}</h2>}
+              search={query.search}
+              onSearchChange={(search) => updateQuery({ search })}
+              view={query.view}
+              onViewChange={(view) => updateQuery({ view })}
+              actions={
+                <button
+                  type="button"
+                  className="import-action-button"
+                  onClick={() => setShowImportDialog(true)}
+                  disabled={!canManage}
+                  title={readOnlyTitle ?? t('import_agent')}
+                  aria-label={t('import_agent')}
+                  data-testid="agents-importButton"
+                >
+                  <i className="pi pi-download"></i>
+                </button>
+              }
+            />
 
-        {customAgentsError ? (
-          <Message severity="error" text={customAgentsError} />
-        ) : (
-          <ListSection
-            id="agents"
-            items={customAgents}
-            searchValues={agentSearchValues}
-            query={query}
-            onQueryChange={updateQuery}
-            canManage={canManage}
-            showToolbar={false}
-            emptyState={
-              <div className="no-agents-message">
-                <p>{t('no_custom_agents')}</p>
-              </div>
-            }
-            renderCards={(visibleAgents) => (
-              <div className="agents-grid">
-                {visibleAgents.map((agent) => (
-                  <CustomAgentCard
-                    key={agent.id}
-                    agent={agent}
-                    onToggleActive={toggleCustomAgentActive}
-                    onConfigure={handleConfigure}
-                    onRemove={removeCustomAgent}
-                    canManage={canManage}
-                  />
-                ))}
-              </div>
-            )}
-            table={{
-              config: AGENTS_LIST_CONFIG,
-              columns,
-              toRow: (agent) => toAgentListRow(agent, appState.contentLanguage),
-              onRowClick: (row) => handleConfigure(row.entity),
-              rowActions,
-            }}
-          />
-        )}
-      </div>
-
-      {/* Predefined Agents Section */}
-      <div className="predefined-agents-section">
-        <div className="predefined-agents-header">
-          <h2 className="section-title">{t('predefined_agents')}</h2>
-          <p className="section-description">
-            {t('predefined_agents_description')}
-          </p>
-        </div>
-
-        {error ? (
-          <Message severity="error" text={error} />
-        ) : visibleTemplates.length === 0 && query.search ? (
-          <ListNoResults
-            id="agentTemplates"
-            onClear={() => updateQuery({ search: '' })}
-          />
-        ) : (
-          <div className="agents-grid">
-            {visibleTemplates.map((agent) => (
-              <PredefinedAgentCard
-                key={agent.id}
-                agent={agent}
-                onToggleActive={toggleAgentActive}
-                onAddAgent={handleAddAgent}
+            {customAgentsError ? (
+              <Message severity="error" text={customAgentsError} />
+            ) : (
+              <ListSection
+                id="agents"
+                items={customAgents}
+                searchValues={agentSearchValues}
+                query={query}
+                onQueryChange={updateQuery}
                 canManage={canManage}
+                showToolbar={false}
+                panel={{
+                  matches: matchesPanel,
+                  active: entryFiltersActive,
+                  onClearAll: clearSearchAndFilters,
+                }}
+                emptyState={
+                  <div className="no-agents-message">
+                    <p>{t('no_custom_agents')}</p>
+                  </div>
+                }
+                renderCards={(visibleAgents) => (
+                  <div className="agents-grid">
+                    {visibleAgents.map((agent) => (
+                      <CustomAgentCard
+                        key={agent.id}
+                        agent={agent}
+                        onToggleActive={toggleCustomAgentActive}
+                        onConfigure={handleConfigure}
+                        onRemove={removeCustomAgent}
+                        canManage={canManage}
+                      />
+                    ))}
+                  </div>
+                )}
+                table={{
+                  config: AGENTS_LIST_CONFIG,
+                  columns,
+                  toRow: (agent) =>
+                    toAgentListRow(agent, appState.contentLanguage),
+                  onRowClick: (row) => handleConfigure(row.entity),
+                  rowActions,
+                }}
               />
-            ))}
+            )}
           </div>
-        )}
+
+          {/* Predefined Agents Section, unless the filter panel hides it */}
+          {filters.showTemplates && (
+            <div className="predefined-agents-section">
+              <div className="predefined-agents-header">
+                <h2 className="section-title">{t('predefined_agents')}</h2>
+                <p className="section-description">
+                  {t('predefined_agents_description')}
+                </p>
+              </div>
+
+              {error ? (
+                <Message severity="error" text={error} />
+              ) : visibleTemplates.length === 0 &&
+                (query.search || entryFiltersActive) ? (
+                <ListNoResults
+                  id="agentTemplates"
+                  onClear={clearSearchAndFilters}
+                  withFilters={entryFiltersActive}
+                />
+              ) : (
+                <div className="agents-grid">
+                  {visibleTemplates.map((agent) => (
+                    <PredefinedAgentCard
+                      key={agent.id}
+                      agent={agent}
+                      onToggleActive={toggleAgentActive}
+                      onAddAgent={handleAddAgent}
+                      canManage={canManage}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       <AddAgentDialog

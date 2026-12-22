@@ -53,6 +53,11 @@ const SORT_KEY = 'sort'
 const ROWS_KEY = 'rows'
 const PAGE_KEY = 'page'
 const FILTER_PREFIX = 'f.'
+/**
+ * Keys of a page's filter panel (`p.<group>`, repeatable). The page writes them itself;
+ * `writeListQuery` keeps them, and they travel with the list keys to a detail page and back.
+ */
+export const LIST_PANEL_PREFIX = 'p.'
 const TABLE_VIEW: ListView = 'table'
 const PAGE_RESET_KEYS: readonly (keyof ListQuery)[] = [
   'search',
@@ -62,13 +67,16 @@ const PAGE_RESET_KEYS: readonly (keyof ListQuery)[] = [
   'rows',
 ]
 
-const isListKey = (key: string): boolean =>
+const isQueryKey = (key: string): boolean =>
   key === VIEW_KEY ||
   key === SEARCH_KEY ||
   key === SORT_KEY ||
   key === ROWS_KEY ||
   key === PAGE_KEY ||
   key.startsWith(FILTER_PREFIX)
+
+const isListKey = (key: string): boolean =>
+  isQueryKey(key) || key.startsWith(LIST_PANEL_PREFIX)
 
 const parseSearchParams = (search: string): URLSearchParams =>
   new URLSearchParams(search.startsWith('?') ? search.slice(1) : search)
@@ -173,7 +181,7 @@ export const writeListQuery = (
   }
   const params = parseSearchParams(search)
   Array.from(params.keys())
-    .filter(isListKey)
+    .filter(isQueryKey)
     .forEach((key) => params.delete(key))
 
   if (next.view === TABLE_VIEW) {

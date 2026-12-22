@@ -76,6 +76,44 @@ describe('useSearchInput', () => {
     expect(onSearchChange).not.toHaveBeenCalled()
   })
 
+  it('lets a clear made elsewhere win over a write still waiting', () => {
+    const onSearchChange = vi.fn()
+    const { result, rerender } = render({ search: '', onSearchChange })
+
+    result.current.onTextChange('zzz')
+    rerender()
+    vi.advanceTimersByTime(SEARCH_URL_DELAY_MS)
+    rerender({ search: 'zzz', onSearchChange })
+
+    // One more key, then Clear search and filters before the pause ends.
+    result.current.onTextChange('zzzx')
+    rerender()
+    rerender({ search: '', onSearchChange })
+    expect(result.current.text).toBe('')
+
+    vi.advanceTimersByTime(SEARCH_URL_DELAY_MS)
+    expect(onSearchChange).toHaveBeenCalledTimes(1)
+    expect(result.current.text).toBe('')
+  })
+
+  it('keeps the newer text when an older write of its own commits late', () => {
+    const onSearchChange = vi.fn()
+    const { result, rerender } = render({ search: '', onSearchChange })
+
+    result.current.onTextChange('a')
+    rerender()
+    vi.advanceTimersByTime(SEARCH_URL_DELAY_MS)
+    result.current.onTextChange('ab')
+    rerender()
+    vi.advanceTimersByTime(SEARCH_URL_DELAY_MS)
+    expect(onSearchChange).toHaveBeenLastCalledWith('ab')
+
+    rerender({ search: 'a', onSearchChange })
+    expect(result.current.text).toBe('ab')
+    rerender({ search: 'ab', onSearchChange })
+    expect(result.current.text).toBe('ab')
+  })
+
   it('writes through the latest callback, so other URL changes are kept', () => {
     const first = vi.fn()
     const latest = vi.fn()

@@ -54,7 +54,7 @@ Cards share the compact `BaseCard`: 40 px icon, two-line description, grid minim
 
 Default order is enabled first, then disabled, each group alphabetical (`src/utils/listOrdering.ts`); tokens are alphabetical and templates keep API order.
 
-List state lives in the hash query, the same way as on the Logs page (`src/utils/listQuery.helpers.ts`, `useListQuery`). Changes are written with `replace`. Defaults are left out. The search field keeps its own text and writes `q` after a 250 ms pause in typing (`useSearchInput`): the `HashRouter` commits URL changes as transitions, so a field bound straight to the URL would lose keystrokes. A `q` change made elsewhere (Clear search, Back) replaces the field's text.
+List state lives in the hash query, the same way as on the Logs page (`src/utils/listQuery.helpers.ts`, `useListQuery`). Changes are written with `replace`. Defaults are left out. The search field keeps its own text and writes `q` after a 250 ms pause in typing (`useSearchInput`): the `HashRouter` commits URL changes as transitions, so a field bound straight to the URL would lose keystrokes. A `q` change made elsewhere (Clear search, Back) replaces the field's text and drops a write still waiting; a late commit of one of the field's own writes leaves the text alone.
 
 | Key | Meaning | Default and fallback |
 |---|---|---|
@@ -63,11 +63,14 @@ List state lives in the hash query, the same way as on the Logs page (`src/utils
 | `f.<field>` | column filter; text contains, or one of the allowed values for status (`active`, `inactive`) and type | none; a value outside the allowed list is dropped |
 | `sort` | `<field>:ASC` or `<field>:DESC` | default order; an unknown field or order falls back |
 | `rows` | 10, 25, 50 or 100 | 10; anything else is 10 |
-| `page` | page number from 1 | 1; a change of `q`, filters, sort or rows goes back to 1 |
+| `page` | page number from 1 | 1; a change of `q`, filters, sort, rows or a filter panel goes back to 1 |
+| `p.<group>` | a page's filter panel, repeatable (`/agents`: `p.tag`, `p.status`, `p.templates=hidden`) | none; written by the page, kept by the list keys |
 
 Every table builds its columns with `buildListColumns`: ID first, then the name when the list has one, then the list's own columns, then status, which is fixed at 14rem (`STATUS_COLUMN_WIDTH`): it holds only the switch with its label and the status filter, and that is wide enough for the empty filter's placeholder in English and German. An empty filter dropdown drops the padding kept for its clear icon. Tables use a fixed layout; the actions column gets an explicit width that fits the row with the most actions (`actionsColumnWidth`), and the other columns share the rest. Row actions sit together at the right edge of the cell, under a right-aligned Actions header, as in the MD tables (`TableActions`); the card rule that pushes Export and Remove to the far side of a card does not apply in the table.
 
-Other query parameters are kept. Opening a detail or add page carries the list keys (`pickListSearch`), and Back on the detail page returns to the same list (`useListReturnSearch`).
+Other query parameters are kept. Opening a detail or add page carries the list keys, `p.*` included (`pickListSearch`), and Back on the detail page returns to the same list (`useListReturnSearch`).
+
+`/agents` has a filter panel in a left sidebar, laid out like the partner library filters (`AgentFilters`, `useAgentListFilters`, `src/utils/agentListFilters.ts`). The quick search stays next to My Agents. The panel card shows "{shown} / {total} agents": shown counts what the quick search and the panel leave in both sections, total counts every custom agent and template (hidden templates included); the table's column filters are not counted. While a filter is set it offers Reset filter. Each group collapses and has Select all | Reset; Select all in Tags means "agents with any tag", so untagged agents drop out. Groups: Status (Active, Inactive), Tags (every tag on custom agents and templates, A→Z, case-insensitive), Template (Predefined agents, checked by default; unchecked hides the Predefined Agents section). Checkboxes apply at once. Within a group any selected value matches; across groups all must match. Status and tags narrow both sections, on top of the quick search, in cards and table alike; the table's column filters add to them. With no match, a section shows "No entries match your search and filters." and Clear search and filters, which clears `q` and the panel in one URL change. Below 900 px the panel stacks above the sections.
 
 ## Routes
 

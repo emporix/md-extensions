@@ -230,6 +230,38 @@ describe('ListSection', () => {
     )
   })
 
+  it('applies a filter panel on top of the quick search and clears both from the no-results state', () => {
+    const withPanel = (matches: (tool: Tool) => boolean) =>
+      renderToStaticMarkup(
+        <ListSection<Tool, ToolListRow>
+          id="tools"
+          items={tools}
+          searchValues={toolSearchValues}
+          query={queryOf('')}
+          onQueryChange={() => undefined}
+          canManage
+          emptyState={<p className="empty">No tools yet</p>}
+          renderCards={(visible) => (
+            <ul className="cards">
+              {visible.map((tool) => (
+                <li key={tool.id}>card:{tool.id}</li>
+              ))}
+            </ul>
+          )}
+          panel={{ matches, active: true, onClearAll: () => undefined }}
+        />
+      )
+
+    const some = withPanel((tool) => tool.id === 'slack-1')
+    expect(some).toContain('card:slack-1')
+    expect(some).not.toContain('card:rag-1')
+
+    const none = withPanel(() => false)
+    expect(none).toContain('No entries match your search and filters.')
+    expect(none).toContain('Clear search and filters')
+    expect(none).not.toContain('No tools yet')
+  })
+
   it('lets an empty filter dropdown use the clear icon space for its placeholder', () => {
     expect(aiListCss).toMatch(
       /\.p-dropdown-clearable:not\(\.p-inputwrapper-filled\)\s*\.p-dropdown-label \{\s*padding-right: 0\.75rem;/

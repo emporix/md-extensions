@@ -180,6 +180,22 @@ describe('pickListSearch', () => {
   it('returns an empty string without list keys', () => {
     expect(pickListSearch('?teamsGraphConsent=ok')).toBe('')
   })
+
+  it('carries the filter panel keys as well', () => {
+    expect(
+      pickListSearch('?p.tag=chat&p.tag=audit&state=abc&p.templates=hidden')
+    ).toBe('?p.tag=chat&p.tag=audit&p.templates=hidden')
+  })
+})
+
+describe('writeListQuery and the filter panel keys', () => {
+  it('keeps the panel keys when it rewrites the list keys', () => {
+    expect(
+      writeListQuery('?p.tag=chat&p.status=active&q=old', config, {
+        search: 'new',
+      })
+    ).toBe('?p.tag=chat&p.status=active&q=new')
+  })
 })
 
 describe('DataTable filter conversion', () => {

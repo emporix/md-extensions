@@ -27,6 +27,7 @@
 @import './components/TokensPage.css';
 @import './components/OAuthsPage.css';
 @import './components/AiList.css';
+@import './components/AgentFilters.css';
 @import 'font-awesome/css/font-awesome.min.css';
 
 /* ========================================
