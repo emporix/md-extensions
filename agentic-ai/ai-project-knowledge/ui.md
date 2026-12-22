@@ -28,7 +28,7 @@ Loaded once per tenant from the feature-toggle list. A failed load treats every 
 |---|---|
 | `ms-teams` | Teams tool type and Teams agent trigger stay in the pickers. An already-saved Teams tool or trigger still shows when the flag is off. |
 | `emporixHosting` | Dynamic MCP server type stays in the picker. An already-saved dynamic server still shows when the flag is off. |
-| `ai-agent-chat` | Agent edit shows Test. It opens `#/assistants?agent=<id>` and is disabled while the agent is new or disabled. |
+| `ai-agent-chat` | Agent edit shows Test. It opens `#/assistants?agent=<id>`, followed by the agents list keys of the detail page, and is disabled while the agent is new or disabled. |
 
 `isToggleValid(code)` exists on the toggles context. Call sites use the three named flags above.
 
@@ -36,7 +36,7 @@ Loaded once per tenant from the feature-toggle list. A failed load treats every 
 
 Routes are not wrapped in a permission gate.
 
-Chat (`/assistants`) loads the signed-in user's scopes. Scope id `ai.agent_manage` shows every custom agent and enables Edit (hash link to `/agents/:id/edit`). Without that scope, the picker shows only agents tagged `chat`, and Edit stays disabled.
+Chat (`/assistants`) loads the signed-in user's scopes. Scope id `ai.agent_manage` shows every custom agent and enables Edit (hash link to `/agents/:id/edit` with the agents list keys of the chat URL). Without that scope, the picker shows only agents tagged `chat`, and Edit stays disabled.
 
 Before send, chat may ask to change the agent: customer-only required scopes get an `employee` scope added; a missing `endpoint` trigger gets one added. Accept patches the agent, then sends. That patch is not limited to `ai.agent_manage` in the chat page.
 
@@ -69,7 +69,7 @@ List state lives in the hash query, the same way as on the Logs page (`src/utils
 
 Every table builds its columns with `buildListColumns`: ID first, then the name when the list has one, then the list's own columns, then status, which is fixed at 14rem (`STATUS_COLUMN_WIDTH`): it holds only the switch with its label and the status filter, and that is wide enough for the empty filter's placeholder in English and German. An empty filter dropdown drops the padding kept for its clear icon. Tables use a fixed layout; the actions column gets an explicit width that fits the row with the most actions (`actionsColumnWidth`), and the other columns share the rest. Row actions sit together at the right edge of the cell, under a right-aligned Actions header, as in the MD tables (`TableActions`); the card rule that pushes Export and Remove to the far side of a card does not apply in the table.
 
-Other query parameters are kept. Opening a detail or add page carries the list keys, `p.*` and `tpl.*` included (`pickListSearch`), and Back on the detail page returns to the same list (`useListReturnSearch`). An agent opened from another agent's page (the AI Assistant's routable agents) keeps them too.
+Other query parameters are kept. Opening a detail or add page carries the list keys, `p.*` and `tpl.*` included (`pickListSearch`), and Back on the detail page returns to the same list (`useListReturnSearch`). An agent opened from another agent's page (the AI Assistant's routable agents) keeps them too, and so does the way through the chat page: Test carries them to `#/assistants`, which keeps them while the agent changes, and the chat page's Edit carries them to the detail page (`chatTestHash`, `chatEditAgentHash`).
 
 In table view, `/agents` shows both sections as tables with the same columns (ID, Name, Tags, Status, Actions). The Predefined Agents table has its own `tpl.` keys, a read-only status (`StatusDot`, as on the template cards) and Add Agent as its row action; a row click opens Add Agent, like the card. Both tables reserve room for the most actions any agent row has (`actionSlots`), so their columns line up.
 

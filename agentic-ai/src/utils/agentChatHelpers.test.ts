@@ -22,6 +22,8 @@ import {
   shouldRestoreComposerDraft,
   nextThinkingText,
   chatErrorLogsPath,
+  chatEditAgentHash,
+  chatTestHash,
   nextToolActivityText,
   shouldShowAssistantActivity,
   shouldShowRecommendationEmpty,
@@ -95,6 +97,43 @@ describe('chatErrorLogsPath', () => {
       '/logs/requests?agentId=agent%201'
     )
     expect(chatErrorLogsPath(null, null)).toBe('/logs/requests')
+  })
+})
+
+describe('chat links keep the agents list state', () => {
+  const detailSearch =
+    '?view=table&f.status=inactive&p.tag=chat&p.status=inactive&tpl.sort=name%3ADESC&tab=general'
+  const listKeys =
+    'view=table&f.status=inactive&p.tag=chat&p.status=inactive&tpl.sort=name%3ADESC'
+
+  it('Test opens the chat for the agent with the list keys and nothing else', () => {
+    expect(chatTestHash('agent 1', detailSearch)).toBe(
+      `#/assistants?agent=agent%201&${listKeys}`
+    )
+  })
+
+  it('Test opens the chat for the agent alone when the detail page has no list keys', () => {
+    expect(chatTestHash('agent-1', '')).toBe('#/assistants?agent=agent-1')
+    expect(chatTestHash('agent-1', '?tab=general')).toBe(
+      '#/assistants?agent=agent-1'
+    )
+  })
+
+  it('edit agent opens the detail page with the list keys the chat carries', () => {
+    expect(chatEditAgentHash('agent 2', `agent=agent-1&${listKeys}`)).toBe(
+      `#/agents/agent%202/edit?${listKeys}`
+    )
+    expect(chatEditAgentHash('agent-1', 'agent=agent-1')).toBe(
+      '#/agents/agent-1/edit'
+    )
+  })
+
+  it('a Test, then edit agent round trip ends with the list keys it started with', () => {
+    const chatHash = chatTestHash('agent-1', detailSearch)
+    const chatSearch = chatHash.slice(chatHash.indexOf('?'))
+    expect(chatEditAgentHash('agent-1', chatSearch)).toBe(
+      `#/agents/agent-1/edit?${listKeys}`
+    )
   })
 })
 

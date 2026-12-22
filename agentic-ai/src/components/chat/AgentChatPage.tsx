@@ -51,6 +51,7 @@ import {
   CHAT_AGENT_QUERY_PARAM,
   CHAT_CARD_VIEWPORT_GAP,
   CHAT_TRANSCRIPT_MIN_HEIGHT,
+  chatEditAgentHash,
   chatErrorLogsPath,
   initialAgentIdFromQuery,
   isTranscriptNearBottom,
@@ -603,7 +604,7 @@ const AgentChatPage = () => {
     if (!agentId || !canEditAgentInChat(agentId, canManageAgents)) {
       return
     }
-    window.location.href = `${window.location.pathname}#/agents/${encodeURIComponent(agentId)}/edit`
+    window.location.href = `${window.location.pathname}${chatEditAgentHash(agentId, searchParams.toString())}`
   }
 
   const handleSend = () => {

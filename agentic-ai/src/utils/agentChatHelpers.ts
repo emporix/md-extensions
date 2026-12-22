@@ -1,5 +1,6 @@
 import type { PatchOperation } from '../services/agentService'
 import type { Trigger } from '../types/Agent'
+import { pickListSearch } from './listQuery.helpers'
 
 export const CHAT_EMPLOYEE_SCOPE = 'employee'
 export const CHAT_API_TRIGGER_TYPE = 'endpoint'
@@ -122,6 +123,23 @@ export const defaultAgentId = (enabledIds: readonly string[]): string | null =>
     : (enabledIds[0] ?? null)
 
 export const CHAT_AGENT_QUERY_PARAM = 'agent'
+
+/**
+ * Hash of the chat page for an agent's Test button. The agents list keys of `listSearch` ride
+ * along, so the chat page's edit link and the detail page's Back can return to the same list.
+ */
+export const chatTestHash = (agentId: string, listSearch: string): string => {
+  const listKeys = pickListSearch(listSearch)
+  const carried = listKeys ? `&${listKeys.slice(1)}` : ''
+  return `#/assistants?${CHAT_AGENT_QUERY_PARAM}=${encodeURIComponent(agentId)}${carried}`
+}
+
+/** Hash of an agent's detail page from the chat page, with the list keys the chat page carries. */
+export const chatEditAgentHash = (
+  agentId: string,
+  chatSearch: string
+): string =>
+  `#/agents/${encodeURIComponent(agentId)}/edit${pickListSearch(chatSearch)}`
 
 export const initialAgentIdFromQuery = (
   requested: string | null

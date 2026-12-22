@@ -51,8 +51,8 @@ import {
 import { AppliedGenerationProvider } from '../../contexts/AppliedGenerationContext'
 import {
   AI_ASSISTANT_AGENT_ID,
-  CHAT_AGENT_QUERY_PARAM,
   canAddChatTag,
+  chatTestHash,
   withChatTag,
 } from '../../utils/agentChatHelpers'
 import { RoutableAgentsSection } from './agent-config/RoutableAgentsSection'
@@ -650,7 +650,7 @@ const AgentDetailContent: React.FC = () => {
                 if (!id || !agentEnabled) {
                   return
                 }
-                window.location.href = `${window.location.pathname}#/assistants?${CHAT_AGENT_QUERY_PARAM}=${encodeURIComponent(id)}`
+                window.location.href = `${window.location.pathname}${chatTestHash(id, listReturnSearch)}`
               }}
             >
               <i className="pi pi-play" aria-hidden="true" />
