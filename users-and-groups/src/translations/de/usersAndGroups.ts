@@ -328,6 +328,7 @@ export default {
       condition: 'Bedingung {{number}}',
       field: 'Feld',
       chooseField: 'Feld wählen',
+      inSchema: 'in {{schema}}',
       notOffered: '{{field}} (nicht in den Schemas)',
       comparison: 'Vergleich',
       operators: {

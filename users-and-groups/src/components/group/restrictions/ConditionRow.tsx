@@ -2,11 +2,15 @@ import type { ClipboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Chips, Dropdown } from '@emporix/component-library'
 import type { RestrictionCondition } from '../../../models/CustomInstanceRestriction.model'
-import type { FieldOption } from '../../../helpers/groups/restrictionFields.helpers'
+import {
+  restrictionFieldRows,
+  type FieldOption,
+} from '../../../helpers/groups/restrictionFields.helpers'
 import {
   addValues,
   conditionIssue,
 } from '../../../helpers/groups/restrictions.helpers'
+import { FieldRowContent, FieldValue } from './FieldLabels'
 import styles from './GroupRestrictions.module.scss'
 
 const T = 'usersAndGroups.groups.restrictions'
@@ -14,6 +18,8 @@ const OPERATORS = ['in', 'CURRENT_USER', 'THIS_GROUP'] as const
 
 type ConditionRowProps = {
   readonly id: string
+  /** Type, alternative and position: a condition has no key of its own. */
+  readonly testIdSuffix: string
   readonly number: number
   readonly condition: RestrictionCondition
   readonly fields: FieldOption[]
@@ -26,6 +32,7 @@ type ConditionRowProps = {
 
 const ConditionRow = ({
   id,
+  testIdSuffix,
   number,
   condition,
   fields,
@@ -39,6 +46,8 @@ const ConditionRow = ({
   const issue = conditionIssue(condition)
   const values = 'in' in condition ? condition.in : []
   const setValues = (next: string[]) => onChange({ field, in: next })
+  const testId = (control: string) =>
+    `groupRestrictions-${control}-${testIdSuffix}`
   const hidden = (text: string) => <span className={styles.srOnly}>{text}</span>
 
   // Chips splits a paste on commas only, and the input drops line breaks
@@ -63,12 +72,17 @@ const ConditionRow = ({
       </span>
       <Dropdown
         className={styles.field}
+        data-testid={testId('fieldSelect')}
         inputId={`${id}-field`}
         label={hidden(t(`${T}.field`))}
-        placeholder={t(`${T}.chooseField`)}
         filter
         disabled={readOnly}
-        options={fields.map((option) => ({ ...option }))}
+        options={restrictionFieldRows(fields)}
+        optionLabel="search"
+        optionDisabled="heading"
+        panelClassName={styles.fieldPanel}
+        itemTemplate={(row) => <FieldRowContent row={row} />}
+        valueTemplate={(row) => <FieldValue field={row?.field} />}
         value={field || null}
         onChange={(e) => {
           const next = String(e.value ?? '')
@@ -83,6 +97,7 @@ const ConditionRow = ({
       />
       <Dropdown
         className={styles.operator}
+        data-testid={testId('comparisonSelect')}
         inputId={`${id}-operator`}
         label={hidden(t(`${T}.comparison`))}
         disabled={readOnly}
@@ -100,6 +115,7 @@ const ConditionRow = ({
       <div className={styles.values} onPasteCapture={pasteSeveral}>
         {'in' in condition && (
           <Chips
+            data-testid={testId('values')}
             inputId={`${id}-values`}
             label={hidden(t(`${T}.values`))}
             placeholder={t(`${T}.valuesPlaceholder`)}
@@ -123,6 +139,7 @@ const ConditionRow = ({
         <button
           type="button"
           className={styles.removeCondition}
+          data-testid={testId('removeConditionButton')}
           aria-label={t(`${T}.removeCondition`)}
           disabled={!removable}
           onClick={onRemove}

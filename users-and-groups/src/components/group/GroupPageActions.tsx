@@ -29,7 +29,7 @@ import GroupAddMembersDialog from './GroupAddMembersDialog'
 import { useGroupData } from '../../context/Group.provider'
 import { useGroupRole } from '../../context/GroupRole.provider'
 import { makeCall } from '../../helpers/api'
-import { GroupUserTypes } from '../../models/Groups.model'
+import { GroupUserTypes, type Group } from '../../models/Groups.model'
 import { usePermissions } from '../../context/PermissionsProvider'
 import styles from './GroupPageActions.module.scss'
 import { useEntraIdGroupsSync } from '../../hooks/useEntraIdGroupsSync'
@@ -37,11 +37,19 @@ import { useEntraIdGroupsSync } from '../../hooks/useEntraIdGroupsSync'
 interface Props {
   activeTab: string | undefined
   managerPermissions?: boolean
+  /** The loaded group someone else changed; loading it again replaces it. */
+  outdatedGroup?: Group
+  onOutdated: (group: Group) => void
 }
 
 import { groupDetailPath } from '../../constants/paths'
 const GroupPageActions = (props: Props) => {
-  const { activeTab, managerPermissions = false } = props
+  const {
+    activeTab,
+    managerPermissions = false,
+    outdatedGroup,
+    onOutdated,
+  } = props
   const { t } = useTranslation()
   const { blockPanel } = useUIBlocker()
   const { createGroup, updateGroup } = useIamApi()
@@ -168,6 +176,7 @@ const GroupPageActions = (props: Props) => {
         console.error(e)
         if (getApiErrorStatus(e) === 409) {
           setHasConflict(true)
+          onOutdated(group)
           return
         }
         showError(
@@ -178,6 +187,7 @@ const GroupPageActions = (props: Props) => {
     },
     [
       group,
+      onOutdated,
       templates,
       groupType,
       updateGroup,
@@ -193,6 +203,7 @@ const GroupPageActions = (props: Props) => {
   return (
     <>
       <ConfirmBox
+        data-testid="group-conflictDialog"
         visible={hasConflict}
         title={t('usersAndGroups.groups.dialogs.conflict.title')}
         message={t('usersAndGroups.groups.dialogs.conflict.text')}
@@ -205,6 +216,7 @@ const GroupPageActions = (props: Props) => {
         <>
           <SecondaryButton
             className={styles.discardButton}
+            data-testid="group-discardButton"
             disabled={!canDiscard}
             onClick={discard}
           >
@@ -212,7 +224,12 @@ const GroupPageActions = (props: Props) => {
           </SecondaryButton>
           <PrimaryButton
             disabled={!canSave}
-            onClick={handleSubmit(group ? submitEditGroup : submitCreateGroup)}
+            data-testid="group-saveButton"
+            onClick={
+              group && group === outdatedGroup
+                ? () => setHasConflict(true)
+                : handleSubmit(group ? submitEditGroup : submitCreateGroup)
+            }
           >
             {t('global.save')}
           </PrimaryButton>

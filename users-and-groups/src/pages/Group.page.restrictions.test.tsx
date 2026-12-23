@@ -176,6 +176,9 @@ const button = (name: string | RegExp) =>
 const save = () => button('Save')
 const card = (name = 'PO invoice') => screen.findByRole('region', { name })
 
+const fieldControl = (type: string) =>
+  document.getElementById(`restriction-${type}-0-0-field`) as HTMLElement
+
 const addValue = (text: string, input = screen.getByLabelText('Values')) => {
   fireEvent.change(input, { target: { value: text } })
   fireEvent.keyDown(input, { key: 'Enter' })
@@ -209,6 +212,7 @@ describe('Custom instance restrictions tab', () => {
     state.schemas.mockResolvedValue([
       {
         id: 'po',
+        name: { en: 'PO header' },
         attributes: [
           {
             key: 'companyCode',
@@ -367,7 +371,7 @@ describe('Custom instance restrictions tab', () => {
       expect(state.schemas).toHaveBeenCalledWith('MADE_UP_42')
     )
 
-    const choose = async (control: string, option: string) => {
+    const choose = async (control: string, option: string | RegExp) => {
       fireEvent.click(
         document.getElementById(
           `restriction-MADE_UP_42-0-0-${control}`
@@ -375,7 +379,8 @@ describe('Custom instance restrictions tab', () => {
       )
       fireEvent.mouseDown(await screen.findByRole('option', { name: option }))
     }
-    await choose('field', 'Approver')
+    await choose('field', /^Approver/)
+    expect(fieldControl('MADE_UP_42').textContent).toBe('Approverin PO header')
     expect(added.textContent).toContain('Add at least one value.')
     await choose('operator', 'is the current user')
 
@@ -390,6 +395,33 @@ describe('Custom instance restrictions tab', () => {
       },
       poRestriction,
     ])
+  })
+
+  it('shows where each field sits, and offers no heading as a field', async () => {
+    renderTab(restricted())
+    await card()
+    const control = fieldControl('PO_INVOICE')
+    await waitFor(() =>
+      expect(control.textContent).toBe('Company codein PO header')
+    )
+    fireEvent.click(control)
+    const options = await screen.findAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual([
+      'PO header',
+      'Company codepo.companyCode',
+      'Approverpo.approver',
+    ])
+
+    fireEvent.mouseDown(options[0])
+    expect(control.textContent).toBe('Company codein PO header')
+    expect(save().disabled).toBe(true)
+
+    fireEvent.change(screen.getByLabelText('Filter options'), {
+      target: { value: 'po.appr' },
+    })
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent)
+    ).toEqual(['PO header', 'Approverpo.approver'])
   })
 
   it('keeps Save blocked without a group name entered on the other tab', async () => {
@@ -714,6 +746,53 @@ describe('Custom instance restrictions tab', () => {
       expect(screen.queryByText(/Someone else saved this group/)).toBeNull()
     )
     expect(screen.getByTitle('0200')).toBeTruthy()
+
+    // the old version would only fail again, so Save offers the reload instead,
+    // also after a look at who changed the group
+    fireEvent.click(button('Audit Log'))
+    await waitFor(() => expect(screen.queryByText('Save')).toBeNull())
+    fireEvent.click(button('Custom instance restrictions'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    expect(
+      await screen.findByText(/Someone else saved this group/)
+    ).toBeTruthy()
+    expect(state.api.updateGroup).toHaveBeenCalledTimes(1)
+
+    state.reloaded = { ...restricted(), metadata: { version: 9 } }
+    state.api.updateGroup.mockResolvedValue(undefined)
+    fireEvent.click(
+      screen.getByText('Reload', { selector: 'button, button *' })
+    )
+    await waitFor(() => expect(screen.queryByTitle('0200')).toBeNull())
+    addValue('0300')
+    await waitFor(() => expect(save().disabled).toBe(false))
+    fireEvent.click(save())
+    await waitFor(() => expect(state.api.updateGroup).toHaveBeenCalledTimes(2))
+  })
+
+  it('gives every control of the tab its own test id', async () => {
+    state.api.getAllGroups.mockResolvedValue({
+      values: [
+        group({ id: 'g2', customInstanceRestrictions: [poRestriction] }),
+      ],
+    })
+    renderTab(restricted())
+    const tab = await card()
+    fireEvent.click(button(/Add restriction/))
+    await screen.findByText('Machine')
+    fireEvent.click(within(tab).getByText(/xamples/))
+
+    const controls = Array.from(
+      document.querySelectorAll('button, input, [role="combobox"]')
+    ).filter((control) => control.closest('section'))
+    expect(controls.length).toBeGreaterThan(8)
+    expect(
+      controls.filter((control) => !control.closest('[data-testid]'))
+    ).toEqual([])
+    const ids = Array.from(document.querySelectorAll('[data-testid]'), (e) =>
+      e.getAttribute('data-testid')
+    )
+    expect(ids).toHaveLength(new Set(ids).size)
   })
 
   it('cannot save while the group of the link is still loading', async () => {

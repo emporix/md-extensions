@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { FormProvider, useForm } from 'react-hook-form'
@@ -18,6 +18,7 @@ import GroupPageActions from '../components/group/GroupPageActions'
 import GroupDetails from '../components/group/GroupDetails'
 import GroupRestrictionsTab from '../components/group/restrictions/GroupRestrictionsTab'
 import { useGroupData } from '../context/Group.provider'
+import type { Group } from '../models/Groups.model'
 import { usePermissions } from '../context/PermissionsProvider'
 import { GroupRoleProvider } from '../context/GroupRole.provider'
 import { EmployeeDomains } from '../configs/accessControls'
@@ -49,6 +50,8 @@ const GroupPage = () => {
 
   const { groupId } = useParams()
   const { group } = useGroupData()
+  // Here, as the actions unmount on the audit log tab
+  const [outdatedGroup, setOutdatedGroup] = useState<Group>()
 
   // Here, not in a tab: a link can open any tab, and Save sends the whole group
   const { reset, trigger } = methods
@@ -134,6 +137,8 @@ const GroupPage = () => {
               <GroupPageActions
                 activeTab={activeTab}
                 managerPermissions={canManage}
+                outdatedGroup={outdatedGroup}
+                onOutdated={setOutdatedGroup}
               />
             ) : undefined
           }

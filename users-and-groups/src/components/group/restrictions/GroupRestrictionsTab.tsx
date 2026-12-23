@@ -186,6 +186,7 @@ const GroupRestrictionsTab = () => {
         {!readOnly && (
           <span id={ADD_ID}>
             <PrimaryButton
+              data-testid="groupRestrictions-addButton"
               disabled={types.status !== 'ready'}
               onClick={() => setPicking((value) => !value)}
             >
@@ -210,6 +211,7 @@ const GroupRestrictionsTab = () => {
           <button
             type="button"
             className={styles.link}
+            data-testid="groupRestrictions-retryTypesButton"
             onClick={() => setAttempt((value) => value + 1)}
           >
             {t(`${T}.retry`)}
@@ -239,6 +241,7 @@ const GroupRestrictionsTab = () => {
             type="button"
             id={undoId(old.type)}
             className={styles.link}
+            data-testid={`groupRestrictions-undoButton-${old.type}`}
             onClick={() => undo(old)}
           >
             {t(`${T}.undo`)}

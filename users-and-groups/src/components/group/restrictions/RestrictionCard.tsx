@@ -15,7 +15,10 @@ import {
   restrictionIssue,
   type TypeAccess,
 } from '../../../helpers/groups/restrictions.helpers'
-import { restrictionFieldOptions } from '../../../helpers/groups/restrictionFields.helpers'
+import {
+  restrictionFieldOptions,
+  type FieldOption,
+} from '../../../helpers/groups/restrictionFields.helpers'
 import { getApiErrorStatus } from '../../../helpers/api'
 import { useSchemaApi } from '../../../hooks/api/schema'
 import { useLocalizedValue } from '../../../hooks/useLocalizedValue'
@@ -102,6 +105,9 @@ const RestrictionCard = ({
 
   const locked = readOnly || schemaState.status === 'forbidden'
 
+  const testId = (control: string) =>
+    `groupRestrictions-${control}-${restriction.type}`
+
   const head = (
     <div className={styles.cardHead}>
       <div className={styles.cardName}>
@@ -116,6 +122,7 @@ const RestrictionCard = ({
       {!locked && editable && (
         <SecondaryButton
           size="small"
+          data-testid={testId('removeButton')}
           aria-label={t(`${T}.removeLabel`, { type: typeName })}
           onClick={onRemove}
         >
@@ -145,15 +152,13 @@ const RestrictionCard = ({
   const stored = Array.from(
     new Set(anyOf.flatMap((a) => a.allOf.map((c) => c.field)))
   ).filter((field) => field && !offered.some((o) => o.value === field))
-  const fields = [
+  const fields: FieldOption[] = [
     ...offered,
-    ...stored.map((field) => ({
-      value: field,
-      label:
-        schemaState.status === 'ready'
-          ? t(`${T}.notOffered`, { field })
-          : field,
-    })),
+    ...stored.map((field) => {
+      const label =
+        schemaState.status === 'ready' ? t(`${T}.notOffered`, { field }) : field
+      return { value: field, names: [label], label }
+    }),
   ]
   const fieldLabel = (field: string) =>
     offered.find((option) => option.value === field)?.label ?? field
@@ -201,6 +206,7 @@ const RestrictionCard = ({
           <button
             type="button"
             className={styles.link}
+            data-testid={testId('retryFieldsButton')}
             onClick={() => setAttempt((value) => value + 1)}
           >
             {t(`${T}.retry`)}
@@ -222,6 +228,7 @@ const RestrictionCard = ({
               <ConditionRow
                 key={c}
                 id={rowId(a, c)}
+                testIdSuffix={`${restriction.type}-${a + 1}-${c + 1}`}
                 number={c + 1}
                 condition={condition}
                 fields={fields}
@@ -241,6 +248,7 @@ const RestrictionCard = ({
                 type="button"
                 id={addConditionId(a)}
                 className={styles.link}
+                data-testid={`${testId('addConditionButton')}-${a + 1}`}
                 disabled={alternative.allOf.length >= MAX_CONDITIONS}
                 onClick={() => {
                   setConditions(a, [...alternative.allOf, newCondition()])
@@ -259,6 +267,7 @@ const RestrictionCard = ({
             type="button"
             id={addAlternativeId}
             className={styles.secondary}
+            data-testid={testId('addAlternativeButton')}
             disabled={anyOf.length >= MAX_ALTERNATIVES}
             onClick={() => {
               setAlternatives([...anyOf, { allOf: [newCondition()] }])
@@ -270,6 +279,7 @@ const RestrictionCard = ({
           {copySources.length > 0 && (
             <Dropdown
               className={styles.copy}
+              data-testid={testId('copySelect')}
               inputId={`${id}-copy`}
               label={<span className={styles.srOnly}>{t(`${T}.copy`)}</span>}
               placeholder={t(`${T}.copy`)}
@@ -302,6 +312,7 @@ const RestrictionCard = ({
       <button
         type="button"
         className={styles.link}
+        data-testid={testId('examplesButton')}
         aria-expanded={showExamples}
         onClick={() => setShowExamples((value) => !value)}
       >

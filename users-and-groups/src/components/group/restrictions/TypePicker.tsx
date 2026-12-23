@@ -35,11 +35,17 @@ const TypePicker = ({ types, hasTypes, onPick, onCancel }: TypePickerProps) => {
     >
       <div className={styles.cardHead}>
         <h3 className={styles.cardTitle}>{t(`${T}.picker.title`)}</h3>
-        <button type="button" className={styles.link} onClick={onCancel}>
+        <button
+          type="button"
+          className={styles.link}
+          data-testid="groupRestrictions-typeCancelButton"
+          onClick={onCancel}
+        >
           {t(`${T}.picker.cancel`)}
         </button>
       </div>
       <InputText
+        data-testid="groupRestrictions-typeSearch"
         aria-label={t(`${T}.picker.search`)}
         placeholder={t(`${T}.picker.search`)}
         value={query}
@@ -52,6 +58,7 @@ const TypePicker = ({ types, hasTypes, onPick, onCancel }: TypePickerProps) => {
             <button
               type="button"
               className={styles.choice}
+              data-testid={`groupRestrictions-typeItem-${type.id}`}
               disabled={!isValidTypeId(type.id)}
               onClick={() => onPick(type.id)}
             >

@@ -107,6 +107,7 @@ const RestrictionExamples = ({
         </strong>
         {members.length > 0 ? (
           <Dropdown
+            data-testid={`groupRestrictions-exampleMemberSelect-${restriction.type}`}
             label={t(`${T}.member`)}
             inputId={`examples-${restriction.type}`}
             options={members.map((user) => ({
