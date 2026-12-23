@@ -1,3 +1,4 @@
+import type { CustomInstanceRestriction } from './CustomInstanceRestriction.model'
 import Localized from './Localized.model'
 import { Metadata } from './Metadata.model'
 import { AccessControl } from './Permissions.model'
@@ -29,6 +30,7 @@ export interface Group {
   vendorId?: string
   mixins?: []
   restrictions?: string[] | null
+  customInstanceRestrictions?: CustomInstanceRestriction[]
 }
 
 export interface GroupUser {

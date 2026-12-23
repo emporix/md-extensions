@@ -1,0 +1,318 @@
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding-top: 1.5rem;
+}
+.header,
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+.header {
+  align-items: flex-start;
+}
+.title {
+  margin: 0 0 0.375rem;
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+.description {
+  margin: 0;
+  max-width: 40rem;
+}
+.muted {
+  margin: 0;
+  color: var(--grey-7, #5f6675);
+  font-size: 0.8125rem;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--grey-3, #c0d0df);
+  border-radius: 4px;
+  background: #fff;
+}
+.picker {
+  border-color: var(--primary-color, #3b73bb);
+}
+.empty {
+  text-align: center;
+  padding: 2.5rem 1.5rem;
+  p {
+    margin: 0;
+  }
+}
+.cardName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.cardTitle {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.choices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 21rem;
+  overflow-y: auto;
+}
+.choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.25rem 1rem;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.875rem;
+  border: 0;
+  border-bottom: 1px solid var(--grey-2, #e3e9ef);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  align-items: center;
+  cursor: pointer;
+  &:hover:not(:disabled) {
+    background: var(--grey-1, #f4f7fb);
+  }
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+.choiceName {
+  font-weight: 700;
+}
+.alternative {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 4px;
+  background: var(--grey-1, #f4f7fb);
+}
+.or {
+  margin: 0 0 0.75rem;
+  font-weight: 700;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.join {
+  flex: 0 0 3rem;
+  line-height: 3rem;
+}
+.field {
+  flex: 0 1 18rem;
+}
+.operator {
+  flex: 0 1 12rem;
+}
+// the field shows two lines, and the controls beside it keep the same height
+.field,
+.operator {
+  [role='combobox'] {
+    height: 3rem;
+  }
+}
+.values label + div {
+  min-height: 3rem;
+}
+// the labels are for screen readers only, so they take no room above the controls
+.row label {
+  position: absolute;
+  margin: 0;
+}
+.fieldValue,
+.fieldOption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  line-height: 1.25;
+}
+.fieldLine {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+// too long for the closed control: the parents are cut, not the name of the field
+.fieldValue .fieldLine:has(.fieldName) {
+  display: flex;
+}
+.fieldValue .fieldParents,
+.fieldValue .fieldName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.fieldValue .fieldParents {
+  min-width: 0;
+}
+.fieldValue .fieldName {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+.fieldParents,
+.fieldSchema,
+.fieldPath,
+.fieldPlaceholder {
+  color: var(--color-text-secondary, #5b6b7c);
+}
+.fieldSchema,
+.fieldPath {
+  font-size: 0.75rem;
+}
+.fieldPath {
+  font-family: monospace;
+}
+.fieldOption {
+  overflow-wrap: anywhere;
+}
+// the list lies outside this component, so it is reached through its panel
+.fieldPanel {
+  @media (min-width: 50rem) {
+    min-width: 26rem;
+  }
+  [role='listbox'] {
+    // fits above or below the control in a low window too
+    max-height: min(20rem, calc(50vh - 4.5rem));
+    padding-top: 0;
+  }
+  [role='option'][aria-disabled='true'] {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-block: 0.375rem;
+    background: var(--grey-1, #f4f7fb);
+    color: var(--color-text-secondary, #5b6b7c);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    opacity: 1;
+    cursor: default;
+  }
+}
+.values {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.removeCondition {
+  flex: 0 0 2.5rem;
+  height: 3rem;
+  border: 0;
+  background: transparent;
+  font-size: 1.25rem;
+  cursor: pointer;
+  &:disabled {
+    cursor: default;
+    opacity: 0.3;
+  }
+}
+.link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary-color, #3b73bb);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+.secondary {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--primary-color, #3b73bb);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--primary-color, #3b73bb);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+.copy {
+  min-width: 16rem;
+}
+.sentence {
+  margin: 0;
+  line-height: 1.5;
+}
+.info,
+.warning,
+.removed {
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  border-radius: 4px;
+  font-size: 0.875rem;
+}
+.info {
+  background: var(--grey-1, #f4f7fb);
+}
+.warning,
+.removed {
+  background: #fef3c7;
+  color: #6b3d05;
+}
+.removed {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+.error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--red-7, #b91c1c);
+  font-size: 0.875rem;
+}
+.raw {
+  margin: 0;
+  overflow-x: auto;
+  font-size: 0.8125rem;
+}
+.examples {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.tableScroll {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  th,
+  td {
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--grey-2, #e3e9ef);
+    text-align: left;
+    font-size: 0.875rem;
+  }
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

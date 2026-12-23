@@ -109,6 +109,7 @@ export default {
     tabs: {
       details: 'Details',
       members: 'Mitglieder',
+      restrictions: 'Einschränkungen für Custom Instances',
     },
     tables: {
       groups: {
@@ -226,6 +227,12 @@ export default {
       },
     },
     dialogs: {
+      conflict: {
+        title: 'Die Gruppe wurde geändert',
+        text: 'Jemand anderes hat diese Gruppe inzwischen gespeichert, daher wurden Ihre Änderungen nicht gespeichert. Neu laden zeigt die aktuelle Gruppe und verwirft Ihre Änderungen. Sie können Ihre Änderungen vorher kopieren; Speichern ist erst nach dem Neuladen wieder möglich.',
+        reload: 'Neu laden',
+        close: 'Schließen',
+      },
       unassignDomain: {
         title: 'Zugriffskontrolle aufheben?',
         text: 'Möchten Sie die Zugriffskontrolle {{name}} wirklich aufheben?',
@@ -256,6 +263,122 @@ export default {
       },
       legalEntitiesBuyer: {
         dcp: 'Die Benutzergruppe muss eine Verwaltungsberechtigung erhalten, um auf die Aufträge einer Firma bis zu einem Limit zugreifen zu können.',
+      },
+    },
+    restrictions: {
+      description:
+        'Begrenzen Sie, welche Custom Instances die Mitglieder dieser Gruppe sehen. Ein Typ ohne Einschränkung wird durch diese Gruppe nicht begrenzt.',
+      add: '+ Einschränkung hinzufügen',
+      emptyTitle: 'Noch keine Einschränkungen',
+      emptyText:
+        'Mitglieder sehen alle Custom Instances der Typen, auf die diese Gruppe zugreifen kann, sofern keine andere ihrer Gruppen sie einschränkt.',
+      searchNote:
+        'Die Suche findet bei einem neu verwendeten Feld möglicherweise nichts, bis es indexiert ist.',
+      auditNote:
+        'Wer das Audit-Protokoll lesen darf, sieht weiterhin die Änderungen an allen Dokumenten.',
+      hint: 'Groß- und Kleinschreibung spielt keine Rolle. Ein Mitglied mehrerer Gruppen mit Einschränkungen sieht alles, was eine dieser Gruppen erlaubt.',
+      picker: {
+        title: 'Custom-Instance-Typ wählen',
+        search: 'Nach Name oder ID suchen',
+        cancel: 'Abbrechen',
+        noMatch: 'Kein weiterer Typ passt.',
+        noTypes: 'Es gibt noch keine Custom-Instance-Typen.',
+        invalidId:
+          'Diese ID kann in einer Einschränkung nicht verwendet werden.',
+        footer:
+          'Alle Custom-Instance-Typen sind aufgelistet. Ein neuer Typ erscheint hier, sobald er angelegt ist.',
+      },
+      loading: 'Wird geladen...',
+      retry: 'Erneut versuchen',
+      typesFailed: 'Custom-Instance-Typen konnten nicht geladen werden.',
+      fieldsFailed: 'Die Felder dieses Typs konnten nicht geladen werden.',
+      noFields:
+        'Dieser Typ hat kein Textfeld, das eine Einschränkung nutzen könnte.',
+      noPermission:
+        'Sie können die gespeicherten Einschränkungen sehen, aber nicht ändern: Ihr Konto darf Custom-Instance-Typen und ihre Schemas nicht lesen.',
+      readOnly: {
+        manage:
+          'Sie dürfen Gruppen nicht ändern, daher sind diese Einschränkungen schreibgeschützt.',
+        predefined:
+          'Dies ist eine vordefinierte Gruppe. Das System kann sie neu anlegen, daher kann sie keine Einschränkungen haben.',
+        legalEntity:
+          'Diese Gruppe gehört zu einer juristischen Einheit. Sie gilt nicht, wenn ein Benutzer für ein anderes Unternehmen arbeitet, daher kann sie keine Einschränkungen haben.',
+      },
+      access: {
+        label: 'Zugriff der Gruppe: {{access}}',
+        none: 'keiner',
+        read: 'lesen',
+        edit: 'lesen und bearbeiten',
+        editOnly: 'bearbeiten ohne lesen',
+        unknown: 'unbekannt',
+      },
+      noAccess:
+        'Diese Gruppe gewährt keinen Zugriff auf diesen Typ. Die Einschränkung gilt trotzdem für Mitglieder, die den Zugriff über eine andere Gruppe erhalten.',
+      remove: 'Entfernen',
+      removeLabel: 'Einschränkung für {{type}} entfernen',
+      removed:
+        'Die Einschränkung für {{type}} ist entfernt. Nach dem Speichern begrenzt diese Gruppe den Typ nicht mehr.',
+      undo: 'Rückgängig',
+      unsupported:
+        'Diese Einschränkung hat eine Form, die hier nicht bearbeitet werden kann. Sie bleibt unverändert.',
+      where: 'wo',
+      and: 'und',
+      or: 'oder',
+      alternative: 'Alternative {{number}}',
+      condition: 'Bedingung {{number}}',
+      field: 'Feld',
+      chooseField: 'Feld wählen',
+      inSchema: 'in {{schema}}',
+      notOffered: '{{field}} (nicht in den Schemas)',
+      comparison: 'Vergleich',
+      operators: {
+        in: 'ist eines von',
+        CURRENT_USER: 'ist der aktuelle Benutzer',
+        THIS_GROUP: 'ist diese Gruppe',
+      },
+      values: 'Werte',
+      valuesPlaceholder: 'Wert eingeben, Enter drücken',
+      removeCondition: 'Bedingung entfernen',
+      addCondition: '+ Und eine weitere Bedingung',
+      addAlternative: '+ Oder etwas anderes zulassen',
+      copy: 'Von anderer Gruppe übernehmen',
+      copyFailed: 'Andere Gruppen konnten nicht geladen werden.',
+      errors: {
+        fieldMissing: 'Wählen Sie ein Feld.',
+        fieldInvalid:
+          'Dieses Feld kann nicht verwendet werden. Wählen Sie ein anderes.',
+        valueMissing: 'Fügen Sie mindestens einen Wert hinzu.',
+        valueTooLong: 'Ein Wert darf höchstens 128 Zeichen haben.',
+        valueControl: 'Ein Wert enthält ein nicht erlaubtes Zeichen.',
+        tooManyAlternatives:
+          'Eine Einschränkung kann höchstens 10 Alternativen haben.',
+        tooManyConditions:
+          'Eine Alternative kann höchstens 10 Bedingungen haben.',
+        tooManyValues: 'Eine Einschränkung kann höchstens 200 Werte haben.',
+      },
+      sentence: {
+        start: 'Mitglieder sehen {{type}}-Einträge, bei denen',
+        is: 'gleich',
+        and: 'und',
+        or: 'oder',
+        orWhere: '; oder bei denen',
+        CURRENT_USER: 'der aktuelle Benutzer',
+        THIS_GROUP: 'diese Gruppe',
+        incomplete: 'Vervollständigen Sie jede Bedingung.',
+      },
+      examples: {
+        show: 'Mit Beispielen prüfen',
+        hide: 'Beispiele ausblenden',
+        failed: 'Die Beispiele konnten nicht geladen werden.',
+        none: 'Es gibt keine Instanzen dieses Typs zum Prüfen.',
+        count: '{{visible}} von {{total}} Beispielen sichtbar',
+        member: 'Anzeigen als',
+        noMember: 'Diese Gruppe hat noch keine Mitglieder.',
+        note: 'Angewendet wird nur diese Einschränkung, nicht die Zugriffsrechte oder andere Gruppen.',
+        id: 'ID',
+        sees: 'Mitglied sieht es',
+        yes: 'Ja',
+        no: 'Nein',
       },
     },
     warnings: {
