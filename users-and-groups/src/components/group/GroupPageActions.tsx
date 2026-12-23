@@ -3,6 +3,7 @@ import {
   getGroupRoleType,
   GroupFormFields,
   mapGroupFormToPayload,
+  RoleType,
 } from '../../helpers/groups/groupForm.helpers'
 import { removeEmptyValues } from '../../helpers/utils'
 import {
@@ -14,8 +15,11 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useUIBlocker } from '../../context/UIBlcoker'
 import { useIamApi } from '../../hooks/api/iam'
-import { useFormContext, useFormState } from 'react-hook-form'
+import { useFormContext, useFormState, useWatch } from 'react-hook-form'
+import { useParams } from 'react-router'
+import { hasRestrictionIssues } from '../../helpers/groups/restrictions.helpers'
 import {
+  ConfirmBox,
   PrimaryButton,
   SecondaryButton,
   useToast,
@@ -44,8 +48,25 @@ const GroupPageActions = (props: Props) => {
   const { handleSubmit, reset, control } = useFormContext<GroupFormFields>()
   const { isDirty, isValid, dirtyFields } = useFormState({ control })
   const accessControlsDirty = !!dirtyFields.accessControls
+  const [name, restrictions, vendorId] = useWatch({
+    control,
+    name: ['name', 'customInstanceRestrictions', 'vendorId'],
+  })
+  const { groupId } = useParams()
+  const { activeRoleType, resetRoleType } = useGroupRole()
+  const { group, syncGroup, groupType } = useGroupData()
+  // react-hook-form skips the rules of fields whose tab is not mounted, so
+  // what Save needs is checked on the values
+  const isComplete =
+    Object.values(name ?? {}).some((value) => value?.trim()) &&
+    (activeRoleType !== RoleType.VENDOR || !!vendorId) &&
+    !hasRestrictionIssues(restrictions ?? []) &&
+    (!groupId || !!group)
   const canSave =
-    isValid && (isDirty || accessControlsDirty) && managerPermissions
+    isValid &&
+    isComplete &&
+    (isDirty || accessControlsDirty) &&
+    managerPermissions
   const canDiscard = (isDirty || accessControlsDirty) && managerPermissions
   const { showSuccess, showError } = useToast()
   const { navigate } = useCustomNavigate()
@@ -53,15 +74,20 @@ const GroupPageActions = (props: Props) => {
   const { areManualMutationsRestricted } = useEntraIdGroupsSync()
   const canAddMembers = managerPermissions && !areManualMutationsRestricted
 
-  const { group, syncGroup, groupType } = useGroupData()
-  const { resetRoleType } = useGroupRole()
   const [isMembersDialogOpened, setIsMembersDialogOpened] = useState(false)
+  const [hasConflict, setHasConflict] = useState(false)
 
   const discard = () => {
     reset()
     // The role type radio is not a form field: put it back to the one the
     // group opens with, matching the values reset() restored (COP-7405).
     resetRoleType(getGroupRoleType(group))
+  }
+
+  const reload = async () => {
+    setHasConflict(false)
+    resetRoleType(getGroupRoleType(group))
+    await makeCall(syncGroup, blockPanel)
   }
 
   const submitCreateGroup = useCallback(
@@ -138,12 +164,12 @@ const GroupPageActions = (props: Props) => {
         showSuccess(t('usersAndGroups.groups.toasts.editGroup.success'))
         await makeCall(syncGroup, blockPanel)
         await makeCall(syncUserAccessControls, blockPanel)
-        reset({
-          ...data,
-          accessControls: data.accessControls ?? [],
-        })
       } catch (e: unknown) {
         console.error(e)
+        if (getApiErrorStatus(e) === 409) {
+          setHasConflict(true)
+          return
+        }
         showError(
           t('usersAndGroups.groups.toasts.editGroup.error'),
           getApiErrorDetails(e)
@@ -158,7 +184,6 @@ const GroupPageActions = (props: Props) => {
       blockPanel,
       syncGroup,
       syncUserAccessControls,
-      reset,
       t,
       showSuccess,
       showError,
@@ -167,7 +192,16 @@ const GroupPageActions = (props: Props) => {
 
   return (
     <>
-      {activeTab === 'details' ? (
+      <ConfirmBox
+        visible={hasConflict}
+        title={t('usersAndGroups.groups.dialogs.conflict.title')}
+        message={t('usersAndGroups.groups.dialogs.conflict.text')}
+        acceptLabel={t('usersAndGroups.groups.dialogs.conflict.reload')}
+        rejectLabel={t('usersAndGroups.groups.dialogs.conflict.close')}
+        onAccept={() => void reload()}
+        onReject={() => setHasConflict(false)}
+      />
+      {activeTab !== 'members' ? (
         <>
           <SecondaryButton
             className={styles.discardButton}

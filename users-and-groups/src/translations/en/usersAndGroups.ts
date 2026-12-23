@@ -108,6 +108,7 @@ export default {
     tabs: {
       details: 'Details',
       members: 'Members',
+      restrictions: 'Custom instance restrictions',
     },
     tables: {
       groups: {
@@ -225,6 +226,12 @@ export default {
       },
     },
     dialogs: {
+      conflict: {
+        title: 'The group was changed',
+        text: 'Someone else saved this group in the meantime, so your changes were not saved. Reloading shows the current group and discards your changes. You can copy your changes first; saving works again only after reloading.',
+        reload: 'Reload',
+        close: 'Close',
+      },
       unassignDomain: {
         title: 'Unassign access controls?',
         text: 'Are you sure you want to unassign access controls from {{name}}?',
@@ -264,6 +271,116 @@ export default {
       },
       legalEntitiesBuyer: {
         dcp: 'The users with legal entities buyer permission can do an order up to limit.',
+      },
+    },
+    restrictions: {
+      description:
+        'Limit which custom instances members of this group see. A type without a restriction here is not limited by this group.',
+      add: '+ Add restriction',
+      emptyTitle: 'No restrictions yet',
+      emptyText:
+        'Members see every custom instance of the types this group can access, unless another of their groups restricts them.',
+      searchNote:
+        'Search may show nothing for a newly used field until it is indexed.',
+      auditNote:
+        'People who can read the audit log still see changes to all documents.',
+      hint: 'Upper and lower case make no difference. A member of several groups with restrictions sees what any of those groups allows.',
+      picker: {
+        title: 'Choose a custom instance type',
+        search: 'Search by name or ID',
+        cancel: 'Cancel',
+        noMatch: 'No other type matches.',
+        noTypes: 'No custom instance types exist yet.',
+        invalidId: 'This ID cannot be used in a restriction.',
+        footer:
+          'All custom instance types are listed. A new type appears here as soon as it is created.',
+      },
+      loading: 'Loading...',
+      retry: 'Try again',
+      typesFailed: 'Custom instance types could not be loaded.',
+      fieldsFailed: 'The fields of this type could not be loaded.',
+      noFields: 'This type has no text field a restriction could use.',
+      noPermission:
+        'You can see the stored restrictions but not change them: your account cannot read custom instance types and their schemas.',
+      readOnly: {
+        manage:
+          'You cannot change groups, so these restrictions are read-only.',
+        predefined:
+          'This is a predefined group. It can be recreated by the system, so it cannot have restrictions.',
+        legalEntity:
+          'This group belongs to a legal entity. It does not apply when a user works for another company, so it cannot have restrictions.',
+      },
+      access: {
+        label: 'Group access: {{access}}',
+        none: 'none',
+        read: 'read',
+        edit: 'read and edit',
+        editOnly: 'edit without read',
+        unknown: 'unknown',
+      },
+      noAccess:
+        'This group gives no access to this type. The restriction still applies to members who get access from another group.',
+      remove: 'Remove',
+      removeLabel: 'Remove the restriction on {{type}}',
+      removed:
+        'The restriction on {{type}} is removed. After you save, this group no longer limits it.',
+      undo: 'Undo',
+      unsupported:
+        'This restriction uses a form this screen cannot edit. It stays as it is.',
+      where: 'where',
+      and: 'and',
+      or: 'or',
+      alternative: 'Alternative {{number}}',
+      condition: 'Condition {{number}}',
+      field: 'Field',
+      chooseField: 'Choose a field',
+      notOffered: '{{field}} (not in the schemas)',
+      comparison: 'Comparison',
+      operators: {
+        in: 'is one of',
+        CURRENT_USER: 'is the current user',
+        THIS_GROUP: 'is this group',
+      },
+      values: 'Values',
+      valuesPlaceholder: 'Type a value, press Enter',
+      removeCondition: 'Remove condition',
+      addCondition: '+ And another condition',
+      addAlternative: '+ Or match something else',
+      copy: 'Copy from another group',
+      copyFailed: 'Other groups could not be loaded.',
+      errors: {
+        fieldMissing: 'Choose a field.',
+        fieldInvalid: 'This field cannot be used. Choose another one.',
+        valueMissing: 'Add at least one value.',
+        valueTooLong: 'A value can have at most 128 characters.',
+        valueControl: 'A value contains a character that is not allowed.',
+        tooManyAlternatives: 'A restriction can have at most 10 alternatives.',
+        tooManyConditions: 'An alternative can have at most 10 conditions.',
+        tooManyValues: 'A restriction can have at most 200 values.',
+      },
+      sentence: {
+        start: 'Members see {{type}} entries where',
+        is: 'is',
+        and: 'and',
+        or: 'or',
+        orWhere: '; or where',
+        CURRENT_USER: 'the current user',
+        THIS_GROUP: 'this group',
+        incomplete: 'Complete every condition to finish.',
+      },
+      examples: {
+        show: 'Check with examples',
+        hide: 'Hide examples',
+        failed: 'The examples could not be loaded.',
+        none: 'There are no instances of this type to check.',
+        count: '{{visible}} of {{total}} examples visible',
+        member: 'Show as',
+        noMember: 'This group has no members yet.',
+        note: 'Only this restriction is applied, not the access rights or other groups.',
+        id: 'ID',
+        sees: 'Member sees it',
+        yes: 'Yes',
+        no: 'No',
       },
     },
     warnings: {

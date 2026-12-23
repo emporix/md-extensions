@@ -1,0 +1,753 @@
+/** @vitest-environment jsdom */
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import { HashRouter, Route, Routes } from 'react-router'
+import { useSyncExternalStore } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import '../translations/i18n'
+import { GroupUserTypes, type Group } from '../models/Groups.model'
+import type { CustomInstanceRestriction } from '../models/CustomInstanceRestriction.model'
+import GroupPage from './Group.page'
+
+const state = vi.hoisted(() => {
+  const listeners = new Set<() => void>()
+  return {
+    group: undefined as unknown,
+    reloaded: undefined as unknown,
+    listeners,
+    setGroup(group: unknown) {
+      state.group = group
+      listeners.forEach((listener) => listener())
+    },
+    canManage: true,
+    api: {
+      updateGroup: vi.fn(),
+      createGroup: vi.fn(),
+      getAllGroups: vi.fn(),
+      getGroupUsers: vi.fn(),
+      getAllUsers: vi.fn(),
+    },
+    types: vi.fn(),
+    schemas: vi.fn(),
+    instances: vi.fn(),
+    accessControls: [] as Array<{ id: string; scopes: string[] }>,
+    showError: vi.fn(),
+  }
+})
+
+vi.mock('../context/Group.provider', () => ({
+  useGroupData: () => {
+    const group = useSyncExternalStore(
+      (listener: () => void) => {
+        state.listeners.add(listener)
+        return () => state.listeners.delete(listener)
+      },
+      () => state.group
+    )
+    return {
+      group,
+      groupType: 'EMPLOYEE',
+      isPredefinedGroup: false,
+      syncGroup: async () => state.setGroup(state.reloaded ?? state.group),
+    }
+  },
+}))
+vi.mock('../context/PermissionsProvider', () => ({
+  usePermissions: () => ({
+    hasPermission: () => state.canManage,
+    tenantAccessControls: state.accessControls,
+    accessControlsForOe: [],
+    accessControlsForVendor: [],
+    accessControlsForEmployee: [],
+    accessControlsForCustomer: [],
+    templates: [],
+    syncUserAccessControls: vi.fn(),
+  }),
+}))
+vi.mock('../hooks/api/iam', () => ({ useIamApi: () => state.api }))
+vi.mock('../hooks/api/customEntities', () => ({
+  useCustomEntitiesApi: () => ({ getAllCustomEntities: state.types }),
+}))
+vi.mock('../hooks/api/schema', () => ({
+  useSchemaApi: () => ({ getSchemasOfType: state.schemas }),
+}))
+vi.mock('../hooks/api/customInstances', () => ({
+  useCustomInstancesApi: () => ({ getExampleInstances: state.instances }),
+}))
+vi.mock('../context/UIBlcoker', () => ({
+  useUIBlocker: () => ({ blockPanel: vi.fn() }),
+}))
+vi.mock('../hooks/useCustomNavigate', () => ({
+  default: () => ({ navigate: vi.fn() }),
+}))
+vi.mock('../hooks/useEntraIdGroupsSync', () => ({
+  useEntraIdGroupsSync: () => ({
+    areManualMutationsRestricted: false,
+    isEntraIdGroupsSyncEnabled: false,
+  }),
+}))
+vi.mock('../hooks/useLocalizedValue', () => ({
+  useLocalizedValue: () => {
+    const value = (localized?: { en?: string }) => localized?.en ?? '--'
+    return { getContentLangValue: value, getUiLangValue: value }
+  },
+}))
+vi.mock('../components/group/GroupMembers', () => ({ default: () => null }))
+vi.mock('../components/group/GroupAddMembersDialog', () => ({
+  default: () => null,
+}))
+vi.mock('../components/auditLog/EntityChangelogTab', () => ({
+  default: () => null,
+}))
+// Only the required name of the details tab: it seeds nothing, the page does.
+vi.mock('../components/group/GroupDetails', async () => {
+  const { Controller, useFormContext } = await import('react-hook-form')
+  const Details = () => {
+    const { control } = useFormContext()
+    return (
+      <Controller
+        name="name"
+        control={control}
+        render={({ field }) => (
+          <input
+            aria-label="Group name"
+            value={field.value?.en ?? ''}
+            onChange={(e) => field.onChange({ en: e.target.value })}
+          />
+        )}
+      />
+    )
+  }
+  return { default: Details }
+})
+vi.mock('@emporix/component-library', async () => {
+  const actual = await vi.importActual<
+    typeof import('@emporix/component-library')
+  >('@emporix/component-library')
+  return {
+    ...actual,
+    useToast: () => ({ showSuccess: vi.fn(), showError: state.showError }),
+  }
+})
+
+const poRestriction: CustomInstanceRestriction = {
+  type: 'PO_INVOICE',
+  anyOf: [
+    { allOf: [{ field: 'mixins.po.companyCode', in: ['0101', '0102'] }] },
+  ],
+}
+
+const group = (extra: Partial<Group> = {}): Group =>
+  ({
+    id: 'g1',
+    code: 'g1',
+    name: { en: 'AP team North' },
+    description: {},
+    accessControls: ['ac1'],
+    templates: [],
+    metadata: { version: 1 },
+    userType: GroupUserTypes.EMPLOYEE,
+    ...extra,
+  }) as Group
+
+const restricted = () => group({ customInstanceRestrictions: [poRestriction] })
+
+const renderTab = (stored: Group, tab = 'custom-instance-restrictions') => {
+  state.group = stored
+  window.location.hash = `#/groups/g1?tab=${tab}`
+  return render(
+    <HashRouter>
+      <Routes>
+        <Route path="/groups/:groupId" element={<GroupPage />} />
+      </Routes>
+    </HashRouter>
+  )
+}
+
+const button = (name: string | RegExp) =>
+  screen.getByRole('button', { name }) as HTMLButtonElement
+const save = () => button('Save')
+const card = (name = 'PO invoice') => screen.findByRole('region', { name })
+
+const addValue = (text: string, input = screen.getByLabelText('Values')) => {
+  fireEvent.change(input, { target: { value: text } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+}
+
+const sent = async () => {
+  await waitFor(() => expect(state.api.updateGroup).toHaveBeenCalled())
+  return state.api.updateGroup.mock.calls[0][0] as Partial<Group>
+}
+
+const httpError = (status: number, data: object = {}) => ({
+  response: { status, data },
+})
+
+describe('Custom instance restrictions tab', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    state.reloaded = undefined
+    state.canManage = true
+    state.accessControls = [
+      {
+        id: 'ac1',
+        scopes: ['custom.po_invoice_read', 'custom.po_invoice_manage'],
+      },
+    ]
+    state.types.mockResolvedValue([
+      { id: 'PO_INVOICE', name: { en: 'PO invoice' } },
+      { id: 'MACHINE', name: { en: 'Machine' } },
+      { id: 'MADE_UP_42', name: { en: 'Made up' } },
+    ])
+    state.schemas.mockResolvedValue([
+      {
+        id: 'po',
+        attributes: [
+          {
+            key: 'companyCode',
+            name: { en: 'Company code' },
+            type: 'TEXT',
+            metadata: {},
+          },
+          {
+            key: 'approver',
+            name: { en: 'Approver' },
+            type: 'TEXT',
+            metadata: {},
+          },
+        ],
+      },
+    ])
+    state.api.updateGroup.mockResolvedValue(undefined)
+    state.api.getAllGroups.mockResolvedValue({ values: [] })
+    state.api.getGroupUsers.mockResolvedValue([{ userId: 'u1' }])
+    state.api.getAllUsers.mockResolvedValue({
+      values: [{ id: 'u1', firstName: 'Anna', lastName: 'Berg' }],
+    })
+    state.instances.mockResolvedValue([])
+  })
+
+  afterEach(() => {
+    cleanup()
+    window.location.hash = ''
+  })
+
+  it('sits between Members and Audit log and shows the stored group when opened by link', async () => {
+    renderTab(restricted())
+    const po = await card()
+
+    expect(button('Details').parentElement?.textContent).toBe(
+      'DetailsMembersCustom instance restrictionsAudit Log'
+    )
+    expect(within(po).getByTitle('0101')).toBeTruthy()
+    expect(within(po).getByText('PO_INVOICE')).toBeTruthy()
+    expect(within(po).getByText(/read and edit/i)).toBeTruthy()
+    await waitFor(() =>
+      expect(po.textContent).toContain(
+        'Members see PO invoice entries where Company code is 0101 or 0102.'
+      )
+    )
+    expect(save().disabled).toBe(true)
+
+    addValue('0200')
+    await waitFor(() => expect(save().disabled).toBe(false))
+    fireEvent.click(save())
+
+    const payload = await sent()
+    expect(payload.name).toEqual({ en: 'AP team North' })
+    expect(payload.accessControls).toEqual(['ac1'])
+    expect(payload.metadata).toEqual({ version: 1 })
+    expect(payload.customInstanceRestrictions?.[0].anyOf[0].allOf[0]).toEqual({
+      field: 'mixins.po.companyCode',
+      in: ['0101', '0102', '0200'],
+    })
+  })
+
+  it('shows what the server stored after saving', async () => {
+    state.reloaded = group({
+      metadata: { version: 2 } as Group['metadata'],
+      customInstanceRestrictions: [
+        {
+          type: 'PO_INVOICE',
+          anyOf: [
+            { allOf: [{ field: 'mixins.po.companyCode', in: ['9999'] }] },
+          ],
+        },
+      ],
+    })
+    renderTab(restricted())
+    await card()
+
+    addValue('0200')
+    await waitFor(() => expect(save().disabled).toBe(false))
+    fireEvent.click(save())
+
+    await screen.findByTitle('9999')
+    expect(screen.queryByTitle('0200')).toBeNull()
+    await waitFor(() => expect(save().disabled).toBe(true))
+  })
+
+  it('adds several pasted values once each', async () => {
+    renderTab(restricted())
+    await card()
+
+    fireEvent.paste(screen.getByLabelText('Values'), {
+      clipboardData: { getData: () => '0200\n0300, 0101\t0300' },
+    })
+
+    await screen.findByTitle('0300')
+    fireEvent.click(save())
+    const payload = await sent()
+    expect(payload.customInstanceRestrictions?.[0].anyOf[0].allOf[0]).toEqual({
+      field: 'mixins.po.companyCode',
+      in: ['0101', '0102', '0200', '0300'],
+    })
+  })
+
+  it('offers every type of the API that is not restricted yet, searchable', async () => {
+    renderTab(restricted())
+    await card()
+
+    fireEvent.click(button('+ Add restriction'))
+    let picker = await screen.findByRole('region', {
+      name: 'Choose a custom instance type',
+    })
+    expect(await within(picker).findByText('Made up')).toBeTruthy()
+    expect(within(picker).queryByText('PO_INVOICE')).toBeNull()
+
+    fireEvent.click(within(picker).getByRole('button', { name: 'Cancel' }))
+    expect(document.activeElement).toBe(button('+ Add restriction'))
+    fireEvent.click(button('+ Add restriction'))
+    picker = screen.getByRole('region', {
+      name: 'Choose a custom instance type',
+    })
+
+    fireEvent.change(within(picker).getByLabelText('Search by name or ID'), {
+      target: { value: 'up_4' },
+    })
+    expect(within(picker).queryByText('Machine')).toBeNull()
+
+    fireEvent.click(within(picker).getByRole('button', { name: /Made up/ }))
+
+    const added = await card('Made up')
+    expect(added.textContent).toContain('This group gives no access')
+    expect(added.textContent).toContain(
+      'still applies to members who get access from another group'
+    )
+    // an empty condition cannot be saved, also from the other tab
+    expect(added.textContent).toContain('Choose a field.')
+    expect(save().disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }))
+    fireEvent.change(await screen.findByLabelText('Group name'), {
+      target: { value: 'Renamed' },
+    })
+    expect(save().disabled).toBe(true)
+    fireEvent.click(button('Discard'))
+    fireEvent.click(button('Custom instance restrictions'))
+    await card()
+    expect(screen.queryByRole('region', { name: 'Made up' })).toBeNull()
+    expect(save().disabled).toBe(true)
+  })
+
+  it('saves a restriction built for a newly added type', async () => {
+    renderTab(restricted())
+    await card()
+    fireEvent.click(button('+ Add restriction'))
+    fireEvent.click(await screen.findByRole('button', { name: /Made up/ }))
+    const added = await card('Made up')
+    expect(document.activeElement).toBe(added)
+    await waitFor(() =>
+      expect(state.schemas).toHaveBeenCalledWith('MADE_UP_42')
+    )
+
+    const choose = async (control: string, option: string) => {
+      fireEvent.click(
+        document.getElementById(
+          `restriction-MADE_UP_42-0-0-${control}`
+        ) as HTMLElement
+      )
+      fireEvent.mouseDown(await screen.findByRole('option', { name: option }))
+    }
+    await choose('field', 'Approver')
+    expect(added.textContent).toContain('Add at least one value.')
+    await choose('operator', 'is the current user')
+
+    await waitFor(() => expect(save().disabled).toBe(false))
+    fireEvent.click(save())
+    expect((await sent()).customInstanceRestrictions).toEqual([
+      {
+        type: 'MADE_UP_42',
+        anyOf: [
+          { allOf: [{ field: 'mixins.po.approver', is: 'CURRENT_USER' }] },
+        ],
+      },
+      poRestriction,
+    ])
+  })
+
+  it('keeps Save blocked without a group name entered on the other tab', async () => {
+    renderTab(restricted(), 'details')
+    fireEvent.change(await screen.findByLabelText('Group name'), {
+      target: { value: '' },
+    })
+    fireEvent.click(button('Custom instance restrictions'))
+    await card()
+    addValue('0200')
+    await screen.findByTitle('0200')
+    expect(save().disabled).toBe(true)
+  })
+
+  it('discards the edits of both tabs', async () => {
+    renderTab(restricted())
+    const po = await card()
+    await waitFor(() => expect(po.textContent).toContain('Company code'))
+    const values = within(po).getByLabelText('Values')
+    fireEvent.change(values, { target: { value: '9999' } })
+    fireEvent.keyDown(values, { key: 'Enter' })
+
+    fireEvent.click(button('Details'))
+    const name = screen.getByLabelText('Group name') as HTMLInputElement
+    const stored = name.value
+    fireEvent.change(name, { target: { value: 'Renamed' } })
+    await waitFor(() => expect(save().disabled).toBe(false))
+    fireEvent.click(screen.getByRole('button', { name: /discard/i }))
+
+    await waitFor(() =>
+      expect(
+        (screen.getByLabelText('Group name') as HTMLInputElement).value
+      ).toBe(stored)
+    )
+    fireEvent.click(button('Custom instance restrictions'))
+    await card()
+    expect(screen.queryByTitle('9999')).toBeNull()
+  })
+
+  it('asks for a value at the row that has none', async () => {
+    renderTab(restricted())
+    const po = await card()
+
+    const removeValue = (value: string) =>
+      fireEvent.click(
+        within(within(po).getByTitle(value)).getByRole('button', {
+          name: 'Remove',
+        })
+      )
+    removeValue('0101')
+    removeValue('0102')
+
+    expect(po.textContent).toContain('Add at least one value.')
+    expect(save().disabled).toBe(true)
+  })
+
+  it('adds an "and" row and an "or" block and moves the focus there', async () => {
+    renderTab(restricted())
+    const po = await card()
+
+    fireEvent.click(
+      within(po).getByRole('button', { name: '+ And another condition' })
+    )
+    const row = within(po).getByRole('group', { name: 'Condition 2' })
+    expect(document.activeElement).toBe(row)
+    fireEvent.click(
+      within(row).getByRole('button', { name: 'Remove condition' })
+    )
+    expect(within(po).queryByRole('group', { name: 'Condition 2' })).toBeNull()
+    expect(document.activeElement?.textContent).toBe('+ And another condition')
+
+    fireEvent.click(
+      within(po).getByRole('button', { name: '+ Or match something else' })
+    )
+    expect(
+      within(po).getByRole('group', { name: 'Alternative 2' })
+    ).toBeTruthy()
+    expect(save().disabled).toBe(true)
+  })
+
+  it('removes a restriction with Undo, and sends [] for the last one', async () => {
+    renderTab(restricted())
+    const po = await card()
+
+    fireEvent.click(
+      within(po).getByRole('button', {
+        name: 'Remove the restriction on PO invoice',
+      })
+    )
+    expect(screen.getByText('No restrictions yet')).toBeTruthy()
+    expect(document.activeElement).toBe(button('Undo'))
+    fireEvent.click(button('Undo'))
+    await card()
+    await waitFor(() => expect(save().disabled).toBe(true))
+
+    fireEvent.click(button('Remove the restriction on PO invoice'))
+    await waitFor(() => expect(save().disabled).toBe(false))
+    fireEvent.click(save())
+    expect((await sent()).customInstanceRestrictions).toEqual([])
+  })
+
+  it('does not send the field for a group that never had one', async () => {
+    renderTab(group(), 'details')
+    fireEvent.change(await screen.findByLabelText('Group name'), {
+      target: { value: 'Renamed' },
+    })
+    await waitFor(() => expect(save().disabled).toBe(false))
+    fireEvent.click(save())
+    expect(await sent()).not.toHaveProperty('customInstanceRestrictions')
+  })
+
+  it('keeps a stored field the schemas no longer have', async () => {
+    state.schemas.mockResolvedValue([])
+    renderTab(restricted())
+    const po = await card()
+    await waitFor(() =>
+      expect(po.textContent).toContain('mixins.po.companyCode')
+    )
+    addValue('0200')
+    await waitFor(() => expect(save().disabled).toBe(false))
+  })
+
+  it('keeps a tree it does not understand, read-only', async () => {
+    const unknown = { type: 'MACHINE', noneOf: [{ field: 'x' }] }
+    renderTab(
+      group({
+        customInstanceRestrictions: [
+          poRestriction,
+          unknown as unknown as CustomInstanceRestriction,
+        ],
+      })
+    )
+    const machine = await card('Machine')
+    expect(machine.textContent).toContain('noneOf')
+    expect(within(machine).queryByRole('button')).toBeNull()
+
+    await card()
+    addValue('0200')
+    await waitFor(() => expect(save().disabled).toBe(false))
+    fireEvent.click(save())
+    expect((await sent()).customInstanceRestrictions?.[1]).toEqual(unknown)
+  })
+
+  it('copies the conditions of another group as they are', async () => {
+    state.api.getAllGroups.mockResolvedValue({
+      values: [
+        group({
+          id: 'g2',
+          name: { en: 'AP team South' },
+          customInstanceRestrictions: [
+            {
+              type: 'PO_INVOICE',
+              anyOf: [
+                {
+                  allOf: [{ field: 'mixins.po.approver', is: 'THIS_GROUP' }],
+                },
+              ],
+            },
+          ],
+        }),
+      ],
+    })
+    renderTab(restricted())
+    const po = await card()
+
+    await waitFor(() =>
+      expect(po.textContent).toContain('Copy from another group')
+    )
+    fireEvent.click(
+      document.getElementById('restriction-PO_INVOICE-copy') as HTMLElement
+    )
+    fireEvent.mouseDown(
+      await screen.findByRole('option', { name: 'AP team South' })
+    )
+
+    await waitFor(() => expect(save().disabled).toBe(false))
+    fireEvent.click(save())
+    expect(
+      (await sent()).customInstanceRestrictions?.[0].anyOf[0].allOf[0]
+    ).toEqual({ field: 'mixins.po.approver', is: 'THIS_GROUP' })
+  })
+
+  it('checks real examples for a member on demand', async () => {
+    state.instances.mockResolvedValue([
+      { id: 'PO-1', mixins: { po: { companyCode: '0101' } } },
+      { id: 'PO-2', mixins: { po: { companyCode: '0300' } } },
+    ])
+    renderTab(restricted())
+    const po = await card()
+    expect(state.instances).not.toHaveBeenCalled()
+
+    fireEvent.click(
+      within(po).getByRole('button', { name: 'Check with examples' })
+    )
+
+    expect(await within(po).findByText('1 of 2 examples visible')).toBeTruthy()
+    expect(state.instances).toHaveBeenCalledWith('PO_INVOICE')
+    const rows = within(po).getAllByRole('row')
+    expect(rows[1].textContent).toContain('PO-1')
+    expect(rows[1].textContent).toContain('Yes')
+    expect(rows[2].textContent).toContain('No')
+    expect(within(po).getByText('Anna Berg')).toBeTruthy()
+  })
+
+  it('says when examples cannot be loaded', async () => {
+    state.instances.mockRejectedValue(httpError(403))
+    renderTab(restricted())
+    const po = await card()
+    fireEvent.click(
+      within(po).getByRole('button', { name: 'Check with examples' })
+    )
+    expect(
+      await within(po).findByText('The examples could not be loaded.')
+    ).toBeTruthy()
+  })
+
+  it('shows a load error with a retry, and an empty list of types', async () => {
+    state.types.mockRejectedValueOnce(httpError(500))
+    state.types.mockResolvedValue([])
+    renderTab(group())
+
+    expect(
+      await screen.findByText('Custom instance types could not be loaded.')
+    ).toBeTruthy()
+    expect(button('+ Add restriction').disabled).toBe(true)
+    fireEvent.click(button('Try again'))
+    await waitFor(() =>
+      expect(button('+ Add restriction').disabled).toBe(false)
+    )
+    fireEvent.click(button('+ Add restriction'))
+    expect(screen.getByText('No custom instance types exist yet.')).toBeTruthy()
+  })
+
+  it('shows raw ids read-only without the right to read types', async () => {
+    state.types.mockRejectedValue(httpError(403))
+    state.schemas.mockRejectedValue(httpError(403))
+    renderTab(restricted())
+
+    expect(
+      await screen.findByText(/your account cannot read custom instance types/i)
+    ).toBeTruthy()
+    const po = await card('PO_INVOICE')
+    expect(po.textContent).toContain('mixins.po.companyCode')
+    expect(within(po).queryByRole('button', { name: /Remove/ })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: '+ Add restriction' })
+    ).toBeNull()
+  })
+
+  it.each([
+    [
+      'no right to manage groups',
+      () => {
+        state.canManage = false
+        return restricted()
+      },
+      /cannot change groups/,
+    ],
+    [
+      'a predefined group',
+      () => ({ ...restricted(), code: 'BO_ADMIN' }),
+      /predefined group/,
+    ],
+    [
+      'a group of a legal entity',
+      () => ({ ...restricted(), b2b: { legalEntityId: 'le1' } }),
+      /legal entity/,
+    ],
+  ])('is read-only for %s and says why', async (_name, setUp, reason) => {
+    renderTab(setUp())
+    const po = await card()
+    expect(screen.getByText(reason)).toBeTruthy()
+    expect(within(po).queryByRole('button', { name: /Remove|\+/ })).toBeNull()
+    expect((screen.getByLabelText('Values') as HTMLInputElement).disabled).toBe(
+      true
+    )
+    expect(
+      screen.queryByRole('button', { name: '+ Add restriction' })
+    ).toBeNull()
+  })
+
+  it('offers a reload when someone else saved the group', async () => {
+    state.api.updateGroup.mockRejectedValue(httpError(409))
+    state.reloaded = group({
+      metadata: { version: 2 } as Group['metadata'],
+      customInstanceRestrictions: [
+        {
+          type: 'PO_INVOICE',
+          anyOf: [
+            { allOf: [{ field: 'mixins.po.companyCode', in: ['7000'] }] },
+          ],
+        },
+      ],
+    })
+    renderTab(restricted())
+    await card()
+    addValue('0200')
+    await waitFor(() => expect(save().disabled).toBe(false))
+    fireEvent.click(save())
+
+    expect(
+      await screen.findByText(/Someone else saved this group/)
+    ).toBeTruthy()
+    fireEvent.click(button('Reload'))
+    expect(await screen.findByTitle('7000')).toBeTruthy()
+    expect(screen.queryByTitle('0200')).toBeNull()
+  })
+
+  it('can be closed after a conflict, saying that only a reload lets you save', async () => {
+    state.api.updateGroup.mockRejectedValue(httpError(409))
+    renderTab(restricted())
+    await card()
+    addValue('0200')
+    await waitFor(() => expect(save().disabled).toBe(false))
+    fireEvent.click(save())
+
+    expect(
+      await screen.findByText(/saving works again only after reloading/)
+    ).toBeTruthy()
+    fireEvent.click(screen.getByText('Close', { selector: 'button, button *' }))
+    await waitFor(() =>
+      expect(screen.queryByText(/Someone else saved this group/)).toBeNull()
+    )
+    expect(screen.getByTitle('0200')).toBeTruthy()
+  })
+
+  it('cannot save while the group of the link is still loading', async () => {
+    renderTab(undefined as unknown as Group, 'details')
+    fireEvent.change(screen.getByLabelText('Group name'), {
+      target: { value: 'typed early' },
+    })
+    await waitFor(() => expect(button('Discard').disabled).toBe(false))
+    expect(save().disabled).toBe(true)
+
+    act(() => state.setGroup(restricted()))
+    await waitFor(() =>
+      expect(
+        (screen.getByLabelText('Group name') as HTMLInputElement).value
+      ).toBe('AP team North')
+    )
+  })
+
+  it("shows IAM's detail when it refuses the restriction", async () => {
+    state.api.updateGroup.mockRejectedValue(
+      httpError(400, { details: ['PO_INVOICE: field is not valid'] })
+    )
+    renderTab(restricted())
+    await card()
+    addValue('0200')
+    await waitFor(() => expect(save().disabled).toBe(false))
+    fireEvent.click(save())
+
+    await waitFor(() =>
+      expect(state.showError).toHaveBeenCalledWith(
+        'Error while editing group',
+        'PO_INVOICE: field is not valid'
+      )
+    )
+    expect(screen.getByTitle('0200')).toBeTruthy()
+  })
+})
