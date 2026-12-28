@@ -1,0 +1,434 @@
+{
+  "note": "Shared with the schema and search tests (COP-7708). callerId null = caller without a user id. restrictions = the lookup answers the user's scopes point to (OR). visible = expected result with full access to the type.",
+  "cases": [
+    {
+      "name": "one value matches",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            { "allOf": [{ "field": "mixins.inv.companyCode", "in": ["0101"] }] }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "companyCode": "0101" } },
+      "visible": true
+    },
+    {
+      "name": "one of several values matches",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                { "field": "mixins.inv.companyCode", "in": ["0101", "0102"] }
+              ]
+            }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "companyCode": "0102" } },
+      "visible": true
+    },
+    {
+      "name": "another value does not match",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            { "allOf": [{ "field": "mixins.inv.companyCode", "in": ["0101"] }] }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "companyCode": "0102" } },
+      "visible": false
+    },
+    {
+      "name": "missing field does not match",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            { "allOf": [{ "field": "mixins.inv.companyCode", "in": ["0101"] }] }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "vendorId": "V1" } },
+      "visible": false
+    },
+    {
+      "name": "missing mixin does not match",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            { "allOf": [{ "field": "mixins.inv.companyCode", "in": ["0101"] }] }
+          ]
+        }
+      ],
+      "mixins": {},
+      "visible": false
+    },
+    {
+      "name": "both conditions match",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                { "field": "mixins.inv.companyCode", "in": ["0101"] },
+                { "field": "mixins.inv.vendorId", "in": ["V100005"] }
+              ]
+            }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "companyCode": "0101", "vendorId": "V100005" } },
+      "visible": true
+    },
+    {
+      "name": "only one of two conditions matches",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                { "field": "mixins.inv.companyCode", "in": ["0101"] },
+                { "field": "mixins.inv.vendorId", "in": ["V100005"] }
+              ]
+            }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "companyCode": "0101", "vendorId": "V100006" } },
+      "visible": false
+    },
+    {
+      "name": "second alternative matches",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            {
+              "allOf": [{ "field": "mixins.inv.companyCode", "in": ["0101"] }]
+            },
+            { "allOf": [{ "field": "mixins.inv.vendorId", "in": ["V100005"] }] }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "companyCode": "0900", "vendorId": "V100005" } },
+      "visible": true
+    },
+    {
+      "name": "second group matches",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                { "field": "mixins.inv.companyCode", "in": ["8000"] },
+                { "field": "mixins.inv.businessUnit", "in": ["BS"] }
+              ]
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                { "field": "mixins.inv.companyCode", "in": ["8910"] },
+                { "field": "mixins.inv.businessUnit", "in": ["XY"] }
+              ]
+            }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "companyCode": "8910", "businessUnit": "XY" } },
+      "visible": true
+    },
+    {
+      "name": "conditions of two groups are not mixed",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                { "field": "mixins.inv.companyCode", "in": ["8000"] },
+                { "field": "mixins.inv.businessUnit", "in": ["BS"] }
+              ]
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                { "field": "mixins.inv.companyCode", "in": ["8910"] },
+                { "field": "mixins.inv.businessUnit", "in": ["XY"] }
+              ]
+            }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "companyCode": "8000", "businessUnit": "XY" } },
+      "visible": false
+    },
+    {
+      "name": "current user matches",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                { "field": "mixins.inv.approverId", "is": "CURRENT_USER" }
+              ]
+            }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "approverId": "u1" } },
+      "visible": true
+    },
+    {
+      "name": "another user does not match",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                { "field": "mixins.inv.approverId", "is": "CURRENT_USER" }
+              ]
+            }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "approverId": "u2" } },
+      "visible": false
+    },
+    {
+      "name": "caller without a user id matches nothing",
+      "callerId": null,
+      "restrictions": [
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                { "field": "mixins.inv.approverId", "is": "CURRENT_USER" }
+              ]
+            }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "approverId": "u1" } },
+      "visible": false
+    },
+    {
+      "name": "lower case value, upper case document",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            { "allOf": [{ "field": "mixins.inv.vendorId", "in": ["v100006"] }] }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "vendorId": "V100006" } },
+      "visible": true
+    },
+    {
+      "name": "whole value only, no prefix match",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            { "allOf": [{ "field": "mixins.inv.vendorId", "in": ["V100006"] }] }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "vendorId": "V1000067" } },
+      "visible": false
+    },
+    {
+      "name": "umlaut in another case",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            { "allOf": [{ "field": "mixins.inv.city", "in": ["München"] }] }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "city": "MÜNCHEN" } },
+      "visible": true
+    },
+    {
+      "name": "umlaut is not the plain letter",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            { "allOf": [{ "field": "mixins.inv.city", "in": ["München"] }] }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "city": "Munchen" } },
+      "visible": false
+    },
+    {
+      "name": "polish letters in another case",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            { "allOf": [{ "field": "mixins.inv.city", "in": ["łódź"] }] }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "city": "ŁÓDŹ" } },
+      "visible": true
+    },
+    {
+      "name": "sharp s in another case",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            { "allOf": [{ "field": "mixins.inv.city", "in": ["straße"] }] }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "city": "STRAẞE" } },
+      "visible": true
+    },
+    {
+      "name": "dotted capital i equals i",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            { "allOf": [{ "field": "mixins.inv.city", "in": ["istanbul"] }] }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "city": "İSTANBUL" } },
+      "visible": true
+    },
+    {
+      "name": "final sigma differs from sigma",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            { "allOf": [{ "field": "mixins.inv.city", "in": ["οδος"] }] }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "city": "ΟΔΟΣ" } },
+      "visible": false
+    },
+    {
+      "name": "space and hyphen are part of the value",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                { "field": "mixins.inv.unit", "in": ["Real Estate - North"] }
+              ]
+            }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "unit": "real estate - north" } },
+      "visible": true
+    },
+    {
+      "name": "pattern characters are plain text",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            { "allOf": [{ "field": "mixins.inv.unit", "in": ["A.C*(1)|x"] }] }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "unit": "ABC*(1)|x" } },
+      "visible": false
+    },
+    {
+      "name": "pattern characters match themselves",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            { "allOf": [{ "field": "mixins.inv.unit", "in": ["A.C*(1)|x"] }] }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "unit": "a.c*(1)|X" } },
+      "visible": true
+    },
+    {
+      "name": "leading zeros matter",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            { "allOf": [{ "field": "mixins.inv.companyCode", "in": ["0101"] }] }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "companyCode": "101" } },
+      "visible": false
+    },
+    {
+      "name": "a number never matches",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            { "allOf": [{ "field": "mixins.inv.companyCode", "in": ["101"] }] }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "companyCode": 101 } },
+      "visible": false
+    },
+    {
+      "name": "one element of a list is enough",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [{ "allOf": [{ "field": "mixins.inv.codes", "in": ["B"] }] }]
+        }
+      ],
+      "mixins": { "inv": { "codes": ["A", "b"] } },
+      "visible": true
+    },
+    {
+      "name": "nested field",
+      "callerId": "u1",
+      "restrictions": [
+        {
+          "anyOf": [
+            {
+              "allOf": [
+                { "field": "mixins.inv.header.companyCode", "in": ["0101"] }
+              ]
+            }
+          ]
+        }
+      ],
+      "mixins": { "inv": { "header": { "companyCode": "0101" } } },
+      "visible": true
+    }
+  ]
+}

@@ -1,5 +1,7 @@
+import type { CustomInstanceRestriction } from '../../models/CustomInstanceRestriction.model'
 import Localized from '../../models/Localized.model'
 import { Group } from '../../models/Groups.model'
+import { deepClone } from '../utils'
 import { mapAccessControlsToTemplates } from './accessControls.helpers'
 import {
   AccessControlsTemplate,
@@ -28,6 +30,7 @@ export interface GroupFormFields {
   vendorId?: string
   restrictions?: string[] | null
   accessControls?: string[]
+  customInstanceRestrictions?: CustomInstanceRestriction[]
 }
 
 export interface B2B {
@@ -47,6 +50,7 @@ export const createGroupForm = (): GroupFormFields => {
     vendorId: '',
     restrictions: [],
     accessControls: [],
+    customInstanceRestrictions: [],
   }
 }
 
@@ -60,6 +64,12 @@ export const getGroupRoleType = (
 }
 
 export const mapGroupToGroupForm = (group: Group): GroupFormFields => {
+  // A standard group can have all access controls of a template too; filling the
+  // templates in would turn it into a template group on the next save
+  const accessControls =
+    getGroupRoleType(group) === RoleType.TEMPLATES
+      ? (group.accessControls ?? [])
+      : []
   return {
     id: group.id || '',
     name: group.name || {},
@@ -67,17 +77,14 @@ export const mapGroupToGroupForm = (group: Group): GroupFormFields => {
       legalEntityId: group.b2b?.legalEntityId || '',
     },
     description: group.description || {},
-    dcpTemplates: mapAccessControlsToTemplates(
-      group.accessControls || [],
-      DCP_TEMPLATES
-    ),
-    oeTemplates: mapAccessControlsToTemplates(
-      group.accessControls || [],
-      OE_TEMPLATES
-    ),
+    dcpTemplates: mapAccessControlsToTemplates(accessControls, DCP_TEMPLATES),
+    oeTemplates: mapAccessControlsToTemplates(accessControls, OE_TEMPLATES),
     vendorId: group.vendorId || '',
     restrictions: group.restrictions ? [...group.restrictions] : [],
     accessControls: [...(group.accessControls || [])],
+    customInstanceRestrictions: deepClone(
+      group.customInstanceRestrictions ?? []
+    ),
   }
 }
 
@@ -89,8 +96,15 @@ export const mapGroupFormToPayload = (
   const usesTemplates =
     form.oeTemplates.length > 0 || form.dcpTemplates.length > 0
 
+  // IAM keeps the stored restrictions when the field is missing and removes
+  // them all on [], so it is sent only when there were or are some
+  const restrictions = form.customInstanceRestrictions ?? []
+  const sendsRestrictions =
+    restrictions.length > 0 || !!group?.customInstanceRestrictions?.length
+
   return {
     ...(group ? group : {}),
+    ...(sendsRestrictions ? { customInstanceRestrictions: restrictions } : {}),
     id: form.id,
     name: form.name,
     description: form.description,
