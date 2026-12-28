@@ -377,6 +377,7 @@ export default {
         note: 'Angewendet wird nur diese Einschränkung, nicht die Zugriffsrechte oder andere Gruppen.',
         id: 'ID',
         sees: 'Mitglied sieht es',
+        empty: 'Kein Wert',
         yes: 'Ja',
         no: 'Nein',
       },

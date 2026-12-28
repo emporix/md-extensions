@@ -13,6 +13,8 @@ import { useCustomInstancesApi } from '../../../hooks/api/customInstances'
 import styles from './GroupRestrictions.module.scss'
 
 const T = 'usersAndGroups.groups.restrictions.examples'
+// One request per name: IAM cannot list the users of a group with their names
+const NAMED_MEMBERS = 20
 
 type RestrictionExamplesProps = {
   readonly restriction: CustomInstanceRestriction
@@ -23,10 +25,8 @@ type RestrictionExamplesProps = {
 const userName = (user: User) =>
   `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || user.id
 
-const cellText = (value: unknown) => {
-  if (value === undefined || value === null) return '—'
-  return typeof value === 'string' ? value : JSON.stringify(value)
-}
+const cellText = (value: unknown) =>
+  typeof value === 'string' ? value : JSON.stringify(value)
 
 /** Real instances of the type, and which of them a member would see. */
 const RestrictionExamples = ({
@@ -36,27 +36,37 @@ const RestrictionExamples = ({
 }: RestrictionExamplesProps) => {
   const { t } = useTranslation()
   const { getExampleInstances } = useCustomInstancesApi()
-  const { getGroupUsers, getAllUsers } = useIamApi()
+  const { getGroupUsers, getUser } = useIamApi()
   const [instances, setInstances] = useState<CustomInstance[]>()
-  const [members, setMembers] = useState<User[]>([])
+  const [memberIds, setMemberIds] = useState<string[]>([])
+  const [names, setNames] = useState<Record<string, string>>({})
   const [memberId, setMemberId] = useState<string>()
   const [failed, setFailed] = useState(false)
+
+  /** The examples work without it: a member without a name shows the ID. */
+  const loadName = async (userId: string) => {
+    try {
+      const name = userName(await getUser(userId))
+      setNames((current) => ({ ...current, [userId]: name }))
+    } catch (e) {
+      console.error(e)
+    }
+  }
 
   useEffect(() => {
     let active = true
     const load = async () => {
       try {
-        const [loaded, assignments, users] = await Promise.all([
+        const [loaded, assignments] = await Promise.all([
           getExampleInstances(restriction.type),
           getGroupUsers(groupId),
-          getAllUsers(),
         ])
         if (!active) return
-        const ids = new Set(assignments.map((a) => a.userId))
-        const found = users.values.filter((user) => ids.has(user.id))
-        setMembers(found)
-        setMemberId(found[0]?.id)
+        const ids = Array.from(new Set(assignments.map((a) => a.userId)))
+        setMemberIds(ids)
+        setMemberId(ids[0])
         setInstances(loaded)
+        ids.slice(0, NAMED_MEMBERS).forEach((id) => void loadName(id))
       } catch (e) {
         console.error(e)
         if (active) setFailed(true)
@@ -105,17 +115,21 @@ const RestrictionExamples = ({
             total: rows.length,
           })}
         </strong>
-        {members.length > 0 ? (
+        {memberIds.length > 0 ? (
           <Dropdown
             data-testid={`groupRestrictions-exampleMemberSelect-${restriction.type}`}
             label={t(`${T}.member`)}
             inputId={`examples-${restriction.type}`}
-            options={members.map((user) => ({
-              value: user.id,
-              label: userName(user),
+            options={memberIds.map((id) => ({
+              value: id,
+              label: names[id] ?? id,
             }))}
             value={memberId}
-            onChange={(e) => setMemberId(String(e.value))}
+            onChange={(e) => {
+              const id = String(e.value)
+              setMemberId(id)
+              if (!names[id]) void loadName(id)
+            }}
           />
         ) : (
           <span className={styles.muted}>{t(`${T}.noMember`)}</span>
@@ -140,7 +154,9 @@ const RestrictionExamples = ({
                 <td>{instance.id}</td>
                 {fields.map((field) => (
                   <td key={field}>
-                    {cellText(getFieldValue(instance.mixins, field))}
+                    {cellText(
+                      getFieldValue(instance.mixins, field) ?? t(`${T}.empty`)
+                    )}
                   </td>
                 ))}
                 <td>{t(visible ? `${T}.yes` : `${T}.no`)}</td>

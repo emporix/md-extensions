@@ -50,13 +50,14 @@ const ConditionRow = ({
     `groupRestrictions-${control}-${testIdSuffix}`
   const hidden = (text: string) => <span className={styles.srOnly}>{text}</span>
 
-  // Chips splits a paste on commas only, and the input drops line breaks
+  // Chips splits a paste on commas, but a comma can be part of a value. Only
+  // line breaks and tabs cannot, and the input would drop the line breaks.
   const pasteSeveral = (event: ClipboardEvent) => {
-    const text = event.clipboardData.getData('text')
-    if (readOnly || !/[,\r\n\t]/.test(text)) return
-    event.preventDefault()
     event.stopPropagation()
-    setValues(addValues(values, text.split(',')))
+    const text = event.clipboardData.getData('text')
+    if (readOnly || !/[\r\n\t]/.test(text)) return
+    event.preventDefault()
+    setValues(addValues(values, [text]))
   }
 
   return (

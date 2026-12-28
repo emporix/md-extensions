@@ -380,6 +380,7 @@ export default {
         note: 'Only this restriction is applied, not the access rights or other groups.',
         id: 'ID',
         sees: 'Member sees it',
+        empty: 'No value',
         yes: 'Yes',
         no: 'No',
       },

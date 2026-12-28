@@ -122,7 +122,8 @@ const GroupPage = () => {
     t,
   ])
 
-  const visibleTabs = tabs.filter((tab) => !tab.disabled)
+  // Tabs scrolls to the active header whenever it gets a new list
+  const visibleTabs = useMemo(() => tabs.filter((tab) => !tab.disabled), [tabs])
 
   return (
     <FormProvider {...methods}>
@@ -145,6 +146,7 @@ const GroupPage = () => {
         />
         <EntraIdSyncBanner />
         <Tabs
+          data-testid="group-tabs"
           tabs={visibleTabs}
           activeTabId={activeTab ?? 'details'}
           onTabChange={onTabChange}

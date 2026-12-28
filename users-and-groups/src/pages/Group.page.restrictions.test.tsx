@@ -33,6 +33,7 @@ const state = vi.hoisted(() => {
       getAllGroups: vi.fn(),
       getGroupUsers: vi.fn(),
       getAllUsers: vi.fn(),
+      getUser: vi.fn(),
     },
     types: vi.fn(),
     schemas: vi.fn(),
@@ -232,9 +233,11 @@ describe('Custom instance restrictions tab', () => {
     state.api.updateGroup.mockResolvedValue(undefined)
     state.api.getAllGroups.mockResolvedValue({ values: [] })
     state.api.getGroupUsers.mockResolvedValue([{ userId: 'u1' }])
-    state.api.getAllUsers.mockResolvedValue({
-      values: [{ id: 'u1', firstName: 'Anna', lastName: 'Berg' }],
-    })
+    state.api.getUser.mockImplementation(async (id: string) =>
+      id === 'u1'
+        ? { id, firstName: 'Anna', lastName: 'Berg' }
+        : { id, firstName: 'Name', lastName: id }
+    )
     state.instances.mockResolvedValue([])
   })
 
@@ -303,7 +306,7 @@ describe('Custom instance restrictions tab', () => {
     await card()
 
     fireEvent.paste(screen.getByLabelText('Values'), {
-      clipboardData: { getData: () => '0200\n0300, 0101\t0300' },
+      clipboardData: { getData: () => '0200\n0300\r\n 0101\t0300' },
     })
 
     await screen.findByTitle('0300')
@@ -312,6 +315,31 @@ describe('Custom instance restrictions tab', () => {
     expect(payload.customInstanceRestrictions?.[0].anyOf[0].allOf[0]).toEqual({
       field: 'mixins.po.companyCode',
       in: ['0101', '0102', '0200', '0300'],
+    })
+  })
+
+  it('keeps the commas of pasted text, while a typed comma ends a value', async () => {
+    renderTab(restricted())
+    await card()
+    const input = screen.getByLabelText('Values')
+
+    fireEvent.change(input, { target: { value: 'Smith' } })
+    fireEvent.keyDown(input, { key: ',' })
+    expect(await screen.findByTitle('Smith')).toBeTruthy()
+    fireEvent.paste(input, {
+      clipboardData: { getData: () => 'A,B\nC' },
+    })
+    // without a line break the browser inserts the text itself
+    expect(
+      fireEvent.paste(input, { clipboardData: { getData: () => 'D, E' } })
+    ).toBe(true)
+    addValue('D, E')
+
+    fireEvent.click(save())
+    const payload = await sent()
+    expect(payload.customInstanceRestrictions?.[0].anyOf[0].allOf[0]).toEqual({
+      field: 'mixins.po.companyCode',
+      in: ['0101', '0102', 'Smith', 'A,B', 'C', 'D, E'],
     })
   })
 
@@ -607,7 +635,7 @@ describe('Custom instance restrictions tab', () => {
   it('checks real examples for a member on demand', async () => {
     state.instances.mockResolvedValue([
       { id: 'PO-1', mixins: { po: { companyCode: '0101' } } },
-      { id: 'PO-2', mixins: { po: { companyCode: '0300' } } },
+      { id: 'PO-2', mixins: { po: {} } },
     ])
     renderTab(restricted())
     const po = await card()
@@ -622,8 +650,45 @@ describe('Custom instance restrictions tab', () => {
     const rows = within(po).getAllByRole('row')
     expect(rows[1].textContent).toContain('PO-1')
     expect(rows[1].textContent).toContain('Yes')
-    expect(rows[2].textContent).toContain('No')
-    expect(within(po).getByText('Anna Berg')).toBeTruthy()
+    expect(rows[2].textContent).toBe('PO-2No valueNo')
+    expect(await within(po).findByText('Anna Berg')).toBeTruthy()
+  })
+
+  it('checks examples with the member ID when no name can be loaded', async () => {
+    state.instances.mockResolvedValue([
+      { id: 'PO-1', mixins: { po: { companyCode: '0101' } } },
+    ])
+    state.api.getUser.mockRejectedValue(httpError(403))
+    renderTab(restricted())
+    const po = await card()
+    fireEvent.click(
+      within(po).getByRole('button', { name: 'Check with examples' })
+    )
+    expect(await within(po).findByText('1 of 1 examples visible')).toBeTruthy()
+    expect(within(po).getByText('u1')).toBeTruthy()
+  })
+
+  it('names only the first members of a large group, and the one selected', async () => {
+    state.instances.mockResolvedValue([
+      { id: 'PO-1', mixins: { po: { companyCode: '0101' } } },
+    ])
+    state.api.getGroupUsers.mockResolvedValue(
+      Array.from({ length: 30 }, (_, i) => ({ userId: `u${i + 1}` }))
+    )
+    renderTab(restricted())
+    const po = await card()
+    fireEvent.click(
+      within(po).getByRole('button', { name: 'Check with examples' })
+    )
+    await within(po).findByText('Anna Berg')
+    expect(state.api.getAllUsers).not.toHaveBeenCalled()
+    expect(state.api.getUser).toHaveBeenCalledTimes(20)
+
+    fireEvent.click(within(po).getByText('Anna Berg'))
+    fireEvent.mouseDown(await screen.findByText('u30'))
+
+    expect(await within(po).findByText('Name u30')).toBeTruthy()
+    expect(state.api.getUser).toHaveBeenCalledTimes(21)
   })
 
   it('says when examples cannot be loaded', async () => {
@@ -793,6 +858,31 @@ describe('Custom instance restrictions tab', () => {
       e.getAttribute('data-testid')
     )
     expect(ids).toHaveLength(new Set(ids).size)
+    expect(
+      screen.getByTestId('group-tabs-tab-custom-instance-restrictions')
+        .textContent
+    ).toBe('Custom instance restrictions')
+  })
+
+  it('does not scroll back to the tabs when the page updates', async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    try {
+      renderTab(restricted())
+      await card()
+      scroll.mockClear()
+
+      // paging of the members changes the query too
+      act(() => {
+        window.location.hash =
+          '#/groups/g1?tab=custom-instance-restrictions&page=2'
+      })
+      addValue('0200')
+      await waitFor(() => expect(save().disabled).toBe(false))
+      expect(scroll).not.toHaveBeenCalled()
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    }
   })
 
   it('cannot save while the group of the link is still loading', async () => {
