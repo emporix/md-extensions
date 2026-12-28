@@ -48,7 +48,6 @@ const ConditionRow = ({
   const setValues = (next: string[]) => onChange({ field, in: next })
   const testId = (control: string) =>
     `groupRestrictions-${control}-${testIdSuffix}`
-  const hidden = (text: string) => <span className={styles.srOnly}>{text}</span>
 
   // Chips splits a paste on commas, but a comma can be part of a value. Only
   // line breaks and tabs cannot, and the input would drop the line breaks.
@@ -75,7 +74,7 @@ const ConditionRow = ({
         className={styles.field}
         data-testid={testId('fieldSelect')}
         inputId={`${id}-field`}
-        label={hidden(t(`${T}.field`))}
+        label={t(`${T}.field`)}
         filter
         disabled={readOnly}
         options={restrictionFieldRows(fields)}
@@ -100,7 +99,7 @@ const ConditionRow = ({
         className={styles.operator}
         data-testid={testId('comparisonSelect')}
         inputId={`${id}-operator`}
-        label={hidden(t(`${T}.comparison`))}
+        label={t(`${T}.comparison`)}
         disabled={readOnly}
         options={OPERATORS.map((value) => ({
           value,
@@ -118,7 +117,7 @@ const ConditionRow = ({
           <Chips
             data-testid={testId('values')}
             inputId={`${id}-values`}
-            label={hidden(t(`${T}.values`))}
+            label={t(`${T}.values`)}
             placeholder={t(`${T}.valuesPlaceholder`)}
             separator=","
             addOnBlur

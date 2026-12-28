@@ -281,7 +281,7 @@ const RestrictionCard = ({
               className={styles.copy}
               data-testid={testId('copySelect')}
               inputId={`${id}-copy`}
-              label={<span className={styles.srOnly}>{t(`${T}.copy`)}</span>}
+              label={t(`${T}.copy`)}
               placeholder={t(`${T}.copy`)}
               options={copySources.map((source) => ({
                 value: source.groupId,

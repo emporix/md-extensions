@@ -52,6 +52,32 @@ describe('useSchemaApi', () => {
     )
   })
 
+  // the API counts the schemas of every type, also with a type filter
+  it.each([
+    [3, 1],
+    [130, 2],
+  ])(
+    'reads %i schemas of a type once each in %i requests, whatever the total',
+    async (amount, requests) => {
+      const ofType = Array.from({ length: amount }, (_, i) => ({ id: `s${i}` }))
+      vi.mocked(listSchemasCall).mockImplementation(async (query) => {
+        const { pageNumber = 1, pageSize = 60 } = query ?? {}
+        return {
+          values: ofType.slice(
+            (pageNumber - 1) * pageSize,
+            pageNumber * pageSize
+          ) as never,
+          totalRecords: 200,
+        }
+      })
+
+      await expect(hooks('acme').getSchemasOfType('PO')).resolves.toEqual(
+        ofType
+      )
+      expect(listSchemasCall).toHaveBeenCalledTimes(requests)
+    }
+  )
+
   it('rejects without a tenant', async () => {
     await expect(hooks('').getSchemasOfType('PO')).rejects.toThrow('No tenant')
     expect(listSchemasCall).not.toHaveBeenCalled()

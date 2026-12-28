@@ -131,10 +131,16 @@
 .values label + div {
   min-height: 3rem;
 }
-// the labels are for screen readers only, so they take no room above the controls
-.row label {
+// the labels are for screen readers only
+.row label,
+.copy label {
   position: absolute;
+  width: 1px;
+  height: 1px;
   margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .fieldValue,
 .fieldOption {
@@ -307,12 +313,4 @@
     text-align: left;
     font-size: 0.875rem;
   }
-}
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }

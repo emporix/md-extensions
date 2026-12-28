@@ -12,8 +12,12 @@ export const useSchemaApi = () => {
         return Promise.reject(new Error('No tenant'))
       }
       return fetchAll(
-        listSchemasCall,
-        { type, pageSize: 100 },
+        async (params, options) => {
+          const { values } = await listSchemasCall({ ...params, type }, options)
+          // The API's total counts every type, so a short page is the end
+          return { values, totalRecords: values.length }
+        },
+        { pageSize: 100 },
         { tenant, retries: 2 }
       )
     },

@@ -551,6 +551,36 @@ describe('Custom instance restrictions tab', () => {
     expect((await sent()).customInstanceRestrictions).toEqual([])
   })
 
+  it('puts restrictions back in their stored order, whatever the order of Undo', async () => {
+    renderTab(
+      group({
+        customInstanceRestrictions: [
+          poRestriction,
+          { ...poRestriction, type: 'MACHINE' },
+          { ...poRestriction, type: 'MADE_UP_42' },
+        ],
+      })
+    )
+    await card()
+
+    fireEvent.click(button('Remove the restriction on PO invoice'))
+    fireEvent.click(button('Remove the restriction on Machine'))
+    const undo = () => screen.getAllByRole('button', { name: 'Undo' })
+    fireEvent.click(undo()[1])
+    fireEvent.click(undo()[0])
+
+    expect(
+      screen
+        .getAllByRole('button', { name: /^Remove the restriction on/ })
+        .map((b) => b.getAttribute('aria-label'))
+    ).toEqual([
+      'Remove the restriction on PO invoice',
+      'Remove the restriction on Machine',
+      'Remove the restriction on Made up',
+    ])
+    await waitFor(() => expect(save().disabled).toBe(true))
+  })
+
   it('does not send the field for a group that never had one', async () => {
     renderTab(group(), 'details')
     fireEvent.change(await screen.findByLabelText('Group name'), {
@@ -664,7 +694,7 @@ describe('Custom instance restrictions tab', () => {
     fireEvent.click(
       within(po).getByRole('button', { name: 'Check with examples' })
     )
-    expect(await within(po).findByText('1 of 1 examples visible')).toBeTruthy()
+    expect(await within(po).findByText('1 of 1 example visible')).toBeTruthy()
     expect(within(po).getByText('u1')).toBeTruthy()
   })
 
@@ -852,8 +882,14 @@ describe('Custom instance restrictions tab', () => {
     ).filter((control) => control.closest('section'))
     expect(controls.length).toBeGreaterThan(8)
     expect(
-      controls.filter((control) => !control.closest('[data-testid]'))
+      controls.filter(
+        // not the tabs around them, which have a test id too
+        (control) => !control.closest('[data-testid^="groupRestrictions-"]')
+      )
     ).toEqual([])
+    for (const name of ['Field', 'Comparison', 'Copy from another group']) {
+      expect(within(tab).getByRole('combobox', { name })).toBeTruthy()
+    }
     const ids = Array.from(document.querySelectorAll('[data-testid]'), (e) =>
       e.getAttribute('data-testid')
     )

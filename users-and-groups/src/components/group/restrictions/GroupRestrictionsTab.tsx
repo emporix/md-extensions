@@ -168,8 +168,11 @@ const GroupRestrictionsTab = () => {
     focus(undoId(type))
   }
   const undo = (old: CustomInstanceRestriction) => {
+    // before the first one stored after it: others may still be removed
+    const later = stored.slice(stored.indexOf(old) + 1).map((r) => r.type)
+    const index = restrictions.findIndex((r) => later.includes(r.type))
     const next = [...restrictions]
-    next.splice(stored.indexOf(old), 0, structuredClone(old))
+    next.splice(index < 0 ? next.length : index, 0, structuredClone(old))
     field.onChange(next)
     focus(cardId(old.type))
   }

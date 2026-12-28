@@ -64,6 +64,12 @@ export const getGroupRoleType = (
 }
 
 export const mapGroupToGroupForm = (group: Group): GroupFormFields => {
+  // A standard group can have all access controls of a template too; filling the
+  // templates in would turn it into a template group on the next save
+  const accessControls =
+    getGroupRoleType(group) === RoleType.TEMPLATES
+      ? (group.accessControls ?? [])
+      : []
   return {
     id: group.id || '',
     name: group.name || {},
@@ -71,14 +77,8 @@ export const mapGroupToGroupForm = (group: Group): GroupFormFields => {
       legalEntityId: group.b2b?.legalEntityId || '',
     },
     description: group.description || {},
-    dcpTemplates: mapAccessControlsToTemplates(
-      group.accessControls || [],
-      DCP_TEMPLATES
-    ),
-    oeTemplates: mapAccessControlsToTemplates(
-      group.accessControls || [],
-      OE_TEMPLATES
-    ),
+    dcpTemplates: mapAccessControlsToTemplates(accessControls, DCP_TEMPLATES),
+    oeTemplates: mapAccessControlsToTemplates(accessControls, OE_TEMPLATES),
     vendorId: group.vendorId || '',
     restrictions: group.restrictions ? [...group.restrictions] : [],
     accessControls: [...(group.accessControls || [])],

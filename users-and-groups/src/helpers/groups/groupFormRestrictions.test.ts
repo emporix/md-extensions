@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GroupUserTypes, type Group } from '../../models/Groups.model'
 import type { CustomInstanceRestriction } from '../../models/CustomInstanceRestriction.model'
+import { DCP_TEMPLATES } from '../../configs/accessControlsTemplates'
 import { removeEmptyValues } from '../utils'
 import {
   createGroupForm,
@@ -28,6 +29,22 @@ const group = (extra: Partial<Group> = {}): Group =>
 
 const payload = (stored: Group, form = mapGroupToGroupForm(stored)) =>
   removeEmptyValues(mapGroupFormToPayload(form, undefined, stored))
+
+describe('templates in the group payload', () => {
+  const accessControls = DCP_TEMPLATES[0].accessControls
+
+  it('keeps a standard group that has every access control of a template', () => {
+    const stored = group({ accessControls })
+    const form = mapGroupToGroupForm(stored)
+    expect(mapGroupFormToPayload(form, 't1', stored).templates).toEqual([])
+  })
+
+  it('keeps the template of a group that uses one', () => {
+    const stored = group({ accessControls, templates: ['t1'] })
+    const form = mapGroupToGroupForm(stored)
+    expect(mapGroupFormToPayload(form, 't1', stored).templates).toEqual(['t1'])
+  })
+})
 
 describe('restrictions in the group payload', () => {
   it('sends a loaded set as it was, with the version', () => {

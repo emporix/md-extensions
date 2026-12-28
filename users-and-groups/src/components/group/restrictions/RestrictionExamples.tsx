@@ -112,7 +112,7 @@ const RestrictionExamples = ({
         <strong>
           {t(`${T}.count`, {
             visible: rows.filter((row) => row.visible).length,
-            total: rows.length,
+            count: rows.length,
           })}
         </strong>
         {memberIds.length > 0 ? (
