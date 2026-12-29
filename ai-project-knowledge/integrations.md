@@ -17,7 +17,7 @@ Firebase Hosting deploy and preview workflows under `.github/workflows/*firebase
 
 Screens that only check permissions call `getAccessControlsTemplates` and `getScopesForUser` (`*/src/context/PermissionsProvider.tsx` in orders, returns, brands, labels, status-codes, coupons, companies, categories, classifications, and quotes). `products/src/context/PermissionsProvider.tsx` also loads tenant access controls and templates, and renders its children only after the load. `hooks/api/iam.ts` in those ten also imports user, group, scope, and access-control mutators. No file outside that hook imports `useIamApi` except `PermissionsProvider`, so those mutators have no caller outside the hook.
 
-`customer-groups` and `users-and-groups` do call IAM from group and user screens (`GroupsTable`, `UsersTable`, `Group.provider`, `GroupPageActions`, `GroupMembers`, `GroupAddMembersDialog`, `User.page`, `UserAccessForm`). Wrapped calls cover groups, users, membership, scopes, and access controls. Paths unknown.
+`customer-groups` and `users-and-groups` do call IAM from group and user screens (`GroupsTable`, `UsersTable`, `Group.provider`, `GroupPageActions`, `GroupMembers`, `GroupAddMembersDialog`, `User.page`). Wrapped calls cover groups, users, membership, scopes, and access controls. Paths unknown.
 
 All thirteen (`brands`, `categories`, `classifications`, `companies`, `coupons`, `customer-groups`, `labels`, `orders`, `products`, `quotes`, `returns`, `status-codes`, `users-and-groups`) also call:
 
