@@ -6,6 +6,7 @@ import type { CustomEntity } from '@emporix/api-calls/next'
 import { GroupFormFields } from '../../../helpers/groups/groupForm.helpers'
 import {
   isBuiltInGroupCode,
+  groupScopes,
   isEditableRestriction,
   newRestriction,
   typeAccess,
@@ -46,8 +47,12 @@ const GroupRestrictionsTab = () => {
     name: 'customInstanceRestrictions',
     control,
   })
-  const accessControls = useWatch({ control, name: 'accessControls' })
-  const { hasPermission, tenantAccessControls } = usePermissions()
+  const [accessControls, dcpTemplates, oeTemplates, siteRestrictions] =
+    useWatch({
+      control,
+      name: ['accessControls', 'dcpTemplates', 'oeTemplates', 'restrictions'],
+    })
+  const { hasPermission, tenantAccessControls, templates } = usePermissions()
   const { getAllCustomEntities } = useCustomEntitiesApi()
   const { getAllGroups } = useIamApi()
   const { getUiLangValue } = useLocalizedValue()
@@ -123,12 +128,22 @@ const GroupRestrictionsTab = () => {
     return name && Object.keys(name).length > 0 ? getUiLangValue(name) : type
   }
 
-  const assigned = new Set(accessControls ?? [])
-  const scopes = tenantAccessControls
-    .filter((ac) => assigned.has(ac.id))
-    .flatMap((ac) => ac.scopes ?? [])
+  // what Save will send: a template only while the form has one selected
+  const usesTemplates = !!(dcpTemplates?.length || oeTemplates?.length)
+  const savedTemplates = templates[0] ? [templates[0].id] : group.templates
+  const scopes = groupScopes(
+    {
+      accessControls: accessControls ?? [],
+      templates: usesTemplates ? savedTemplates : [],
+      restrictions: siteRestrictions,
+    },
+    tenantAccessControls,
+    templates
+  )
   const accessTo = (type: string): TypeAccess | undefined =>
-    tenantAccessControls.length > 0 ? typeAccess(scopes, type) : undefined
+    scopes && tenantAccessControls.length > 0
+      ? typeAccess(scopes, type)
+      : undefined
 
   const copySources = (type: string) =>
     otherGroups

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  ConfirmBox,
   PrimaryButton,
   SecondaryButton,
   Tabs,
@@ -31,12 +32,19 @@ import { listPath, userDetailPath } from '../constants/paths'
 import EntityChangelogTab from '../components/auditLog/EntityChangelogTab'
 import EntraIdSyncBanner from '../components/shared/EntraIdSyncBanner'
 import { useEntraIdGroupsSync } from '../hooks/useEntraIdGroupsSync'
+import { useCustomInstanceRestrictionsToggle } from '../hooks/useCustomInstanceRestrictionsToggle'
+import {
+  useRestrictionCheck,
+  type LoadedGroups,
+} from '../hooks/useRestrictionCheck'
+import type { RestrictionConflict } from '../helpers/groups/restrictions.helpers'
+import RestrictionConflictList from '../components/group/restrictions/RestrictionConflictList'
 import styles from './UserPage.module.scss'
 
 const UserPage = () => {
   const { t } = useTranslation()
   const { blockPanel } = useUIBlocker()
-  const { getUser, createUser, updateUser } = useIamApi()
+  const { getUser, createUser, updateUser, getAllGroups } = useIamApi()
   const methods = useForm<UserFormFields>({ defaultValues: createUserForm() })
   const { handleSubmit, formState, reset } = methods
   const { showSuccess, showError } = useToast()
@@ -58,6 +66,42 @@ const UserPage = () => {
   const { userId } = useParams()
   const [user, setUser] = useState<User>()
   const canSaveUser = canManage && (!!userId || !areManualMutationsRestricted)
+  const [groups, setGroups] = useState<LoadedGroups>('loading')
+  const restrictionCheck = useRestrictionCheck(groups)
+  /** A save that waits for the answer to the restriction warning. */
+  const [pendingSave, setPendingSave] = useState<{
+    data: UserFormFields
+    conflicts: RestrictionConflict[]
+  }>()
+  const checksRestrictions = useCustomInstanceRestrictionsToggle()
+  const isAccessOpen = activeTab === 'access'
+
+  // Opening the Access tab loads the groups, also after a failure. The
+  // restriction check needs them once on every other tab.
+  useEffect(() => {
+    if (!isAccessOpen && !(checksRestrictions && groups === 'loading')) return
+    let active = true
+    void loadGroups(() => active)
+    return () => {
+      active = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the tab or the toggle changes
+  }, [isAccessOpen, checksRestrictions])
+
+  const loadGroups = async (isCurrent: () => boolean) => {
+    try {
+      const loaded = await getAllGroups()
+      if (isCurrent()) setGroups(loaded.values)
+    } catch (e: unknown) {
+      console.error(e)
+      if (!isCurrent()) return
+      setGroups('failed')
+      showError(
+        t('usersAndGroups.users.toasts.fetchGroups.error'),
+        getApiErrorDetails(e)
+      )
+    }
+  }
 
   useEffect(() => {
     if (!userId) return
@@ -116,6 +160,24 @@ const UserPage = () => {
     }
   }
 
+  const submit = user ? submitEditUser : submitCreateUser
+
+  const confirmRestrictions = async (data: UserFormFields) => {
+    // The form's defaults are what is stored: reset() follows each save
+    const conflicts =
+      (restrictionCheck.status === 'ready' && !areManualMutationsRestricted
+        ? restrictionCheck.conflicts(
+            data.groupIds,
+            formState.defaultValues?.groupIds as string[] | undefined
+          )
+        : undefined) ?? []
+    if (conflicts.length > 0) {
+      setPendingSave({ data, conflicts })
+      return
+    }
+    await submit(data)
+  }
+
   const subtitle = useMemo(() => {
     const firstName = user?.firstName ?? ''
     const lastName = user?.lastName ?? ''
@@ -138,7 +200,7 @@ const UserPage = () => {
         label: t('usersAndGroups.users.tabs.access'),
         content: (
           <SectionBox>
-            <UserAccessForm />
+            <UserAccessForm groups={groups} />
           </SectionBox>
         ),
       },
@@ -163,7 +225,7 @@ const UserPage = () => {
         ) : null,
       },
     ]
-  }, [activeTab, canViewAuditLog, t, userId])
+  }, [activeTab, canViewAuditLog, groups, t, userId])
 
   return (
     <FormProvider {...methods}>
@@ -184,12 +246,32 @@ const UserPage = () => {
               disabled={
                 !formState.isValid || !formState.isDirty || !canSaveUser
               }
-              onClick={handleSubmit(user ? submitEditUser : submitCreateUser)}
+              onClick={handleSubmit(confirmRestrictions)}
             >
               {t('global.save')}
             </PrimaryButton>
           </div>
         }
+      />
+      <ConfirmBox
+        data-testid="user-restrictionDialog"
+        visible={!!pendingSave}
+        title={t('usersAndGroups.groups.restrictions.conflicts.title')}
+        message={
+          <RestrictionConflictList
+            items={[{ conflicts: pendingSave?.conflicts ?? [] }]}
+          />
+        }
+        acceptLabel={t(
+          'usersAndGroups.groups.restrictions.conflicts.saveAnyway'
+        )}
+        rejectLabel={t('global.cancel')}
+        onAccept={() => {
+          if (!pendingSave) return
+          setPendingSave(undefined)
+          void submit(pendingSave.data)
+        }}
+        onReject={() => setPendingSave(undefined)}
       />
       <EntraIdSyncBanner />
       <Tabs

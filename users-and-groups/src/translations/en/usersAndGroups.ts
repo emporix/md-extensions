@@ -279,12 +279,12 @@ export default {
       add: '+ Add restriction',
       emptyTitle: 'No restrictions yet',
       emptyText:
-        'Members see every custom instance of the types this group can access, unless another of their groups restricts them.',
+        'Without a restriction here, members get the access of this group in full, even if another of their groups is restricted.',
       searchNote:
         'Search may show nothing for a newly used field until it is indexed.',
       auditNote:
         'People who can read the audit log still see changes to all documents.',
-      hint: 'Upper and lower case make no difference. A member of several groups with restrictions sees what any of those groups allows.',
+      hint: 'Upper and lower case make no difference. A restriction counts only if every group that gives a member the same access is restricted. Several restrictions add up.',
       picker: {
         title: 'Choose a custom instance type',
         search: 'Search by name or ID',
@@ -319,7 +319,29 @@ export default {
         unknown: 'unknown',
       },
       noAccess:
-        'This group gives no access to this type. The restriction still applies to members who get access from another group.',
+        'This group gives no access to this type, so this restriction has no effect.',
+      conflicts: {
+        title: 'Some restrictions will not apply',
+        read_one:
+          'The restriction of {{restricted}} on {{type}} won’t limit viewing, because {{groups}} gives access without a restriction.',
+        read_other:
+          'The restriction of {{restricted}} on {{type}} won’t limit viewing, because {{groups}} give access without a restriction.',
+        manage_one:
+          'The restriction of {{restricted}} on {{type}} won’t limit editing, because {{groups}} gives access without a restriction.',
+        manage_other:
+          'The restriction of {{restricted}} on {{type}} won’t limit editing, because {{groups}} give access without a restriction.',
+        both_one:
+          'The restriction of {{restricted}} on {{type}} won’t limit viewing or editing, because {{groups}} gives access without a restriction.',
+        both_other:
+          'The restriction of {{restricted}} on {{type}} won’t limit viewing or editing, because {{groups}} give access without a restriction.',
+        unavailable:
+          'We could not check whether the group restrictions will apply. You can still save.',
+        unavailableAdd:
+          'We could not check whether the group restrictions will apply. You can still add members.',
+        unreadUsers: 'Restrictions could not be checked for these users',
+        saveAnyway: 'Save anyway',
+        addAnyway: 'Add anyway',
+      },
       remove: 'Remove',
       removeLabel: 'Remove the restriction on {{type}}',
       removed:

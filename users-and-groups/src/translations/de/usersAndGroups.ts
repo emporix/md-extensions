@@ -271,12 +271,12 @@ export default {
       add: '+ Einschränkung hinzufügen',
       emptyTitle: 'Noch keine Einschränkungen',
       emptyText:
-        'Mitglieder sehen alle Custom Instances der Typen, auf die diese Gruppe zugreifen kann, sofern keine andere ihrer Gruppen sie einschränkt.',
+        'Ohne Einschränkung hier erhalten Mitglieder den vollen Zugriff dieser Gruppe, auch wenn eine andere ihrer Gruppen eingeschränkt ist.',
       searchNote:
         'Die Suche findet bei einem neu verwendeten Feld möglicherweise nichts, bis es indexiert ist.',
       auditNote:
         'Wer das Audit-Protokoll lesen darf, sieht weiterhin die Änderungen an allen Dokumenten.',
-      hint: 'Groß- und Kleinschreibung spielt keine Rolle. Ein Mitglied mehrerer Gruppen mit Einschränkungen sieht alles, was eine dieser Gruppen erlaubt.',
+      hint: 'Groß- und Kleinschreibung spielt keine Rolle. Eine Einschränkung zählt nur, wenn jede Gruppe, die einem Mitglied denselben Zugriff gibt, eingeschränkt ist. Mehrere Einschränkungen ergänzen sich.',
       picker: {
         title: 'Custom-Instance-Typ wählen',
         search: 'Nach Name oder ID suchen',
@@ -313,7 +313,30 @@ export default {
         unknown: 'unbekannt',
       },
       noAccess:
-        'Diese Gruppe gewährt keinen Zugriff auf diesen Typ. Die Einschränkung gilt trotzdem für Mitglieder, die den Zugriff über eine andere Gruppe erhalten.',
+        'Diese Gruppe gewährt keinen Zugriff auf diesen Typ, daher hat diese Einschränkung keine Wirkung.',
+      conflicts: {
+        title: 'Einige Einschränkungen greifen nicht',
+        read_one:
+          'Die Einschränkung von {{restricted}} für {{type}} begrenzt das Ansehen nicht, weil {{groups}} Zugriff ohne Einschränkung gewährt.',
+        read_other:
+          'Die Einschränkung von {{restricted}} für {{type}} begrenzt das Ansehen nicht, weil {{groups}} Zugriff ohne Einschränkung gewähren.',
+        manage_one:
+          'Die Einschränkung von {{restricted}} für {{type}} begrenzt das Bearbeiten nicht, weil {{groups}} Zugriff ohne Einschränkung gewährt.',
+        manage_other:
+          'Die Einschränkung von {{restricted}} für {{type}} begrenzt das Bearbeiten nicht, weil {{groups}} Zugriff ohne Einschränkung gewähren.',
+        both_one:
+          'Die Einschränkung von {{restricted}} für {{type}} begrenzt weder das Ansehen noch das Bearbeiten, weil {{groups}} Zugriff ohne Einschränkung gewährt.',
+        both_other:
+          'Die Einschränkung von {{restricted}} für {{type}} begrenzt weder das Ansehen noch das Bearbeiten, weil {{groups}} Zugriff ohne Einschränkung gewähren.',
+        unavailable:
+          'Ob die Gruppeneinschränkungen greifen, konnte nicht geprüft werden. Sie können trotzdem speichern.',
+        unavailableAdd:
+          'Ob die Gruppeneinschränkungen greifen, konnte nicht geprüft werden. Sie können trotzdem Mitglieder hinzufügen.',
+        unreadUsers:
+          'Die Einschränkungen konnten für diese Benutzer nicht geprüft werden',
+        saveAnyway: 'Trotzdem speichern',
+        addAnyway: 'Trotzdem hinzufügen',
+      },
       remove: 'Entfernen',
       removeLabel: 'Einschränkung für {{type}} entfernen',
       removed:
