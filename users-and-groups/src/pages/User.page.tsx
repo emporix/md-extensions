@@ -74,6 +74,9 @@ const UserPage = () => {
     conflicts: RestrictionConflict[]
   }>()
   const checksRestrictions = useCustomInstanceRestrictionsToggle()
+  // Groups that Entra ID manages are not checked on save. A failed request ends the wait.
+  const isCheckLoading =
+    checksRestrictions && !areManualMutationsRestricted && groups === 'loading'
   const isAccessOpen = activeTab === 'access'
 
   // Opening the Access tab loads the groups, also after a failure. The
@@ -244,7 +247,10 @@ const UserPage = () => {
             </SecondaryButton>
             <PrimaryButton
               disabled={
-                !formState.isValid || !formState.isDirty || !canSaveUser
+                !formState.isValid ||
+                !formState.isDirty ||
+                !canSaveUser ||
+                isCheckLoading
               }
               onClick={handleSubmit(confirmRestrictions)}
             >

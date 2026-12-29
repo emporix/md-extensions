@@ -368,6 +368,29 @@ describe('Restriction warning on the user page', () => {
     expect(screen.queryByText(UNCHECKED)).toBeNull()
   })
 
+  it('cannot save before the groups are loaded', async () => {
+    let loaded: (response: { values: typeof GROUPS }) => void = vi.fn()
+    state.api.getAllGroups.mockReturnValue(
+      new Promise((resolve) => (loaded = resolve))
+    )
+    renderPage('details')
+    await waitFor(() =>
+      expect(screen.getByLabelText('First name')).toHaveProperty(
+        'value',
+        'Anna'
+      )
+    )
+    rename('Anne')
+    // only the missing groups hold the save back
+    const discard = screen.getByRole('button', { name: 'Discard' })
+    await waitFor(() => expect(discard).toHaveProperty('disabled', false))
+    expect(save().disabled).toBe(true)
+
+    await act(async () => loaded({ values: GROUPS }))
+    await clickSave()
+    await waitFor(() => expect(state.api.updateUser).toHaveBeenCalledTimes(1))
+  })
+
   it('says when the groups cannot be loaded, and still saves', async () => {
     state.api.getAllGroups.mockRejectedValue(new Error('no'))
     renderPage()
