@@ -33,7 +33,6 @@ import { GroupUserTypes, type Group } from '../../models/Groups.model'
 import { usePermissions } from '../../context/PermissionsProvider'
 import styles from './GroupPageActions.module.scss'
 import { useEntraIdGroupsSync } from '../../hooks/useEntraIdGroupsSync'
-import { useCustomInstanceRestrictionsToggle } from '../../hooks/useCustomInstanceRestrictionsToggle'
 
 interface Props {
   activeTab: string | undefined
@@ -64,14 +63,12 @@ const GroupPageActions = (props: Props) => {
   const { groupId } = useParams()
   const { activeRoleType, resetRoleType } = useGroupRole()
   const { group, syncGroup, groupType } = useGroupData()
-  const showsRestrictions = useCustomInstanceRestrictionsToggle()
   // react-hook-form skips the rules of fields whose tab is not mounted, so
   // what Save needs is checked on the values
   const isComplete =
     Object.values(name ?? {}).some((value) => value?.trim()) &&
     (activeRoleType !== RoleType.VENDOR || !!vendorId) &&
-    // Nobody could fix them on a hidden tab
-    !(showsRestrictions && hasRestrictionIssues(restrictions ?? [])) &&
+    !hasRestrictionIssues(restrictions ?? []) &&
     (!groupId || !!group)
   const canSave =
     isValid &&
@@ -167,8 +164,6 @@ const GroupPageActions = (props: Props) => {
           return
         }
         const payload = mapGroupFormToPayload(data, templateId, group)
-        // IAM keeps the stored restrictions when the field is missing
-        if (!showsRestrictions) delete payload.customInstanceRestrictions
         const filteredData = removeEmptyValues(payload)
         await makeCall(
           () => updateGroup(filteredData, group.id, groupType),
@@ -195,7 +190,6 @@ const GroupPageActions = (props: Props) => {
       onOutdated,
       templates,
       groupType,
-      showsRestrictions,
       updateGroup,
       blockPanel,
       syncGroup,

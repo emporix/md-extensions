@@ -27,7 +27,6 @@ const state = vi.hoisted(() => {
       listeners.forEach((listener) => listener())
     },
     canManage: true,
-    toggles: [] as string[],
     api: {
       updateGroup: vi.fn(),
       createGroup: vi.fn(),
@@ -71,11 +70,6 @@ vi.mock('../context/PermissionsProvider', () => ({
     accessControlsForCustomer: [],
     templates: [],
     syncUserAccessControls: vi.fn(),
-  }),
-}))
-vi.mock('../context/FeatureTogglesProvider', () => ({
-  useFeatureToggles: () => ({
-    isToggleValid: (code: string) => state.toggles.includes(code),
   }),
 }))
 vi.mock('../hooks/api/iam', () => ({ useIamApi: () => state.api }))
@@ -166,18 +160,16 @@ const group = (extra: Partial<Group> = {}): Group =>
 
 const restricted = () => group({ customInstanceRestrictions: [poRestriction] })
 
-const routes = () => (
-  <HashRouter>
-    <Routes>
-      <Route path="/groups/:groupId" element={<GroupPage />} />
-    </Routes>
-  </HashRouter>
-)
-
 const renderTab = (stored: Group, tab = 'custom-instance-restrictions') => {
   state.group = stored
   window.location.hash = `#/groups/g1?tab=${tab}`
-  return render(routes())
+  return render(
+    <HashRouter>
+      <Routes>
+        <Route path="/groups/:groupId" element={<GroupPage />} />
+      </Routes>
+    </HashRouter>
+  )
 }
 
 const button = (name: string | RegExp) =>
@@ -207,7 +199,6 @@ describe('Custom instance restrictions tab', () => {
     vi.clearAllMocks()
     state.reloaded = undefined
     state.canManage = true
-    state.toggles = ['CUSTOM_INSTANCE_RESTRICTIONS']
     state.accessControls = [
       {
         id: 'ac1',
@@ -284,53 +275,6 @@ describe('Custom instance restrictions tab', () => {
       field: 'mixins.po.companyCode',
       in: ['0101', '0102', '0200'],
     })
-  })
-
-  it('is not there without the feature toggle, also when opened by link', async () => {
-    state.toggles = ['SOME_OTHER_TOGGLE']
-    renderTab(restricted())
-
-    expect(await screen.findByLabelText('Group name')).toBeTruthy()
-    expect(button('Details').parentElement?.textContent).toBe(
-      'DetailsMembersAudit Log'
-    )
-    expect(document.body.textContent).not.toMatch(/restriction/i)
-    expect(state.types).not.toHaveBeenCalled()
-    expect(state.schemas).not.toHaveBeenCalled()
-  })
-
-  it('opens from a link once the toggles are loaded', async () => {
-    state.toggles = []
-    const page = renderTab(restricted())
-    expect(await screen.findByLabelText('Group name')).toBeTruthy()
-
-    state.toggles = ['CUSTOM_INSTANCE_RESTRICTIONS']
-    page.rerender(routes())
-    expect(within(await card()).getByTitle('0101')).toBeTruthy()
-  })
-
-  it('leaves stored restrictions alone while the feature toggle is off', async () => {
-    state.toggles = []
-    // Incomplete, so Save would be off on the visible tab
-    const incomplete = {
-      type: 'MACHINE',
-      anyOf: [{ allOf: [{ field: 'mixins.po.companyCode', in: [] }] }],
-    }
-    renderTab(
-      group({
-        customInstanceRestrictions: [poRestriction, incomplete],
-      }),
-      'details'
-    )
-    fireEvent.change(await screen.findByLabelText('Group name'), {
-      target: { value: 'Renamed' },
-    })
-    await waitFor(() => expect(save().disabled).toBe(false))
-    fireEvent.click(save())
-
-    const payload = await sent()
-    expect(payload.name).toEqual({ en: 'Renamed' })
-    expect(payload).not.toHaveProperty('customInstanceRestrictions')
   })
 
   it('shows what the server stored after saving', async () => {
