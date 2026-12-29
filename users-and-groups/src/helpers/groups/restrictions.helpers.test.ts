@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import type { CustomInstanceRestriction } from '../../models/CustomInstanceRestriction.model'
+import type { Group, Template } from '../../models/Groups.model'
+import type { AccessControl } from '../../models/Permissions.model'
 import sharedCases from './restriction-cases.json'
 import {
   addValues,
   conditionIssue,
+  groupScopes,
   hasRestrictionIssues,
   isBuiltInGroupCode,
   isEditableRestriction,
   isValidFieldPath,
   isValidTypeId,
   matchesRestriction,
+  restrictionConflicts,
   restrictionIssue,
   typeAccess,
 } from './restrictions.helpers'
@@ -177,5 +181,125 @@ describe('access the group gives to a type', () => {
     [[], 'none'],
   ])('%o gives %s', (scopes, access) => {
     expect(typeAccess(scopes, 'PO')).toBe(access)
+  })
+})
+
+const acs = [
+  { id: 'view', scopes: ['custom.po_read'] },
+  { id: 'edit', scopes: ['custom.po_manage'] },
+  { id: 'aware', scopes: ['custom.po_read'], restrictionAware: true },
+] as AccessControl[]
+const templates = [{ id: 't1', accessControls: ['edit'] }] as Template[]
+
+describe('the scopes of a group', () => {
+  it('include those of its templates', () => {
+    expect(
+      groupScopes(
+        { accessControls: ['view'], templates: ['t1'] },
+        acs,
+        templates
+      )
+    ).toEqual(new Set(['custom.po_read', 'custom.po_manage']))
+  })
+
+  it('are unknown while a template is not loaded', () => {
+    expect(
+      groupScopes({ accessControls: [], templates: ['t2'] }, acs, templates)
+    ).toBeUndefined()
+  })
+
+  it('leave out what a site restriction of the group changes', () => {
+    // IAM changes the scope also when a second access control gives it
+    expect(
+      groupScopes(
+        {
+          accessControls: ['aware', 'view'],
+          templates: [],
+          restrictions: ['DE'],
+        },
+        acs,
+        templates
+      )
+    ).toEqual(new Set())
+  })
+})
+
+describe('restrictions that another group makes ineffective', () => {
+  const group = (id: string, scopes: string[], restricted?: string) => ({
+    scopes,
+    group: {
+      id,
+      customInstanceRestrictions: restricted
+        ? [{ type: restricted, anyOf: [] }]
+        : undefined,
+    } as unknown as Group,
+  })
+  const conflicts = (...list: Array<ReturnType<typeof group>>) =>
+    restrictionConflicts(
+      list.map((entry) => entry.group),
+      (g) => new Set(list.find((entry) => entry.group === g)?.scopes)
+    ).map(
+      (c) =>
+        `${c.restricted.id} ${c.type} ${c.action} ${c.open.map((g) => g.id)}`
+    )
+  const full = ['custom.po_read', 'custom.po_manage']
+  const buyers = group('buyers', full, 'PO')
+
+  it.each([
+    ['views everything', ['custom.po_read'], ['read']],
+    ['views and edits everything', full, ['read', 'manage']],
+    ['holds the right for all types', ['schema.custominstance_read'], ['read']],
+    // editing stays limited to what the user sees
+    ['edits without viewing', ['custom.po_manage'], []],
+    ['has only own rights', ['custom.po_read_own'], []],
+    ['concerns another type', ['custom.po_x_read'], []],
+    ['concerns a similar name', ['custom.po_manage_read'], []],
+  ])('when the other group %s', (_, scopes, actions) => {
+    expect(conflicts(buyers, group('other', scopes))).toEqual(
+      actions.map((action) => `buyers PO ${action} other`)
+    )
+  })
+
+  it('reports nothing when every group with the right is restricted', () => {
+    expect(conflicts(buyers, group('sellers', full, 'PO'))).toEqual([])
+  })
+
+  it('warns about editing when others may view more than the group allows', () => {
+    expect(
+      conflicts(
+        buyers,
+        group('sellers', ['custom.po_read'], 'PO'),
+        group('editors', ['custom.po_manage'])
+      )
+    ).toEqual(['buyers PO manage editors', 'sellers PO manage editors'])
+  })
+
+  it('takes own rights to view as the limit when no group has the full one', () => {
+    expect(
+      conflicts(
+        group('buyers', ['custom.po_read_own', 'custom.po_manage'], 'PO'),
+        group('editors', ['custom.po_manage'])
+      )
+    ).toEqual([])
+  })
+
+  it('reports a restricted group that gives no access itself', () => {
+    expect(
+      conflicts(group('buyers', [], 'PO'), group('ce', ['custom.po_read']))
+    ).toEqual(['buyers PO read ce'])
+  })
+
+  it('judges similar type names apart', () => {
+    expect(
+      conflicts(
+        group(
+          'buyers',
+          ['custom.po_manage_read', 'custom.po_manage_manage'],
+          'PO_MANAGE'
+        ),
+        // custom.po_manage is the right to edit PO
+        group('other', full)
+      )
+    ).toEqual([])
   })
 })

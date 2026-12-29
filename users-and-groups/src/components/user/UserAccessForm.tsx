@@ -1,53 +1,44 @@
-import { useEffect, useState } from 'react'
 import FormGridRow from '../../components/shared/FormGridRow'
-import { Controller, useFormContext } from 'react-hook-form'
+import { Controller, useFormContext, useWatch } from 'react-hook-form'
 import FormGrid from '../../components/shared/FormGrid'
 import { useTranslation } from 'react-i18next'
-import { Group } from '../../models/Groups.model'
-import { getApiErrorDetails } from '../../helpers/api'
-import { useIamApi } from '../../hooks/api/iam'
 import { useLocalizedValue } from '../../hooks/useLocalizedValue'
 import { useParams } from 'react-router'
 import { formatDateWithTime } from '../../helpers/date'
-import { Dropdown, InputText, useToast } from '@emporix/component-library'
+import { Dropdown, InputText, Message } from '@emporix/component-library'
 import { UserFormFields } from '../../helpers/users/users.helpers'
 import { usePermissions } from '../../context/PermissionsProvider'
 import { EmployeeDomains } from '../../configs/accessControls'
 import { useEntraIdGroupsSync } from '../../hooks/useEntraIdGroupsSync'
+import {
+  useRestrictionCheck,
+  type LoadedGroups,
+} from '../../hooks/useRestrictionCheck'
+import RestrictionConflictList from '../group/restrictions/RestrictionConflictList'
 import styles from './UserAccessForm.module.scss'
 
-const UserAccessForm = () => {
+interface Props {
+  groups: LoadedGroups
+}
+
+const UserAccessForm = ({ groups: loadedGroups }: Props) => {
   const { t } = useTranslation()
   const { control } = useFormContext<UserFormFields>()
-  const { getAllGroups } = useIamApi()
   const { getContentLangValue } = useLocalizedValue()
-  const { showError } = useToast()
   const { hasPermission } = usePermissions()
   const canManage = hasPermission(EmployeeDomains.USERS_AND_GROUPS_MANAGER)
   const { areManualMutationsRestricted } = useEntraIdGroupsSync()
   const canAssignGroups = canManage && !areManualMutationsRestricted
 
   const { userId } = useParams()
-  const [groups, setGroups] = useState<Group[]>([])
-
-  useEffect(() => {
-    ;(async () => {
-      await loadGroups()
-    })()
-  }, [])
-
-  const loadGroups = async () => {
-    try {
-      const groups = await getAllGroups()
-      setGroups(groups.values)
-    } catch (e: unknown) {
-      console.error(e)
-      showError(
-        t('usersAndGroups.users.toasts.fetchGroups.error'),
-        getApiErrorDetails(e)
-      )
-    }
-  }
+  const groups = Array.isArray(loadedGroups) ? loadedGroups : []
+  const groupIds = useWatch({ control, name: 'groupIds' })
+  const check = useRestrictionCheck(loadedGroups)
+  const found =
+    check.status === 'ready' ? check.conflicts(groupIds ?? []) : undefined
+  const conflicts = found ?? []
+  const unchecked =
+    check.status === 'unavailable' || (check.status === 'ready' && !found)
 
   return (
     <FormGrid>
@@ -68,7 +59,7 @@ const UserAccessForm = () => {
                 field.onChange(e.value)
               }}
               options={groups
-                ?.map((g) => ({
+                .map((g) => ({
                   label: getContentLangValue(g.name),
                   value: g.id,
                 }))
@@ -79,6 +70,22 @@ const UserAccessForm = () => {
           )}
         />
       </FormGridRow>
+
+      {(conflicts.length > 0 || unchecked) && (
+        <FormGridRow>
+          <Message
+            data-testid="userAccess-restrictionMessage"
+            className={styles.restrictionNote}
+            severity="warn"
+          >
+            {unchecked ? (
+              t('usersAndGroups.groups.restrictions.conflicts.unavailable')
+            ) : (
+              <RestrictionConflictList items={[{ conflicts }]} />
+            )}
+          </Message>
+        </FormGridRow>
+      )}
 
       {userId && (
         <FormGridRow>

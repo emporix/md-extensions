@@ -12,6 +12,7 @@ import { HashRouter, Route, Routes } from 'react-router'
 import { useSyncExternalStore } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../translations/i18n'
+import { DCP_TEMPLATES } from '../configs/accessControlsTemplates'
 import { GroupUserTypes, type Group } from '../models/Groups.model'
 import type { CustomInstanceRestriction } from '../models/CustomInstanceRestriction.model'
 import GroupPage from './Group.page'
@@ -38,7 +39,12 @@ const state = vi.hoisted(() => {
     types: vi.fn(),
     schemas: vi.fn(),
     instances: vi.fn(),
-    accessControls: [] as Array<{ id: string; scopes: string[] }>,
+    accessControls: [] as Array<{
+      id: string
+      scopes: string[]
+      restrictionAware?: boolean
+    }>,
+    templates: [] as Array<{ id: string; accessControls: string[] }>,
     showError: vi.fn(),
   }
 })
@@ -68,7 +74,7 @@ vi.mock('../context/PermissionsProvider', () => ({
     accessControlsForVendor: [],
     accessControlsForEmployee: [],
     accessControlsForCustomer: [],
-    templates: [],
+    templates: state.templates,
     syncUserAccessControls: vi.fn(),
   }),
 }))
@@ -107,23 +113,45 @@ vi.mock('../components/group/GroupAddMembersDialog', () => ({
 vi.mock('../components/auditLog/EntityChangelogTab', () => ({
   default: () => null,
 }))
-// Only the required name of the details tab: it seeds nothing, the page does.
+// Only the required name of the details tab and buttons for role and site
+// changes: it seeds nothing, the page does.
 vi.mock('../components/group/GroupDetails', async () => {
   const { Controller, useFormContext } = await import('react-hook-form')
   const Details = () => {
-    const { control } = useFormContext()
+    const { control, setValue } = useFormContext()
+    const change = (values: Record<string, unknown>) =>
+      Object.entries(values).forEach(([name, value]) =>
+        setValue(name, value, { shouldDirty: true })
+      )
     return (
-      <Controller
-        name="name"
-        control={control}
-        render={({ field }) => (
-          <input
-            aria-label="Group name"
-            value={field.value?.en ?? ''}
-            onChange={(e) => field.onChange({ en: e.target.value })}
-          />
-        )}
-      />
+      <>
+        <Controller
+          name="name"
+          control={control}
+          render={({ field }) => (
+            <input
+              aria-label="Group name"
+              value={field.value?.en ?? ''}
+              onChange={(e) => field.onChange({ en: e.target.value })}
+            />
+          )}
+        />
+        <button
+          type="button"
+          onClick={() => change({ accessControls: [], dcpTemplates: [] })}
+        >
+          Leave the template role
+        </button>
+        <button
+          type="button"
+          onClick={() => change({ dcpTemplates: [{ id: 'any' }] })}
+        >
+          Pick a template
+        </button>
+        <button type="button" onClick={() => change({ restrictions: ['DE'] })}>
+          Limit to a site
+        </button>
+      </>
     )
   }
   return { default: Details }
@@ -190,6 +218,21 @@ const sent = async () => {
   return state.api.updateGroup.mock.calls[0][0] as Partial<Group>
 }
 
+/** Changes the form on the Details tab and comes back. */
+const changeDetails = async (change: string) => {
+  await card()
+  fireEvent.click(button('Details'))
+  fireEvent.click(button(change))
+  fireEvent.click(button('Custom instance restrictions'))
+}
+
+const templateGroup = () =>
+  group({
+    accessControls: [...DCP_TEMPLATES[0].accessControls],
+    templates: ['t1'],
+    customInstanceRestrictions: [poRestriction],
+  })
+
 const httpError = (status: number, data: object = {}) => ({
   response: { status, data },
 })
@@ -199,6 +242,7 @@ describe('Custom instance restrictions tab', () => {
     vi.clearAllMocks()
     state.reloaded = undefined
     state.canManage = true
+    state.templates = []
     state.accessControls = [
       {
         id: 'ac1',
@@ -275,6 +319,60 @@ describe('Custom instance restrictions tab', () => {
       field: 'mixins.po.companyCode',
       in: ['0101', '0102', '0200'],
     })
+  })
+
+  it('counts the rights a template gives', async () => {
+    state.templates = [{ id: 't1', accessControls: ['ac1'] }]
+    renderTab(templateGroup())
+
+    expect(within(await card()).getByText(/read and edit/i)).toBeTruthy()
+  })
+
+  it('drops the template rights once the form leaves the template role', async () => {
+    state.templates = [{ id: 't1', accessControls: ['ac1'] }]
+    renderTab(templateGroup())
+    await changeDetails('Leave the template role')
+
+    expect((await card()).textContent).toContain('This group gives no access')
+  })
+
+  it('counts the template rights the form will save', async () => {
+    state.templates = [{ id: 't1', accessControls: ['ac1'] }]
+    renderTab(
+      group({
+        accessControls: [],
+        customInstanceRestrictions: [poRestriction],
+      })
+    )
+    await changeDetails('Pick a template')
+
+    expect(within(await card()).getByText(/read and edit/i)).toBeTruthy()
+  })
+
+  it('takes the site restrictions from the form', async () => {
+    state.accessControls = [
+      { ...state.accessControls[0], restrictionAware: true },
+    ]
+    renderTab(restricted())
+    await changeDetails('Limit to a site')
+
+    expect((await card()).textContent).toContain('This group gives no access')
+  })
+
+  it('says how a restriction works together with other groups', async () => {
+    renderTab(restricted())
+
+    expect((await card()).textContent).toContain(
+      'A restriction counts only if every group that gives a member the same access is restricted.'
+    )
+  })
+
+  it('says what a group without a restriction gives', async () => {
+    renderTab(group())
+
+    expect(
+      await screen.findByText(/members get the access of this group in full/)
+    ).toBeTruthy()
   })
 
   it('shows what the server stored after saving', async () => {
@@ -370,9 +468,7 @@ describe('Custom instance restrictions tab', () => {
 
     const added = await card('Made up')
     expect(added.textContent).toContain('This group gives no access')
-    expect(added.textContent).toContain(
-      'still applies to members who get access from another group'
-    )
+    expect(added.textContent).toContain('this restriction has no effect')
     // an empty condition cannot be saved, also from the other tab
     expect(added.textContent).toContain('Choose a field.')
     expect(save().disabled).toBe(true)

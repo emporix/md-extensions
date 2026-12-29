@@ -5,3 +5,7 @@
 .validFromField {
   grid-column: span 4;
 }
+
+.restrictionNote {
+  grid-column: 1 / -1;
+}

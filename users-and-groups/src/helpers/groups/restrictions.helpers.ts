@@ -2,6 +2,8 @@ import type {
   CustomInstanceRestriction,
   RestrictionCondition,
 } from '../../models/CustomInstanceRestriction.model'
+import type { Group, Template } from '../../models/Groups.model'
+import type { AccessControl } from '../../models/Permissions.model'
 import { isObject } from '../utils'
 import { isNonDeletableGroupCode } from './systemGroupDelete'
 
@@ -24,6 +26,16 @@ export type RestrictionIssue =
   | 'tooManyValues'
 
 export type TypeAccess = 'none' | 'read' | 'edit' | 'editOnly'
+
+export type RestrictionAction = 'read' | 'manage'
+
+/** A restriction that does not count, because `open` give the same right. */
+export interface RestrictionConflict {
+  type: string
+  action: RestrictionAction
+  restricted: Group
+  open: Group[]
+}
 
 export interface Caller {
   userId: string | null
@@ -212,4 +224,81 @@ export const typeAccess = (
   // a manage scope does not let members read
   if (holds('manage')) return read ? 'edit' : 'editOnly'
   return read ? 'read' : 'none'
+}
+
+/** Undefined when a template of the group is not loaded. */
+export const groupScopes = (
+  group: Pick<Group, 'accessControls' | 'templates' | 'restrictions'>,
+  accessControls: AccessControl[],
+  templates: Template[]
+): Set<string> | undefined => {
+  const ids = new Set(group.accessControls ?? [])
+  for (const templateId of group.templates ?? []) {
+    const template = templates.find((t) => t.id === templateId)
+    if (!template) return undefined
+    for (const id of template.accessControls ?? []) ids.add(id)
+  }
+  const held = accessControls.filter((ac) => ids.has(ac.id))
+  // IAM adds the sites to every scope a restriction-aware access control holds,
+  // so such a scope gives no custom instance access
+  const siteScopes = new Set(
+    group.restrictions?.length
+      ? held
+          .filter((ac) => ac.restrictionAware)
+          .flatMap((ac) => ac.scopes ?? [])
+      : []
+  )
+  return new Set(
+    held
+      .flatMap((ac) => ac.scopes ?? [])
+      .filter((scope) => !siteScopes.has(scope))
+  )
+}
+
+/**
+ * The same rule as IAM: per type and action, a restriction of one group does
+ * not count when another group gives the full right without one.
+ */
+export const restrictionConflicts = (
+  groups: Group[],
+  scopesOf: (group: Group) => Set<string>
+): RestrictionConflict[] => {
+  const held = new Map(
+    groups.map((group) => [
+      group,
+      new Set(Array.from(scopesOf(group), (scope) => scope.toLowerCase())),
+    ])
+  )
+  const restrictedTypes = (group: Group) =>
+    (group.customInstanceRestrictions ?? []).flatMap(({ type }) =>
+      typeof type === 'string' ? [type] : []
+    )
+  const restricts = (group: Group, type: string) =>
+    restrictedTypes(group).some((t) => t.toLowerCase() === type.toLowerCase())
+  const holding = (type: string, action: RestrictionAction, suffix = '') =>
+    groups.filter((group) =>
+      [
+        `custom.${type.toLowerCase()}_${action}${suffix}`,
+        ...(suffix ? [] : [`schema.custominstance_${action}`]),
+      ].some((scope) => held.get(group)?.has(scope))
+    )
+  // Nobody edits what they cannot see, so a limit on viewing limits editing
+  // too. That replaces the group's own restriction only if it is not wider.
+  const viewingKeeps = (type: string, restricted: Group) => {
+    const full = holding(type, 'read')
+    const readers = full.length > 0 ? full : holding(type, 'read', '_own')
+    // each group has its own restriction, so another reader adds to the limit
+    return readers.length > 0 && readers.every((g) => g === restricted)
+  }
+
+  return groups.flatMap((restricted) =>
+    restrictedTypes(restricted).flatMap((type) =>
+      (['read', 'manage'] as const).flatMap((action) => {
+        const open = holding(type, action).filter((g) => !restricts(g, type))
+        if (open.length === 0) return []
+        if (action === 'manage' && viewingKeeps(type, restricted)) return []
+        return [{ type, action, restricted, open }]
+      })
+    )
+  )
 }
