@@ -336,7 +336,10 @@ describe('Restriction warning when adding members', () => {
 
     await waitFor(() => expect(onHide).toHaveBeenCalled())
     expect(state.api.addUserToGroup).toHaveBeenCalledTimes(2)
-    expect(document.body.textContent).toMatch(/could not check/i)
+    expect(
+      screen.getByTestId('addMembers-restrictionMessage').textContent
+    ).toMatch(/could not check/i)
+    expect(screen.getByTestId('addMembers-addButton')).toBeTruthy()
   })
 
   it('waits for the groups before adding', async () => {

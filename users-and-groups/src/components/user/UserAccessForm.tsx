@@ -73,7 +73,11 @@ const UserAccessForm = ({ groups: loadedGroups }: Props) => {
 
       {(conflicts.length > 0 || unchecked) && (
         <FormGridRow>
-          <Message className={styles.restrictionNote} severity="warn">
+          <Message
+            data-testid="userAccess-restrictionMessage"
+            className={styles.restrictionNote}
+            severity="warn"
+          >
             {unchecked ? (
               t('usersAndGroups.groups.restrictions.conflicts.unavailable')
             ) : (

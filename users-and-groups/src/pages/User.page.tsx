@@ -246,6 +246,7 @@ const UserPage = () => {
               {t('global.discard')}
             </SecondaryButton>
             <PrimaryButton
+              data-testid="user-saveButton"
               disabled={
                 !formState.isValid ||
                 !formState.isDirty ||

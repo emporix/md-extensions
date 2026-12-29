@@ -237,6 +237,7 @@ const GroupAddMembersDialog = (props: Props) => {
         />
         {checksRestrictions && restrictionCheck.status === 'unavailable' && (
           <Message
+            data-testid="addMembers-restrictionMessage"
             severity="warn"
             text={t(
               'usersAndGroups.groups.restrictions.conflicts.unavailableAdd'
@@ -248,6 +249,7 @@ const GroupAddMembersDialog = (props: Props) => {
             {t('global.cancel')}
           </SecondaryButton>
           <PrimaryButton
+            data-testid="addMembers-addButton"
             loading={isLoadingAdd || isChecking}
             disabled={
               selectedUsers.length === 0 ||

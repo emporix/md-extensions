@@ -243,7 +243,9 @@ describe('Restriction warning on the user page', () => {
   it('says when the check cannot run, and still saves', async () => {
     state.accessControls = []
     renderPage()
-    expect(await screen.findByText(UNCHECKED)).toBeTruthy()
+    const note = await screen.findByTestId('userAccess-restrictionMessage')
+    expect(note.textContent).toMatch(UNCHECKED)
+    expect(screen.getByTestId('user-saveButton')).toBe(save())
 
     await addGroup('CE User')
     await clickSave()
