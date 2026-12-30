@@ -14,7 +14,6 @@ import {
 import { User } from '../../models/User.model'
 import { makeCall, getApiErrorDetails } from '../../helpers/api'
 import { GroupUserTypes } from '../../models/Groups.model'
-import { useCustomInstanceRestrictionsToggle } from '../../hooks/useCustomInstanceRestrictionsToggle'
 import {
   useRestrictionCheck,
   type LoadedGroups,
@@ -60,9 +59,7 @@ const GroupAddMembersDialog = (props: Props) => {
   /** Changes when the dialog closes, which stops a running check. */
   const checkRun = useRef(0)
   const restrictionCheck = useRestrictionCheck(groups)
-  const checksRestrictions =
-    useCustomInstanceRestrictionsToggle() &&
-    groupType !== GroupUserTypes.CUSTOMER
+  const checksRestrictions = groupType !== GroupUserTypes.CUSTOMER
 
   useEffect(
     () => () => {

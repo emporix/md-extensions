@@ -15,7 +15,6 @@ import '../../translations/i18n'
 import GroupAddMembersDialog from './GroupAddMembersDialog'
 
 const state = vi.hoisted(() => ({
-  toggles: [] as string[],
   accessControls: [] as Array<{ id: string; scopes: string[] }>,
   api: {
     getAllGroups: vi.fn(),
@@ -42,11 +41,6 @@ vi.mock('../../context/PermissionsProvider', () => ({
   usePermissions: () => ({
     tenantAccessControls: state.accessControls,
     templates: [],
-  }),
-}))
-vi.mock('../../context/FeatureTogglesProvider', () => ({
-  useFeatureToggles: () => ({
-    isToggleValid: (code: string) => state.toggles.includes(code),
   }),
 }))
 vi.mock('../../hooks/api/iam', () => ({ useIamApi: () => state.api }))
@@ -169,7 +163,6 @@ const popup = () => screen.findByRole('dialog', { name: /restriction/i })
 describe('Restriction warning when adding members', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    state.toggles = ['CUSTOM_INSTANCE_RESTRICTIONS']
     state.groupType = 'EMPLOYEE'
     GROUPS_OF.u1 = ['ce']
     state.accessControls = [{ id: 'view', scopes: ['custom.contract_read'] }]
@@ -352,15 +345,6 @@ describe('Restriction warning when adding members', () => {
 
   it('checks nothing for a customer group', async () => {
     state.groupType = 'CUSTOMER'
-    await open()
-
-    await waitFor(() => expect(onHide).toHaveBeenCalled())
-    expect(state.api.getAllGroups).not.toHaveBeenCalled()
-    expect(state.api.getUser).not.toHaveBeenCalled()
-  })
-
-  it('reads nothing without the feature toggle', async () => {
-    state.toggles = []
     await open()
 
     await waitFor(() => expect(onHide).toHaveBeenCalled())

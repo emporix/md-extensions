@@ -5,12 +5,11 @@ import {
   type RestrictionConflict,
 } from '../helpers/groups/restrictions.helpers'
 import type { Group } from '../models/Groups.model'
-import { useCustomInstanceRestrictionsToggle } from './useCustomInstanceRestrictionsToggle'
 
 export type LoadedGroups = Group[] | 'loading' | 'failed'
 
 export type RestrictionCheck =
-  /** Toggle off, groups still loading, or no group has a restriction. */
+  /** Groups still loading, or no group has a restriction. */
   | { status: 'off' }
   | { status: 'unavailable' }
   | {
@@ -31,10 +30,9 @@ const key = ({ restricted, type, action }: RestrictionConflict) =>
 
 /** Which restrictions of a user's groups another of the groups overrides. */
 export const useRestrictionCheck = (groups: LoadedGroups): RestrictionCheck => {
-  const enabled = useCustomInstanceRestrictionsToggle()
   const { tenantAccessControls, templates } = usePermissions()
 
-  if (!enabled || groups === 'loading') return { status: 'off' }
+  if (groups === 'loading') return { status: 'off' }
   if (groups === 'failed') return { status: 'unavailable' }
   if (!groups.some((g) => g.customInstanceRestrictions?.length)) {
     return { status: 'off' }

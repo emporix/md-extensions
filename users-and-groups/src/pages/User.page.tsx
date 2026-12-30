@@ -32,7 +32,6 @@ import { listPath, userDetailPath } from '../constants/paths'
 import EntityChangelogTab from '../components/auditLog/EntityChangelogTab'
 import EntraIdSyncBanner from '../components/shared/EntraIdSyncBanner'
 import { useEntraIdGroupsSync } from '../hooks/useEntraIdGroupsSync'
-import { useCustomInstanceRestrictionsToggle } from '../hooks/useCustomInstanceRestrictionsToggle'
 import {
   useRestrictionCheck,
   type LoadedGroups,
@@ -73,23 +72,21 @@ const UserPage = () => {
     data: UserFormFields
     conflicts: RestrictionConflict[]
   }>()
-  const checksRestrictions = useCustomInstanceRestrictionsToggle()
   // Groups that Entra ID manages are not checked on save. A failed request ends the wait.
-  const isCheckLoading =
-    checksRestrictions && !areManualMutationsRestricted && groups === 'loading'
+  const isCheckLoading = !areManualMutationsRestricted && groups === 'loading'
   const isAccessOpen = activeTab === 'access'
 
   // Opening the Access tab loads the groups, also after a failure. The
   // restriction check needs them once on every other tab.
   useEffect(() => {
-    if (!isAccessOpen && !(checksRestrictions && groups === 'loading')) return
+    if (!isAccessOpen && groups !== 'loading') return
     let active = true
     void loadGroups(() => active)
     return () => {
       active = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the tab or the toggle changes
-  }, [isAccessOpen, checksRestrictions])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the tab changes
+  }, [isAccessOpen])
 
   const loadGroups = async (isCurrent: () => boolean) => {
     try {

@@ -14,7 +14,6 @@ import '../translations/i18n'
 import UserPage from './User.page'
 
 const state = vi.hoisted(() => ({
-  toggles: [] as string[],
   canManage: true,
   accessControls: [] as Array<{ id: string; scopes: string[] }>,
   api: {
@@ -34,11 +33,6 @@ vi.mock('../context/PermissionsProvider', () => ({
     tenantAccessControls: state.accessControls,
     templates: state.templates,
     syncUserAccessControls: vi.fn(),
-  }),
-}))
-vi.mock('../context/FeatureTogglesProvider', () => ({
-  useFeatureToggles: () => ({
-    isToggleValid: (code: string) => state.toggles.includes(code),
   }),
 }))
 vi.mock('../hooks/api/iam', () => ({ useIamApi: () => state.api }))
@@ -167,7 +161,6 @@ const lines = () =>
 describe('Restriction warning on the user page', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    state.toggles = ['CUSTOM_INSTANCE_RESTRICTIONS']
     state.canManage = true
     state.entraIdSync = false
     state.templates = [{ id: 't1', accessControls: ['view'] }]
@@ -401,25 +394,5 @@ describe('Restriction warning on the user page', () => {
     rename('Anne')
     await clickSave()
     await waitFor(() => expect(state.api.updateUser).toHaveBeenCalled())
-  })
-
-  it('shows and asks nothing without the feature toggle', async () => {
-    state.toggles = []
-    renderPage()
-    await addGroup('CE User')
-    await clickSave()
-
-    await waitFor(() => expect(state.api.updateUser).toHaveBeenCalled())
-    expect(screen.queryByRole('dialog', DIALOG)).toBeNull()
-    expect(document.body.textContent).not.toMatch(/restriction/i)
-    expect(state.types).not.toHaveBeenCalled()
-  })
-
-  it('loads the groups without the toggle only for the Access tab', async () => {
-    state.toggles = []
-    renderPage('details')
-    await screen.findByLabelText('First name')
-
-    expect(state.api.getAllGroups).not.toHaveBeenCalled()
   })
 })

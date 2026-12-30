@@ -10,7 +10,6 @@ import {
 } from '../helpers/groups/groupForm.helpers'
 import useCustomNavigate from '../hooks/useCustomNavigate'
 import { useTabs } from '../hooks/useTabs'
-import { useCustomInstanceRestrictionsToggle } from '../hooks/useCustomInstanceRestrictionsToggle'
 import HeaderSection from '../components/shared/HeaderSection'
 import { listPath } from '../constants/paths'
 import { useLocalizedValue } from '../hooks/useLocalizedValue'
@@ -39,16 +38,13 @@ const GroupPage = () => {
   const { hasPermission } = usePermissions()
   const canManage = hasPermission(EmployeeDomains.USERS_AND_GROUPS_MANAGER)
   const canViewAuditLog = hasPermission(EmployeeDomains.AUDIT_LOG_VIEWER)
-  const showsRestrictions = useCustomInstanceRestrictionsToggle()
 
   const tabIds = useMemo(
-    () => [
-      'details',
-      'members',
-      ...(showsRestrictions ? [RESTRICTIONS_TAB] : []),
-      ...(canViewAuditLog ? ['audit-log'] : []),
-    ],
-    [canViewAuditLog, showsRestrictions]
+    () =>
+      canViewAuditLog
+        ? ['details', 'members', RESTRICTIONS_TAB, 'audit-log']
+        : ['details', 'members', RESTRICTIONS_TAB],
+    [canViewAuditLog]
   )
   const { activeTab, onTabChange } = useTabs(tabIds, true)
 
@@ -87,16 +83,12 @@ const GroupPage = () => {
         content: membersContent,
         disabled: !group,
       },
-      ...(showsRestrictions
-        ? [
-            {
-              id: RESTRICTIONS_TAB,
-              label: t('usersAndGroups.groups.tabs.restrictions'),
-              content: restrictionsContent,
-              disabled: !group,
-            },
-          ]
-        : []),
+      {
+        id: RESTRICTIONS_TAB,
+        label: t('usersAndGroups.groups.tabs.restrictions'),
+        content: restrictionsContent,
+        disabled: !group,
+      },
     ]
 
     if (!canViewAuditLog) {
@@ -127,7 +119,6 @@ const GroupPage = () => {
     groupId,
     membersContent,
     restrictionsContent,
-    showsRestrictions,
     t,
   ])
 
