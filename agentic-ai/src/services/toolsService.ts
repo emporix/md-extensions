@@ -1,6 +1,8 @@
 import { Tool } from '../types/Tool'
 import { AppState } from '../types/common'
 import { ApiClient } from './apiClient'
+import { fetchAllListPages } from '../utils/listPaging'
+import { toServiceError } from '../utils/errorHelpers'
 
 const getApiClient = (appState: AppState): ApiClient => {
   return new ApiClient(appState)
@@ -9,11 +11,12 @@ const getApiClient = (appState: AppState): ApiClient => {
 export const getTools = async (appState: AppState): Promise<Tool[]> => {
   try {
     const api = getApiClient(appState)
-    return await api.get<Tool[]>(`/ai-service/${appState.tenant}/agentic/tools`)
+    return await fetchAllListPages(
+      (path) => api.get<Tool[]>(path),
+      `/ai-service/${appState.tenant}/agentic/tools`
+    )
   } catch (error) {
-    const errorMessage =
-      error instanceof Error ? error.message : 'Failed to fetch tools'
-    throw new Error(errorMessage)
+    throw toServiceError(error, 'Failed to fetch tools')
   }
 }
 
@@ -38,9 +41,7 @@ export const updateTool = async (
       tool
     )
   } catch (error) {
-    const errorMessage =
-      error instanceof Error ? error.message : 'Failed to update tool'
-    throw new Error(errorMessage)
+    throw toServiceError(error, 'Failed to update tool')
   }
 }
 
@@ -55,9 +56,7 @@ export const patchTool = async (
     const url = `/ai-service/${appState.tenant}/agentic/tools/${toolId}${force ? '?force=true' : ''}`
     return await api.patch<Tool>(url, patches)
   } catch (error) {
-    const errorMessage =
-      error instanceof Error ? error.message : 'Failed to patch tool'
-    throw new Error(errorMessage)
+    throw toServiceError(error, 'Failed to patch tool')
   }
 }
 
@@ -71,9 +70,7 @@ export const deleteTool = async (
     const url = `/ai-service/${appState.tenant}/agentic/tools/${toolId}${force ? '?force=true' : ''}`
     await api.delete(url)
   } catch (error) {
-    const errorMessage =
-      error instanceof Error ? error.message : 'Failed to delete tool'
-    throw new Error(errorMessage)
+    throw toServiceError(error, 'Failed to delete tool')
   }
 }
 
@@ -86,11 +83,7 @@ export const getSlackInstallationData = async (
       `/ai-service/${appState.tenant}/agentic/oauth/installations/slack`
     )
   } catch (error) {
-    const errorMessage =
-      error instanceof Error
-        ? error.message
-        : 'Failed to fetch Slack installation data'
-    throw new Error(errorMessage)
+    throw toServiceError(error, 'Failed to fetch Slack installation data')
   }
 }
 
@@ -127,11 +120,7 @@ export const getTeamsInstallationData = async (
       `/ai-service/${appState.tenant}/agentic/oauth/installations/teams${query}`
     )
   } catch (error) {
-    const errorMessage =
-      error instanceof Error
-        ? error.message
-        : 'Failed to fetch Teams installation data'
-    throw new Error(errorMessage)
+    throw toServiceError(error, 'Failed to fetch Teams installation data')
   }
 }
 
@@ -162,11 +151,7 @@ export const getTeamsInstallationStatus = async (
       `/ai-service/${appState.tenant}/agentic/oauth/installations/teams/status${query ? `?${query}` : ''}`
     )
   } catch (error) {
-    const errorMessage =
-      error instanceof Error
-        ? error.message
-        : 'Failed to fetch Teams installation status'
-    throw new Error(errorMessage)
+    throw toServiceError(error, 'Failed to fetch Teams installation status')
   }
 }
 
@@ -175,12 +160,11 @@ export const getTokens = async (
 ): Promise<Array<{ id: string; name: string }>> => {
   try {
     const api = getApiClient(appState)
-    return await api.get<Array<{ id: string; name: string }>>(
+    return await fetchAllListPages(
+      (path) => api.get<Array<{ id: string; name: string }>>(path),
       `/ai-service/${appState.tenant}/agentic/tokens`
     )
   } catch (error) {
-    const errorMessage =
-      error instanceof Error ? error.message : 'Failed to fetch tokens'
-    throw new Error(errorMessage)
+    throw toServiceError(error, 'Failed to fetch tokens')
   }
 }

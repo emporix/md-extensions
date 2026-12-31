@@ -9,6 +9,7 @@ import {
   upsertOAuth as upsertOAuthApi,
   patchOAuth,
 } from '../services/oauthService'
+import { orderOAuths } from '../utils/listOrdering'
 import { useDeleteConfirmation } from './useDeleteConfirmation'
 import { useUpsertItem } from './useUpsertItem'
 import { useToast } from '../contexts/ToastContext'
@@ -53,7 +54,7 @@ export const useOAuths = () => {
       setLoading(true)
       setError(null)
       const fetchedOAuths = await getOAuths(appState)
-      setOAuths(fetchedOAuths)
+      setOAuths(orderOAuths(fetchedOAuths))
     } catch (err) {
       const message = formatApiError(err, t('error_loading_oauths'))
       setError(message)

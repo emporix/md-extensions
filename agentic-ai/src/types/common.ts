@@ -7,6 +7,8 @@ export interface AppState {
 
 export interface AgentCardBaseProps {
   onToggleActive: (agentId: string, enabled: boolean) => void | Promise<void>
+  /** False shows the card read-only (no `ai.agent_manage`). */
+  canManage?: boolean
 }
 
 export type AgentStatus = 'active' | 'inactive'

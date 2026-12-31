@@ -2,7 +2,7 @@
 
 Last scanned: c043b34 (2026-11-02)
 
-Sources: `src/services/apiClient.ts`, `src/services/agentService.ts`, `src/services/toolsService.ts`, `src/services/mcpService.ts`, `src/services/tokensService.ts`, `src/services/oauthService.ts`, `src/services/hostingFunctionsService.ts`, `src/services/indexingService.ts`, `src/services/aiRagIndexerService.ts`, `src/services/conversationsService.ts`, `src/services/jobService.ts`, `src/services/logService.ts`, `src/services/analyticsService.ts`, `src/services/featureToggleService.ts`, `src/services/iamScopesService.ts`, `src/services/schemaService.ts`, `src/services/modelsService.ts`, `src/utils/sseHelpers.ts`, `src/utils/chatArtifacts.ts`, `src/utils/constants.ts`, `src/utils/teamsInstallCallback.ts`, `src/utils/teamsAppPackageUrl.ts`, `src/constants/zipLimits.ts`, `src/components/chat/ChatMessageArtifacts.tsx`, `src/components/tool/SlackInstallSection.tsx`, `src/components/tool/TeamsInstallSection.tsx`, `src/hooks/useReindexJobs.ts`, `src/hooks/useChatRecommendations.ts`, `src/services/featureToggleService.test.ts`, `src/services/iamScopesService.test.ts`, `src/services/conversationsService.test.ts`, `src/services/apiClient.test.ts`
+Sources: `src/services/apiClient.ts`, `src/services/agentService.ts`, `src/services/toolsService.ts`, `src/services/mcpService.ts`, `src/services/tokensService.ts`, `src/services/oauthService.ts`, `src/services/hostingFunctionsService.ts`, `src/services/indexingService.ts`, `src/services/aiRagIndexerService.ts`, `src/services/conversationsService.ts`, `src/services/jobService.ts`, `src/services/logService.ts`, `src/services/analyticsService.ts`, `src/services/featureToggleService.ts`, `src/services/iamScopesService.ts`, `src/services/schemaService.ts`, `src/services/modelsService.ts`, `src/utils/sseHelpers.ts`, `src/utils/chatArtifacts.ts`, `src/utils/constants.ts`, `src/utils/teamsInstallCallback.ts`, `src/utils/teamsAppPackageUrl.ts`, `src/constants/zipLimits.ts`, `src/components/chat/ChatMessageArtifacts.tsx`, `src/components/tool/SlackInstallSection.tsx`, `src/components/tool/TeamsInstallSection.tsx`, `src/hooks/useReindexJobs.ts`, `src/hooks/useChatRecommendations.ts`, `src/services/featureToggleService.test.ts`, `src/services/iamScopesService.test.ts`, `src/services/conversationsService.test.ts`, `src/services/apiClient.test.ts`, `src/utils/listPaging.ts`, `src/services/listServicesPaging.test.ts` (COP-6241, 2026-12-22)
 
 All HTTP uses `ApiClient` unless noted. Direction is outbound from the browser. Tenant goes in the path and in header `Emporix-tenant`. Auth is `Authorization: Bearer` plus the host token. `Content-Language` and `Accept-Language` are `*`. JSON bodies use `Content-Type: application/json`. Per-request headers a caller passes (for example `session-id` on `/agentic/chat` and `/agentic/chat-stream`) are merged into these; only a header of the same name replaces its default.
 
@@ -14,7 +14,11 @@ No automatic retry in `ApiClient`. Non-2xx throws `ApiClientError` with status, 
 
 Binary GETs reject a body over the given byte cap (declared `Content-Length` or bytes read). Hosting zips use 20 MB. Chat artifacts use 8 MB.
 
-Several services catch and rethrow `Error` with the same message, which drops `ApiClientError` flags. That applies to tools, MCP, indexing, RAG indexer, schema types, and LLM models. Agents, tokens, OAuth, logs, jobs, conversations, hosting, IAM, and analytics leave `ApiClientError` intact.
+Several services catch and rethrow `Error` with the same message, which drops `ApiClientError` flags. That applies to indexing, RAG indexer, schema types, and LLM models. Tools and MCP rethrow through `toServiceError` (`src/utils/errorHelpers.ts`): an `Error` keeps its identity, so `force` and `disableable` reach the force-disable and force-delete confirmations; any other value becomes an `Error` with the call's fallback message (`src/services/serviceErrors.test.ts`). Agents, tokens, OAuth, logs, jobs, conversations, hosting, IAM, and analytics leave `ApiClientError` intact.
+
+## List paging
+
+Without `pageSize`, the ai-service list endpoints return at most 60 entries. The list GETs for templates, agents, tools, MCP servers, OAuth clients, and tokens (`tokensService.getTokens` and `toolsService.getTokens`) therefore send `pageSize=500&pageNumber={n}&sort=id:ASC` (`fetchAllListPages` in `src/utils/listPaging.ts`). The client asks for the next page while a page is full, stops on a short page or a page that adds no new id, and stops after 100 pages. Each id is kept once. Up to 500 entries need one request.
 
 ## Agent service
 
@@ -62,7 +66,7 @@ Slack install is a full-page redirect to `https://slack.com/oauth/v2/authorize` 
 
 Prefix `/ai-service/{tenant}/agentic/mcp-servers`.
 
-GET list, GET `/{id}`, PUT `/{id}`, PATCH `/{id}` optional `?force=true`, DELETE `/{id}` optional `?force=true`. PUT body is built by `buildMcpServerUpsertPayload`. Errors are rethrown as plain `Error`.
+GET list, GET `/{id}`, PUT `/{id}`, PATCH `/{id}` optional `?force=true`, DELETE `/{id}` optional `?force=true`. PUT body is built by `buildMcpServerUpsertPayload`. Errors keep their `ApiClientError` flags (`toServiceError`).
 
 Dynamic tools name cloud functions; the function list is hosting, not this service.
 

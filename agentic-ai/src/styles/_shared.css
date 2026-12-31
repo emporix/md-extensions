@@ -374,20 +374,47 @@ h1 .details-title-with-back {
   color: #374151;
 }
 
-.detail-status-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
+/* Enable switch in a detail page header (replaces the status dot). */
+.detail-enable-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: 0.75rem;
   flex-shrink: 0;
-  cursor: help;
 }
 
-.detail-status-dot--enabled {
-  background-color: var(--color-md-green);
+/* Detail form without ai.agent_manage: everything visible, nothing editable. */
+.ai-read-only-form {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
 }
 
-.detail-status-dot--disabled {
-  background-color: var(--color-md-red);
+.ai-read-only-form:disabled .p-dropdown,
+.ai-read-only-form:disabled .p-multiselect,
+.ai-read-only-form:disabled .p-inputswitch,
+.ai-read-only-form:disabled .p-checkbox,
+.ai-read-only-form:disabled .p-selectbutton,
+.ai-read-only-form:disabled .p-chips,
+.ai-read-only-form:disabled .p-calendar,
+.ai-read-only-form:disabled .p-inputnumber,
+.ai-read-only-form:disabled .p-password {
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+.ai-read-only-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--color-blue-200, #bfdbfe);
+  border-radius: 8px;
+  background: var(--color-blue-50, #eff6ff);
+  color: var(--color-slate-700, #334155);
+  font-size: 0.875rem;
 }
 
 .details-title-text {

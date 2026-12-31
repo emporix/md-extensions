@@ -1,9 +1,11 @@
 .custom-agent-card,
 .predefined-agent-card {
-  max-width: 400px;
-  border: 1px solid #A1BDDC;
+  border: 1px solid var(--border-light, #e2e8f0);
   border-radius: 12px;
-  transition: all 0.2s ease-in-out;
+  background: #ffffff;
+  transition:
+    box-shadow 0.2s ease-in-out,
+    border-color 0.2s ease-in-out;
   margin: 0;
   display: flex;
   flex-direction: column;
@@ -20,13 +22,19 @@
 
 .custom-agent-card:hover,
 .predefined-agent-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  transform: translateY(-2px);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  border-color: #a1bddc;
+}
+
+/* Enabled entries with a switch stand out (Figma: light-blue card, blue border). */
+.custom-agent-card.card-enabled {
+  background: var(--color-blue-50, #eff6ff);
+  border-color: #a1bddc;
 }
 
 .custom-agent-card .p-card-header,
 .predefined-agent-card .p-card-header {
-  padding: 1.5rem 0rem 1rem 1.5rem;
+  padding: 1rem 1rem 0.5rem 1rem;
   border-bottom: none;
   overflow: visible;
 }
@@ -40,13 +48,51 @@
 
 .custom-agent-card .p-card-footer,
 .predefined-agent-card .p-card-footer {
-  padding: 0.75rem 1.5rem 1.5rem 1.5rem;
+  padding: 0.5rem 1rem 0.75rem 1rem;
   border-top: none;
 }
 
 .custom-agent-card .p-card-body,
 .predefined-agent-card .p-card-body {
-  padding-top: 0;
+  padding: 0 1rem;
+}
+
+.custom-agent-card .agent-icon,
+.predefined-agent-card .agent-icon {
+  width: 40px;
+  height: 40px;
+  font-size: 1.125rem;
+  background: #ffffff;
+}
+
+.custom-agent-card .agent-name,
+.predefined-agent-card .agent-name {
+  font-size: 1rem;
+  margin-bottom: 0.25rem;
+}
+
+.custom-agent-card .agent-description,
+.predefined-agent-card .agent-description {
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-height: 2.625rem;
+  margin-bottom: 0.375rem;
+}
+
+.custom-agent-card .agent-tags,
+.predefined-agent-card .agent-tags {
+  min-height: 1.5rem;
+}
+
+.custom-agent-card .card-actions-row,
+.predefined-agent-card .card-actions-row {
+  padding-top: 0.625rem;
+  gap: 1rem;
+}
+
+.custom-agent-card .card-header-right,
+.predefined-agent-card .card-header-right {
+  padding-left: 0.5rem;
 }
 
 .agent-icon {

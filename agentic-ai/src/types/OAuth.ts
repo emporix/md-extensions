@@ -19,4 +19,6 @@ export interface OAuthCardProps {
   onToggleActive: (oauthId: string, enabled: boolean) => void
   onConfigure: (oauth: OAuth) => void
   onRemove: (oauthId: string) => void
+  /** False shows the card read-only (no `ai.agent_manage`). */
+  canManage?: boolean
 }

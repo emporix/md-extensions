@@ -6,10 +6,31 @@ import { BasePage } from '../shared/BasePage'
 import { McpServer } from '../../types/Mcp'
 import { useMcp } from '../../hooks/useMcp'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
+import ListSection from '../shared/ListSection'
+import StatusSwitch from '../shared/StatusSwitch'
+import ListStatus from '../shared/ListStatus'
+import { buildListColumns } from '../shared/listColumns'
+import type { CardAction } from '../shared/BaseCard'
+import { useCanManageAi } from '../../hooks/useCanManageAi'
+import { useListQuery } from '../../hooks/useListQuery'
+import {
+  MCP_LIST_CONFIG,
+  mcpSearchValues,
+  toMcpListRow,
+  type McpListRow,
+} from '../../utils/aiListConfigs'
+import {
+  getDynamicMcpToolCounts,
+  getMcpServerBadgeLabel,
+  getMcpTransportLabel,
+  isDynamicMcpServer,
+} from '../../utils/mcpHelpers'
 
 const McpPage = () => {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const canManage = useCanManageAi()
+  const { query, updateQuery, listSearch } = useListQuery(MCP_LIST_CONFIG)
   const {
     mcpServers,
     loading,
@@ -29,14 +50,78 @@ const McpPage = () => {
 
   const handleConfigure = useCallback(
     (mcpServer: McpServer) => {
-      navigate(`/mcp/${mcpServer.id}/edit`)
+      void navigate({
+        pathname: `/mcp/${mcpServer.id}/edit`,
+        search: listSearch,
+      })
     },
-    [navigate]
+    [listSearch, navigate]
   )
 
   const handleAddNewMcpServer = useCallback(() => {
-    navigate('/mcp/add')
-  }, [navigate])
+    void navigate({ pathname: '/mcp/add', search: listSearch })
+  }, [listSearch, navigate])
+
+  const cannotEnable = (server: McpServer) =>
+    isDynamicMcpServer(server) &&
+    server.enabled === false &&
+    getDynamicMcpToolCounts(server).enabled === 0
+
+  const mcpTypeLabel = (value: string) =>
+    value === 'dynamic' ? t('dynamic_mcp_tag') : getMcpTransportLabel(t, value)
+
+  const rowActions = ({ entity: server }: McpListRow): CardAction[] => [
+    {
+      icon: 'pi pi-cog',
+      label: t('configure'),
+      onClick: () => handleConfigure(server),
+      className: 'configure-button',
+    },
+    {
+      icon: 'pi pi-trash',
+      label: t('remove'),
+      onClick: () => removeMcpServer(server.id),
+      disabled: server.enabled !== false,
+      title:
+        server.enabled !== false
+          ? t('cannot_delete_active_mcp')
+          : t('remove_mcp'),
+      className: 'remove-button',
+      requiresManage: true,
+    },
+  ]
+
+  const columns = buildListColumns<McpListRow>(t, {
+    name: true,
+    middle: [
+      {
+        field: 'type',
+        header: t('type'),
+        body: (row) => getMcpServerBadgeLabel(t, row.entity),
+        optionLabel: mcpTypeLabel,
+        filterPlaceholder: t('list_select_type'),
+      },
+    ],
+    status: (row) => (
+      <ListStatus
+        testId={`mcp-status-${row.id}`}
+        enabled={row.status === 'active'}
+      />
+    ),
+  })
+
+  const rowToggle = (row: McpListRow) => (
+    <StatusSwitch
+      testId={`mcp-toggle-${row.id}`}
+      className="ai-list-row-switch"
+      showLabel={false}
+      enabled={row.status === 'active'}
+      canManage={canManage}
+      disabled={cannotEnable(row.entity)}
+      disabledTitle={t('mcp_validation_enabled_tool_required')}
+      onToggle={(enabled) => void toggleMcpServerActive(row.id, enabled)}
+    />
+  )
 
   return (
     <BasePage
@@ -45,6 +130,9 @@ const McpPage = () => {
       title={t('mcp_servers')}
       addButtonLabel={t('add_new_mcp_server')}
       onAdd={handleAddNewMcpServer}
+      addDisabledTitle={
+        canManage ? undefined : t('read_only_manage_scope_required')
+      }
       deleteConfirmVisible={deleteConfirmVisible}
       deleteConfirmTitle={t('delete_mcp_server')}
       deleteConfirmMessage={t('delete_mcp_server_confirmation')}
@@ -52,23 +140,41 @@ const McpPage = () => {
       onDeleteCancel={hideDeleteConfirm}
       className="mcp"
     >
-      {mcpServers.length === 0 ? (
-        <div className="mcp-empty-state">
-          <p>{t('no_mcp_servers')}</p>
-        </div>
-      ) : (
-        <div className="agents-grid">
-          {mcpServers.map((mcpServer) => (
-            <McpCard
-              key={mcpServer.id}
-              mcpServer={mcpServer}
-              onToggleActive={toggleMcpServerActive}
-              onConfigure={handleConfigure}
-              onRemove={removeMcpServer}
-            />
-          ))}
-        </div>
-      )}
+      <ListSection
+        id="mcp"
+        items={mcpServers}
+        searchValues={mcpSearchValues}
+        query={query}
+        onQueryChange={updateQuery}
+        canManage={canManage}
+        emptyState={
+          <div className="mcp-empty-state">
+            <p>{t('no_mcp_servers')}</p>
+          </div>
+        }
+        renderCards={(visibleServers) => (
+          <div className="agents-grid">
+            {visibleServers.map((mcpServer) => (
+              <McpCard
+                key={mcpServer.id}
+                mcpServer={mcpServer}
+                onToggleActive={toggleMcpServerActive}
+                onConfigure={handleConfigure}
+                onRemove={removeMcpServer}
+                canManage={canManage}
+              />
+            ))}
+          </div>
+        )}
+        table={{
+          config: MCP_LIST_CONFIG,
+          columns,
+          toRow: toMcpListRow,
+          onRowClick: (row) => handleConfigure(row.entity),
+          rowActions,
+          rowToggle,
+        }}
+      />
 
       <ConfirmDialog
         visible={forceDeleteConfirmVisible}

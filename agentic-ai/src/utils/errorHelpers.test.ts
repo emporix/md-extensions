@@ -6,6 +6,7 @@ import {
   isAbortError,
   isChatBadRequest,
   shouldFallbackToSyncChat,
+  toServiceError,
 } from './errorHelpers'
 
 describe('formatErrorPayloadMessage', () => {
@@ -166,5 +167,29 @@ describe('shouldFallbackToSyncChat', () => {
     const aborted = new Error('stopped')
     aborted.name = 'AbortError'
     expect(shouldFallbackToSyncChat(aborted, false)).toBe(false)
+  })
+})
+
+describe('toServiceError', () => {
+  it('keeps an ApiClientError with its force and disableable flags', () => {
+    const apiError = new ApiClientError('In use', 409, undefined, true, true)
+
+    const result = toServiceError(apiError, 'Failed to patch tool')
+
+    expect(result).toBe(apiError)
+    expect(result).toMatchObject({ force: true, disableable: true })
+  })
+
+  it('keeps any other Error as it is', () => {
+    const error = new Error('Network down')
+
+    expect(toServiceError(error, 'Failed to patch tool')).toBe(error)
+  })
+
+  it('turns a value that is not an Error into an Error with the fallback message', () => {
+    const result = toServiceError('boom', 'Failed to patch tool')
+
+    expect(result).toBeInstanceOf(Error)
+    expect(result.message).toBe('Failed to patch tool')
   })
 })

@@ -2,6 +2,7 @@ import { Token } from '../types/Token'
 import { AppState } from '../types/common'
 import { ApiClient } from './apiClient'
 import { validateToken } from '../utils/validation'
+import { fetchAllListPages } from '../utils/listPaging'
 
 const getApiClient = (appState: AppState): ApiClient => {
   return new ApiClient(appState)
@@ -9,7 +10,10 @@ const getApiClient = (appState: AppState): ApiClient => {
 
 export const getTokens = async (appState: AppState): Promise<Token[]> => {
   const api = getApiClient(appState)
-  return await api.get<Token[]>(`/ai-service/${appState.tenant}/agentic/tokens`)
+  return await fetchAllListPages(
+    (path) => api.get<Token[]>(path),
+    `/ai-service/${appState.tenant}/agentic/tokens`
+  )
 }
 
 export const getToken = async (

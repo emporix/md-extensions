@@ -1,12 +1,11 @@
-import { memo, useState } from 'react'
+import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CustomAgent } from '../../types/Agent'
 import { AgentCardBaseProps } from '../../types/common'
 import { useAppState } from '../../contexts/AppStateContext'
 import { getLocalizedValue } from '../../utils/agentHelpers'
 import AgentCard from './AgentCard'
-import { exportAgents } from '../../services/agentService'
-import { useToast } from '../../contexts/ToastContext'
+import { useAgentExport } from '../../hooks/useAgentExport'
 import { AgentIcon } from '../shared/AgentIcon'
 
 interface CustomAgentCardProps extends AgentCardBaseProps {
@@ -16,11 +15,17 @@ interface CustomAgentCardProps extends AgentCardBaseProps {
 }
 
 const CustomAgentCard = memo(
-  ({ agent, onToggleActive, onConfigure, onRemove }: CustomAgentCardProps) => {
+  ({
+    agent,
+    onToggleActive,
+    onConfigure,
+    onRemove,
+    canManage = true,
+  }: CustomAgentCardProps) => {
     const appState = useAppState()
     const { t } = useTranslation()
-    const { showSuccess, showError } = useToast()
-    const [isExporting, setIsExporting] = useState(false)
+    const { exportAgent, isExporting: isAgentExporting } = useAgentExport()
+    const isExporting = isAgentExporting(agent.id)
 
     const agentName = getLocalizedValue(agent.name, appState.contentLanguage)
     const agentDescription = getLocalizedValue(
@@ -37,43 +42,9 @@ const CustomAgentCard = memo(
       return <AgentIcon icon={agent.icon} />
     }
 
-    const handleExport = async () => {
+    const handleExport = () => {
       if (isExporting) return
-
-      setIsExporting(true)
-      try {
-        const response = await exportAgents(appState, [agent.id])
-
-        const exportData = {
-          exportedAt: response.exportedAt,
-          data: response.data,
-          checksum: response.checksum,
-        }
-
-        const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-          type: 'application/json',
-        })
-        const url = URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = `agent-${agent.id}-export-${new Date().toISOString().split('T')[0]}.json`
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-        URL.revokeObjectURL(url)
-
-        showSuccess(
-          t('agent_exported_successfully', 'Agent exported successfully')
-        )
-      } catch (error) {
-        const errorMessage =
-          error instanceof Error ? error.message : 'Failed to export agent'
-        showError(
-          `${t('error_exporting_agent', 'Error exporting agent')}: ${errorMessage}`
-        )
-      } finally {
-        setIsExporting(false)
-      }
+      void exportAgent(agent.id)
     }
 
     return (
@@ -85,6 +56,7 @@ const CustomAgentCard = memo(
         tags={agent.tags}
         enabled={agent.enabled}
         onToggleActive={onToggleActive}
+        canManage={canManage}
         onClick={() => onConfigure(agent)}
         actions={[
           {
@@ -118,6 +90,7 @@ const CustomAgentCard = memo(
               ? t('cannot_delete_active_agent', 'Cannot delete active agent')
               : t('remove_agent', 'Remove agent'),
             className: 'remove-button',
+            requiresManage: true,
           },
         ]}
       />

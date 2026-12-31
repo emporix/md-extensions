@@ -36,6 +36,8 @@ import type { AgentWithVersions } from '../../../types/Agent'
 type AgentVersionsTabProps = {
   readonly agentId: string
   readonly onRolledBack?: () => void
+  /** False keeps rollback disabled: it needs `ai.agent_manage`. */
+  readonly canManage?: boolean
 }
 
 type VersionTableRow = AgentVersionRow & {
@@ -53,7 +55,11 @@ const toFilterDate = (modifiedAt: string | undefined): Date | null => {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-const AgentVersionsTab = ({ agentId, onRolledBack }: AgentVersionsTabProps) => {
+const AgentVersionsTab = ({
+  agentId,
+  onRolledBack,
+  canManage = true,
+}: AgentVersionsTabProps) => {
   const { t } = useTranslation()
   const appState = useAppState()
   const { showSuccess, showError } = useToast()
@@ -247,8 +253,12 @@ const AgentVersionsTab = ({ agentId, onRolledBack }: AgentVersionsTabProps) => {
           icon="pi pi-replay"
           className="p-button-text p-button-rounded p-button-sm agent-version-action"
           aria-label={t('agent_version_rollback')}
-          title={t('agent_version_rollback')}
-          disabled={rollingBack}
+          title={
+            canManage
+              ? t('agent_version_rollback')
+              : t('read_only_manage_scope_required')
+          }
+          disabled={rollingBack || !canManage}
           onClick={() => {
             setRollbackNote('')
             setRollbackRow(row)

@@ -202,6 +202,17 @@ export const formatApiError = (
   return fallbackMessage
 }
 
+/**
+ * The error a service call rethrows. An `Error` keeps its identity, so an
+ * `ApiClientError` keeps its `force` and `disableable` flags for the force and
+ * save-disabled confirmations; any other value becomes an `Error` with the
+ * fallback message.
+ */
+export const toServiceError = (
+  error: unknown,
+  fallbackMessage: string
+): Error => (error instanceof Error ? error : new Error(fallbackMessage))
+
 export const isAbortError = (err: unknown): boolean => {
   if (!err || typeof err !== 'object') {
     return false

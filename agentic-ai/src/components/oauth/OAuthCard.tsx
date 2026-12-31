@@ -14,6 +14,7 @@ const OAuthCard: React.FC<OAuthCardProps> = ({
   onToggleActive,
   onConfigure,
   onRemove,
+  canManage = true,
 }) => {
   const { t } = useTranslation()
   const enabled = oauth.enabled !== false
@@ -27,6 +28,7 @@ const OAuthCard: React.FC<OAuthCardProps> = ({
       badge={getOAuthGrantTypeLabel(t, oauth.grantType)}
       enabled={enabled}
       onToggleActive={onToggleActive}
+      canManage={canManage}
       actions={[
         {
           icon: 'pi pi-cog',
@@ -41,6 +43,7 @@ const OAuthCard: React.FC<OAuthCardProps> = ({
           disabled: enabled,
           title: enabled ? t('cannot_delete_active_oauth') : t('remove_oauth'),
           className: 'remove-button',
+          requiresManage: true,
         },
       ]}
       onClick={() => onConfigure(oauth)}

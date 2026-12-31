@@ -97,4 +97,6 @@ export interface ToolCardProps {
   onRemove: (toolId: string) => void
   onReindex?: (tool: Tool) => void
   isReindexInProgress?: boolean
+  /** False shows the card read-only (no `ai.agent_manage`). */
+  canManage?: boolean
 }

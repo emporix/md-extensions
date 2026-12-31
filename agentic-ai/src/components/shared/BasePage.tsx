@@ -12,6 +12,8 @@ interface BasePageProps {
 
   addButtonLabel?: string
   onAdd?: () => void
+  /** Shows Add disabled with this title, e.g. without `ai.agent_manage`. */
+  addDisabledTitle?: string
 
   refreshButtonLabel?: string
   onRefresh?: () => void
@@ -40,6 +42,7 @@ export const BasePage: React.FC<BasePageProps> = ({
   title,
   addButtonLabel,
   onAdd,
+  addDisabledTitle,
   refreshButtonLabel,
   onRefresh,
   backButtonLabel,
@@ -113,7 +116,15 @@ export const BasePage: React.FC<BasePageProps> = ({
             />
           )}
           {onAdd && addButtonLabel && (
-            <Button label={addButtonLabel} icon="pi pi-plus" onClick={onAdd} />
+            <span title={addDisabledTitle}>
+              <Button
+                label={addButtonLabel}
+                icon="pi pi-plus"
+                onClick={onAdd}
+                disabled={!!addDisabledTitle}
+                data-testid={`${className || 'list'}-addButton`}
+              />
+            </span>
           )}
         </div>
       </div>

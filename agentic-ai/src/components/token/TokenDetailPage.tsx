@@ -10,6 +10,9 @@ import { getToken } from '../../services/tokensService'
 import { getEntityLoadErrorMessage } from '../../utils/errorHelpers'
 import { createEmptyToken } from '../../utils/tokenHelpers'
 import { useTokenConfig } from '../../hooks/useTokenConfig'
+import { useListReturnSearch } from '../../hooks/useListQuery'
+import { useCanManageAi } from '../../hooks/useCanManageAi'
+import ReadOnlyForm from '../shared/ReadOnlyForm'
 import { TokenGeneralSection } from './TokenGeneralSection'
 import { TokenDetailSection } from './TokenDetailSection'
 
@@ -17,6 +20,8 @@ const TokenDetailPage: React.FC = () => {
   const appState = useAppState()
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const listReturnSearch = useListReturnSearch()
+  const canManage = useCanManageAi()
   const location = useLocation()
   const { tokenId } = useParams<{ tokenId: string }>()
   const isCreating = location.pathname.endsWith('/add')
@@ -77,8 +82,8 @@ const TokenDetailPage: React.FC = () => {
   }, [appState, isCreating, t, tokenId])
 
   const handleNavigateBack = useCallback(() => {
-    navigate('/tokens')
-  }, [navigate])
+    void navigate({ pathname: '/tokens', search: listReturnSearch })
+  }, [listReturnSearch, navigate])
 
   const handleSaveSuccess = useCallback(
     async (savedId: string) => {
@@ -88,7 +93,13 @@ const TokenDetailPage: React.FC = () => {
       }
 
       if (isCreating) {
-        navigate(`/tokens/${encodeURIComponent(id)}/edit`, { replace: true })
+        void navigate(
+          {
+            pathname: `/tokens/${encodeURIComponent(id)}/edit`,
+            search: listReturnSearch,
+          },
+          { replace: true }
+        )
         return
       }
 
@@ -99,7 +110,7 @@ const TokenDetailPage: React.FC = () => {
         console.error(err)
       }
     },
-    [appState, isCreating, navigate]
+    [appState, isCreating, listReturnSearch, navigate]
   )
 
   const { state, saving, updateField, handleSave, isFormValid, isDirty } =
@@ -190,8 +201,12 @@ const TokenDetailPage: React.FC = () => {
               type="button"
               label={t('save')}
               className="token-detail-save-btn"
+              tooltip={
+                canManage ? undefined : t('read_only_manage_scope_required')
+              }
+              tooltipOptions={{ showOnDisabled: true, position: 'bottom' }}
               onClick={() => handleSave()}
-              disabled={saving || !isFormValid || !isDirty}
+              disabled={!canManage || saving || !isFormValid || !isDirty}
               loading={saving}
             />
           </div>
@@ -199,15 +214,17 @@ const TokenDetailPage: React.FC = () => {
       </div>
 
       <div className="token-detail-content">
-        <TokenDetailSection titleKey="general">
-          <TokenGeneralSection
-            tokenId={state.tokenId}
-            tokenName={state.tokenName}
-            tokenValue={state.tokenValue}
-            isEditing={!isCreating && !!token.id}
-            onFieldChange={updateField}
-          />
-        </TokenDetailSection>
+        <ReadOnlyForm id="tokenDetail" readOnly={!canManage}>
+          <TokenDetailSection titleKey="general">
+            <TokenGeneralSection
+              tokenId={state.tokenId}
+              tokenName={state.tokenName}
+              tokenValue={state.tokenValue}
+              isEditing={!isCreating && !!token.id}
+              onFieldChange={updateField}
+            />
+          </TokenDetailSection>
+        </ReadOnlyForm>
       </div>
     </div>
   )

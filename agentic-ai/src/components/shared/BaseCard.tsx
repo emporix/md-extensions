@@ -1,7 +1,9 @@
 import React, { useState, useCallback, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Card } from 'primereact/card'
 import { InputSwitch } from 'primereact/inputswitch'
 import { Badge } from 'primereact/badge'
+import StatusDot from './StatusDot'
 
 export interface CardAction {
   icon?: string
@@ -10,6 +12,8 @@ export interface CardAction {
   disabled?: boolean
   title?: string
   className?: string
+  /** Disabled, with the read-only hint, when the user cannot manage AI entities. */
+  requiresManage?: boolean
 }
 
 export interface BaseCardProps {
@@ -29,7 +33,11 @@ export interface BaseCardProps {
   headerContent?: React.ReactNode
   contentBadges?: React.ReactNode
   showStatusDot?: boolean
+  /** False makes the switch and every `requiresManage` action read-only. */
+  canManage?: boolean
 }
+
+export const ENABLED_CARD_CLASS = 'card-enabled'
 
 const BaseCard: React.FC<BaseCardProps> = ({
   id,
@@ -48,7 +56,9 @@ const BaseCard: React.FC<BaseCardProps> = ({
   headerContent,
   contentBadges,
   showStatusDot = false,
+  canManage = true,
 }) => {
+  const { t } = useTranslation()
   const [isActive, setIsActive] = useState(enabled)
   const [isToggling, setIsToggling] = useState(false)
 
@@ -86,6 +96,12 @@ const BaseCard: React.FC<BaseCardProps> = ({
     return <Badge value={badge} className="agent-tag-badge" />
   }
 
+  const statusLabel = isActive ? t('active') : t('inactive')
+  const readOnlyTitle = t('read_only_manage_scope_required')
+  const switchHint = switchDisabled ? switchDisabledTitle : undefined
+  const switchTitle = canManage ? switchHint : readOnlyTitle
+  const highlightEnabled = isActive && !!onToggleActive && !showStatusDot
+
   const cardHeader = (
     <div className="custom-agent-card-header">
       <div className="card-header-left">
@@ -97,28 +113,16 @@ const BaseCard: React.FC<BaseCardProps> = ({
       {(onToggleActive || showStatusDot) && (
         <div className="card-header-right" onClick={(e) => e.stopPropagation()}>
           {showStatusDot ? (
-            <div className="status-dot-indicator">
-              <span
-                className={`status-dot ${isActive ? 'status-dot-active' : 'status-dot-inactive'}`}
-              ></span>
-              <span className="status-label">
-                {isActive ? 'Active' : 'Inactive'}
-              </span>
-            </div>
+            <StatusDot active={isActive} />
           ) : (
-            <div
-              className="switch-with-label"
-              title={switchDisabled ? switchDisabledTitle : undefined}
-            >
+            <div className="switch-with-label" title={switchTitle}>
               <InputSwitch
                 checked={isActive}
                 onChange={(e) => handleToggleActive(e.value)}
                 className="agent-switch"
-                disabled={isToggling || switchDisabled}
+                disabled={isToggling || switchDisabled || !canManage}
               />
-              <span className="switch-label">
-                {isActive ? 'Active' : 'Inactive'}
-              </span>
+              <span className="switch-label">{statusLabel}</span>
             </div>
           )}
         </div>
@@ -131,24 +135,27 @@ const BaseCard: React.FC<BaseCardProps> = ({
       {children && <div className="card-children-wrapper">{children}</div>}
 
       <div className="card-actions-row">
-        {actions.map((action, index) => (
-          <button
-            key={index}
-            type="button"
-            className={`text-button ${action.className || ''}`}
-            onClick={(e) => {
-              e.stopPropagation()
-              action.onClick(e)
-            }}
-            disabled={action.disabled}
-            title={action.title}
-          >
-            {action.icon && <i className={action.icon}></i>}
-            {action.className !== 'remove-button' &&
-              action.className !== 'export-button' &&
-              action.label}
-          </button>
-        ))}
+        {actions.map((action, index) => {
+          const blocked = !!action.requiresManage && !canManage
+          return (
+            <button
+              key={index}
+              type="button"
+              className={`text-button ${action.className || ''}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                action.onClick(e)
+              }}
+              disabled={action.disabled || blocked}
+              title={blocked ? readOnlyTitle : action.title}
+            >
+              {action.icon && <i className={action.icon}></i>}
+              {action.className !== 'remove-button' &&
+                action.className !== 'export-button' &&
+                action.label}
+            </button>
+          )
+        })}
       </div>
     </div>
   )
@@ -156,7 +163,13 @@ const BaseCard: React.FC<BaseCardProps> = ({
   return (
     <div title={id ? `ID: ${id}` : undefined}>
       <Card
-        className={`${className} ${onClick ? 'clickable-card' : ''}`}
+        className={[
+          className,
+          onClick ? 'clickable-card' : '',
+          highlightEnabled ? ENABLED_CARD_CLASS : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
         header={cardHeader}
         footer={cardFooter}
         onClick={onClick}

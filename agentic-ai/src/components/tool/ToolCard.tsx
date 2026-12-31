@@ -14,6 +14,7 @@ const ToolCard: React.FC<ToolCardProps> = ({
   onRemove,
   onReindex,
   isReindexInProgress,
+  canManage = true,
 }) => {
   const { t } = useTranslation()
 
@@ -86,6 +87,7 @@ const ToolCard: React.FC<ToolCardProps> = ({
       disabled: tool.enabled,
       title: tool.enabled ? t('cannot_delete_active_tool') : t('remove_tool'),
       className: 'remove-button',
+      requiresManage: true,
     })
 
     return actions
@@ -100,6 +102,7 @@ const ToolCard: React.FC<ToolCardProps> = ({
       badge={getToolTypeLabel(t, tool.type)}
       enabled={tool.enabled ?? true}
       onToggleActive={onToggleActive}
+      canManage={canManage}
       actions={getActions()}
       onClick={() => onConfigure(tool)}
     />

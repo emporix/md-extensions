@@ -1227,6 +1227,35 @@ const TRANSLATIONS_EN = {
   routable_agents_limit:
     'The AI Assistant considers at most {{max}} agents per question. Agents beyond that, in ID order, are left out.',
   routable_agents_any_user: 'Any user',
+  // AI lists: quick search, cards/table view, read-only mode
+  list_search_placeholder: 'Search by name, ID, description or tag',
+  list_cards_view: 'Cards',
+  list_table_view: 'Table',
+  list_no_results: 'No entries match your search.',
+  list_clear_search: 'Clear search',
+  list_table_empty: 'No entries match the filters.',
+  list_column_id: 'ID',
+  list_column_actions: 'Actions',
+  list_filter_by_name: 'Filter by name',
+  list_filter_by_id: 'Filter by ID',
+  list_filter_by_tag: 'Filter by tag',
+  list_filter_by_url: 'Filter by URL',
+  list_filter_by_client_id: 'Filter by client ID',
+  list_select_type: 'Select type',
+  // AI Agents filter panel
+  agent_filters_title: 'Filters',
+  agent_filters_count: '{{shown}} / {{total}} agents',
+  agent_filters_reset: 'Reset filter',
+  agent_filters_template: 'Template',
+  agent_filters_select_all: 'Select all',
+  agent_filters_reset_group: 'Reset',
+  list_no_results_filters: 'No entries match your search and filters.',
+  list_clear_search_filters: 'Clear search and filters',
+  read_only_manage_scope_required:
+    'You need the ai.agent_manage permission to change this.',
+  detail_status_activated: 'Activated.',
+  detail_status_deactivated: 'Deactivated.',
+  detail_status_change_failed: 'Could not change the status: {{message}}',
   'global.pagination': 'Showing {first} to {last} of {totalRecords} entries',
 }
 

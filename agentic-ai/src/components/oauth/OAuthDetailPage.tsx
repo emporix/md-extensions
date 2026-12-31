@@ -9,6 +9,9 @@ import { useAppState } from '../../contexts/AppStateContext'
 import { getOAuths } from '../../services/oauthService'
 import { createEmptyOAuth } from '../../utils/oauthHelpers'
 import { useOAuthConfig } from '../../hooks/useOAuthConfig'
+import { useListReturnSearch } from '../../hooks/useListQuery'
+import { useCanManageAi } from '../../hooks/useCanManageAi'
+import ReadOnlyForm from '../shared/ReadOnlyForm'
 import { useAgentTokensCatalog } from '../../hooks/useAgentTokensCatalog'
 import { OAuthGeneralSection } from './OAuthGeneralSection'
 import { OAuthDetailSection } from './OAuthDetailSection'
@@ -17,6 +20,8 @@ const OAuthDetailPage: React.FC = () => {
   const appState = useAppState()
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const listReturnSearch = useListReturnSearch()
+  const canManage = useCanManageAi()
   const location = useLocation()
   const { oauthId } = useParams<{ oauthId: string }>()
   const isCreating = location.pathname.endsWith('/add')
@@ -76,8 +81,8 @@ const OAuthDetailPage: React.FC = () => {
   }, [appState, isCreating, t, oauthId])
 
   const handleNavigateBack = useCallback(() => {
-    navigate('/oauth')
-  }, [navigate])
+    void navigate({ pathname: '/oauth', search: listReturnSearch })
+  }, [listReturnSearch, navigate])
 
   const handleSaveSuccess = useCallback(
     async (savedId: string) => {
@@ -87,7 +92,13 @@ const OAuthDetailPage: React.FC = () => {
       }
 
       if (isCreating) {
-        navigate(`/oauth/${encodeURIComponent(id)}/edit`, { replace: true })
+        void navigate(
+          {
+            pathname: `/oauth/${encodeURIComponent(id)}/edit`,
+            search: listReturnSearch,
+          },
+          { replace: true }
+        )
         return
       }
 
@@ -103,7 +114,7 @@ const OAuthDetailPage: React.FC = () => {
         console.error(err)
       }
     },
-    [appState, isCreating, navigate, t]
+    [appState, isCreating, listReturnSearch, navigate, t]
   )
 
   const { state, saving, updateField, handleSave, isFormValid, isDirty } =
@@ -194,8 +205,12 @@ const OAuthDetailPage: React.FC = () => {
               type="button"
               label={t('save')}
               className="oauth-detail-save-btn"
+              tooltip={
+                canManage ? undefined : t('read_only_manage_scope_required')
+              }
+              tooltipOptions={{ showOnDisabled: true, position: 'bottom' }}
               onClick={() => handleSave()}
-              disabled={saving || !isFormValid || !isDirty}
+              disabled={!canManage || saving || !isFormValid || !isDirty}
               loading={saving}
             />
           </div>
@@ -203,21 +218,23 @@ const OAuthDetailPage: React.FC = () => {
       </div>
 
       <div className="oauth-detail-content">
-        <OAuthDetailSection titleKey="general">
-          <OAuthGeneralSection
-            oauthId={state.oauthId}
-            url={state.url}
-            clientId={state.clientId}
-            grantType={state.grantType}
-            scope={state.scope}
-            clientSecretTokenId={state.clientSecretTokenId}
-            enabled={state.enabled}
-            isEditing={!isCreating && !!oauth.id}
-            tokens={tokens}
-            tokensLoading={tokensLoading}
-            onFieldChange={updateField}
-          />
-        </OAuthDetailSection>
+        <ReadOnlyForm id="oauthDetail" readOnly={!canManage}>
+          <OAuthDetailSection titleKey="general">
+            <OAuthGeneralSection
+              oauthId={state.oauthId}
+              url={state.url}
+              clientId={state.clientId}
+              grantType={state.grantType}
+              scope={state.scope}
+              clientSecretTokenId={state.clientSecretTokenId}
+              enabled={state.enabled}
+              isEditing={!isCreating && !!oauth.id}
+              tokens={tokens}
+              tokensLoading={tokensLoading}
+              onFieldChange={updateField}
+            />
+          </OAuthDetailSection>
+        </ReadOnlyForm>
       </div>
     </div>
   )
